@@ -349,7 +349,7 @@ const DEFAULT_COLORS={body:'#f4f8ff',eyes:'#2b2b3a',ears:'#ff6b81',scarf:'#f2b75
 /* ===== 저장/불러오기 ===== */
 const newUid=()=>Array.from({length:8},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
 function freshState(){
-  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,
+  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,
     colors:{...DEFAULT_COLORS},
     owned:Object.fromEntries(GEAR.map(g=>[g.id,false])),glv:Object.fromEntries(GEAR.map(g=>[g.id,1])),worn:Object.fromEntries(GEAR.map(g=>[g.id,false])),
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
@@ -378,7 +378,7 @@ function load(){
     if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
     if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
     if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory','shell'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
-    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;   // 0이면 계정 연동 규칙 전에 만든 기록
+    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;base.lastSync=Number.isFinite(s.lastSync)?s.lastSync:0;   // 0이면 계정 연동 규칙 전에 만든 기록
     if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
     if(Number.isFinite(s.gold)) base.gold=s.gold;
     if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;
@@ -2757,7 +2757,7 @@ const FIREBASE_CONFIG={   // Firebase 콘솔에서 받은 설정 (공개돼도 �
   measurementId:"G-JSEPJ5T9DR"
 };
 const FB_VER='12.11.0';
-var online={status:'off',user:null,api:null,ranks:[],rankErr:'',rankAt:0,rankLoading:false,lastPush:0,pushT:null,lastJson:'',lastRankKey:''};
+var online={sess:Math.random().toString(36).slice(2,12),myPushAt:0,unsubSave:null,status:'off',user:null,api:null,ranks:[],rankErr:'',rankAt:0,rankLoading:false,lastPush:0,pushT:null,lastJson:'',lastRankKey:''};
 async function initOnline(){
   if(!FIREBASE_CONFIG){online.status='off';return}
   online.status='loading';
@@ -2769,7 +2769,7 @@ async function initOnline(){
     online.api={auth,db,U,F};online.status='ready';
     U.onAuthStateChanged(auth,async u=>{
       online.user=u;
-      if(u){await pullCloudSave();afterLogin();pushOnline(true);watchNews();if(cur.id==='village')mpJoin()}else{mpLeave();online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
+      if(u){await pullCloudSave();afterLogin();pushOnline(true);watchNews();if(cur.id==='village')mpJoin()}else{mpLeave();if(online.unsubSave){online.unsubSave();online.unsubSave=null}online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
       renderAccount();
     });
   }catch(e){online.status='error';console.error(e)}
@@ -2810,32 +2810,37 @@ async function pullCloudSave(){
       let cloudBonus=false;try{cloudBonus=!!JSON.parse(cloud.json||'{}').loginBonus}catch(_){}
       if(cloudBonus) state.loginBonus=true;   // 이 계정이 서버에서 이미 받았으면 이 기기 기록에도 '받음' 표시
       let cs=null;try{cs=JSON.parse(cloud.json||'null')}catch(_){}
-      const takeCloud=()=>{localStorage.setItem(SAVE_KEY,cloud.json);state=load();state.owner=u.uid;applyTestGear();seasonCheck(true);redrawCritters();refresh();toast('구글 계정의 기록을 불러왔어요')};
-      // 규칙: 구글 계정에 기록이 있으면 그 기록이 기준. 이 기기 기록은 같은 계정 것이고 더 최근일 때만 이어 씀
+      // 규칙: 구글 계정 기록이 기준. 이 기기 기록이 '같은 캐릭터'이면서 더 최근일 때만(아직 못 올린 진행) 이 기기 것을 이어 씀
       if(cs&&cloud.json&&cs.created){
-        if(!state.created) takeCloud();
-        else if(state.owner===u.uid){if((cloud.savedAt||0)>(state.savedAt||0)) takeCloud()}
-        else if(!state.owner&&cs.uid===state.uid){if((cloud.savedAt||0)>(state.savedAt||0)) takeCloud()}
-        else if(!state.owner&&!state.acctRule&&cs.uid&&cs.uid!==state.uid){   // 계정 연동 규칙이 생기기 전 기록: 이번 한 번만 고르게 함
-          if(await askWhichSave(cs)==='cloud') takeCloud();
-          else toast('이 기기 기록으로 계속해요. 이제 이 기록이 구글 계정 기록이 돼요');
-        }
-        else takeCloud();
+        const sameChar=state.created&&state.uid===cs.uid,othersWrote=(cloud.savedAt||0)>(state.lastSync||0);
+        if(!sameChar||othersWrote) adoptCloud(cloud.json,'구글 계정의 기록을 불러왔어요',cloud.savedAt||0);
       }else if(state.created&&state.owner&&state.owner!==u.uid){   // 다른 구글 계정의 캐릭터는 가져가지 않고 새로 시작
         state=freshState();state.created=true;state.name='농부';redrawCritters();refresh();toast('이 계정에는 기록이 없어서 새 캐릭터로 시작해요');
       }
     }
   }catch(e){console.error(e)}
   if(online.cloudChecked&&(state.owner!==u.uid||!state.acctRule)){state.owner=u.uid;state.acctRule=1;save()}
+  if(online.cloudChecked) watchMySave();
 }
-function askWhichSave(cs){   // 같은 계정에 서로 다른 캐릭터 기록이 있을 때 어느 쪽을 쓸지 물어봄
-  const fmt=x=>{const d=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'}).format(new Date(x.since||Date.now()));return `${String(x.name||'농부').slice(0,12)} · ${won(Math.floor(x.gold||0))}골드 · 밭 ${x.plotsOwned||2}칸 · ${d} 시작`};
-  return new Promise(res=>{
-    openDlg('일요일',SUN_IMG(),`이 구글 계정에 다른 기록이 있어요! 이번 한 번만 골라 주세요.\n· 서버 기록: ${fmt(cs)}\n· 이 기기 기록: ${fmt(state)}\n(고르지 않은 쪽은 사라져요)`,[
-      ['서버 기록 불러오기',()=>{closeDlg();res('cloud')}],
-      ['이 기기 기록으로 계속하기',()=>{closeDlg();res('local')}]
-    ]);
-  });
+// 계정 기록을 이 기기에 적용
+function adoptCloud(json,msg,at){
+  clearTimeout(online.pushT);
+  localStorage.setItem(SAVE_KEY,json);state=load();state.owner=online.user.uid;state.acctRule=1;state.lastSync=at||Date.now();
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(_){}
+  online.lastJson=JSON.stringify({...state,lastSync:0});
+  applyTestGear();seasonCheck(true);redrawCritters();refresh();if(typeof renderAccount==='function')renderAccount();
+  if(msg) toast(msg);
+}
+// 실시간 맞추기: 다른 기기(다른 창)가 이 계정 기록을 저장하면 이 기기도 바로 그 기록으로 바꿈
+function watchMySave(){
+  const {db,F}=online.api,u=online.user;
+  if(online.unsubSave) online.unsubSave();
+  online.unsubSave=F.onSnapshot(F.doc(db,'saves',u.uid),snap=>{
+    if(!snap.exists()) return;const d=snap.data();
+    if(!d||!d.json||d.sess===online.sess) return;            // 내가 올린 저장은 무시
+    if((d.savedAt||0)<=(online.myPushAt||0)) return;           // 내 마지막 저장보다 오래된 것은 무시
+    adoptCloud(d.json,'다른 기기에서 플레이한 기록으로 맞췄어요',d.savedAt||0);
+  },e=>console.error(e));
 }
 const PUSH_MS=90000;   // 서버 저장은 90초에 한 번 (+ 창을 닫거나 내릴 때 바로)
 function pushOnline(force){
@@ -2849,8 +2854,9 @@ async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저�
   online.lastPush=Date.now();
   const {db,F}=online.api,u=online.user;
   try{
-    const json=JSON.stringify(state);
-    if(json!==online.lastJson){await F.setDoc(F.doc(db,'saves',u.uid),{json,savedAt:state.savedAt||Date.now()});online.lastJson=json}
+    const cmp=JSON.stringify({...state,lastSync:0});
+    if(cmp!==online.lastJson){const at=Date.now();state.lastSync=at;try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(_){}
+      await F.setDoc(F.doc(db,'saves',u.uid),{json:JSON.stringify(state),savedAt:at,sess:online.sess});online.lastJson=cmp;online.myPushAt=at}
     const name=(state.name.trim()||'농부').slice(0,12),gold=Math.floor(state.gold),key=JSON.stringify([state.season,name,gold,state.colors]);
     if(key!==online.lastRankKey){await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name,gold,colors:state.colors,updatedAt:F.serverTimestamp()});online.lastRankKey=key}
   }catch(e){console.error(e)}
@@ -2879,7 +2885,7 @@ function seasonCheck(silent){
   if(state.season===sid) return false;
   const first=!Number.isFinite(state.season);
   // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
-  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,timeShift:state.timeShift};
+  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,timeShift:state.timeShift};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
   if(!first&&!silent){redrawCritters();refresh();toast('새 시즌이 시작됐어요! 모두 처음부터 다시 시작해요')}
