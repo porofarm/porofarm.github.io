@@ -105,6 +105,16 @@ summary{cursor:pointer}
 .hudbox,.pxbtn,.box,.pkbox,.tab{box-shadow:0 -3px 0 0 var(--line),0 3px 0 0 var(--line),-3px 0 0 0 var(--line),3px 0 0 0 var(--line),inset 0 2px 0 0 rgba(255,255,255,.1),0 7px 0 0 rgba(0,0,0,.25)}
 #prompt,#toast{box-shadow:0 -3px 0 0 var(--line),0 3px 0 0 var(--line),-3px 0 0 0 var(--line),3px 0 0 0 var(--line)}
 #menuBtn,#actBtn{background:var(--glass)}
+#chatBtn{position:absolute;left:24px;bottom:calc(52px + env(safe-area-inset-bottom));width:56px;height:56px;background:var(--glass);display:flex;align-items:center;justify-content:center}
+#chatBtn[hidden],#chatBar[hidden],#chatLog[hidden]{display:none}
+#chatLog{position:absolute;left:10px;top:calc(84px + env(safe-area-inset-top));max-width:min(70vw,360px);background:rgba(16,20,32,.55);color:#fff;padding:6px 9px;font-size:13px;line-height:1.45;pointer-events:none}
+#chatLog b{color:#ffd84d}
+#chatBar{position:absolute;left:10px;right:10px;bottom:calc(126px + env(safe-area-inset-bottom));margin:0 auto;max-width:520px;background:rgba(24,32,46,.92);padding:10px;z-index:6}
+.emrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.emrow .btn{min-height:44px;font-size:14px;padding:2px}
+.chatrow{display:flex;gap:6px}
+.chatrow input{flex:1;min-width:0;font-size:16px;padding:8px;border:0;background:#f4efe4;color:#2b2b3a}
+.chatrow2{display:flex;gap:6px;margin-top:6px}.chatrow2 .btn{flex:1;min-height:36px;font-size:13px}
 .pxbtn:active{transform:translateY(3px)}
 .gold b{color:var(--accent)}
 .small{color:var(--sub);opacity:1}
@@ -208,6 +218,13 @@ summary{color:var(--sub)}
   </div>
   <div id="prompt" hidden></div>
   <button class="pxbtn px idle" id="actBtn" type="button" aria-label="행동"></button>
+  <button class="pxbtn px" id="chatBtn" type="button" aria-label="채팅" hidden></button>
+  <div id="chatLog" class="px" hidden></div>
+  <div id="chatBar" class="px" hidden>
+    <div class="emrow" id="emRow"></div>
+    <div class="chatrow"><input id="chatIn" maxlength="40" placeholder="할 말 (40자까지)" autocomplete="off"><button class="btn on" id="chatSend" type="button">보내기</button></div>
+    <div class="chatrow2"><button class="btn" id="chatHide" type="button">남의 채팅 숨기기</button><button class="btn" id="chatClose" type="button">닫기</button></div>
+  </div>
 </div>
 <div id="picker" hidden><div class="pkbox px"><div class="pkhead"><b>무엇을 심을까요?</b><button class="btn" id="pkClose" type="button">닫기</button></div><div id="pkList"></div></div></div>
 <div id="joyBase"></div><div id="joyKnob"></div>
@@ -332,7 +349,7 @@ const DEFAULT_COLORS={body:'#f4f8ff',eyes:'#2b2b3a',ears:'#ff6b81',scarf:'#f2b75
 /* ===== 저장/불러오기 ===== */
 const newUid=()=>Array.from({length:8},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
 function freshState(){
-  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,
+  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,
     colors:{...DEFAULT_COLORS},
     owned:Object.fromEntries(GEAR.map(g=>[g.id,false])),glv:Object.fromEntries(GEAR.map(g=>[g.id,1])),worn:Object.fromEntries(GEAR.map(g=>[g.id,false])),
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
@@ -361,7 +378,7 @@ function load(){
     if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
     if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
     if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory','shell'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
-    base.loginBonus=!!s.loginBonus;
+    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;
     if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
     if(Number.isFinite(s.gold)) base.gold=s.gold;
     if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;
@@ -1933,6 +1950,64 @@ function shellDraw(){
   x.fillText(g.phase==='show'?'공이 어디 있는지 잘 봐요!':g.phase==='mix'?'섞는 중...':g.phase==='pick'?'공이 든 컵을 눌러요!':'',AW/2,AH-10);
 }
 
+/* ===== 마을 채팅·감정표현: 머리 위 말풍선 (presence/{uid}/say) ===== */
+const EMOTES=[['👋','안녕!'],['😂','ㅋㅋㅋ'],['❤️','좋아!'],['👍','굿!'],['😮','헉!'],['😢','흑흑'],['🎉','축하해!'],['🙏','고마워!']];
+const CHAT_MAX=40,CHAT_GAP=1500,BUBBLE_MS=5000;
+const BAD_WORDS=['씨발','시발','씨바','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','개새끼','새끼','좆','존나','지랄','닥쳐','꺼져','느금','니애미','엠창'];
+function cleanChat(t){t=String(t||'').replace(/\s+/g,' ').trim().slice(0,CHAT_MAX);for(const w of BAD_WORDS){if(t.includes(w))t=t.split(w).join('♡'.repeat(w.length))}return t}
+const chat={last:0,n:0,me:null,log:[]};
+function chatLog(name,text){chat.log.push({name,text,t:Date.now()});if(chat.log.length>5)chat.log.shift();renderChatLog()}
+function renderChatLog(){
+  const box=$('chatLog'),nowT=Date.now(),items=chat.log.filter(m=>nowT-m.t<12000);
+  box.replaceChildren(...items.map(m=>el('div',{},el('b',{text:m.name+' '}),el('span',{text:m.text}))));
+  box.hidden=!items.length||cur.id!=='village';
+}
+function chatSay(text,emote){
+  if(!mp.joined||!rtReady()){toast('구글 로그인하고 마을에 있을 때 쓸 수 있어요');return false}
+  const t=Date.now();if(t-chat.last<CHAT_GAP){toast('조금 천천히 말해요~');return false}
+  text=emote?text:cleanChat(text);if(!text) return false;
+  chat.last=t;chat.n++;
+  chat.me={text,until:t+BUBBLE_MS};
+  online.rt.D.update(R('presence/'+online.user.uid),{say:{t:text,n:chat.n,ts:online.rt.D.serverTimestamp()}});
+  chatLog(state.name.trim()||'농부',text);
+  return true;
+}
+function onPeerSay(o,p){   // presence 수신 때 호출: 새 말이면 말풍선
+  const s=p.say;if(!s||typeof s.t!=='string') return;
+  if(o.sayN===undefined){o.sayN=s.n;return}   // 처음 본 사람의 예전 말은 무시
+  if(s.n===o.sayN) return;o.sayN=s.n;
+  if(state.hideChat) return;
+  const text=cleanChat(s.t);if(!text) return;
+  o.say={text,until:Date.now()+BUBBLE_MS};chatLog(o.name||'농부',text);
+}
+function drawBubbles(cx,cy){
+  if(cur.id!=='village') return;
+  const dpr=window.devicePixelRatio||1,list=[];
+  if(chat.me&&Date.now()<chat.me.until) list.push([player.x,player.y,chat.me.text]);
+  for(const o of Object.values(mp.others)) if(o.say&&Date.now()<o.say.until) list.push([o.x,o.y,o.say.text]);
+  if(!list.length) return;
+  ctx.setTransform(1,0,0,1,0,0);
+  const fs=Math.round(13*dpr),pad=Math.round(6*dpr),r=Math.round(6*dpr),RR=(x,y,w,h)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)};
+  ctx.font=`700 ${fs}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+  const placed=[];list.sort((a,b)=>b[1]-a[1]);
+  for(const [wx,wy,text] of list){
+    const sx=Math.round((wx-cx)*SC),sy=Math.round((wy-44-cy)*SC),w=Math.min(ctx.measureText(text).width+pad*2,260*dpr),h=fs+pad*2,x0=sx-w/2;let y0=sy-h;
+    for(let k=0;k<6;k++){const hit=placed.find(q=>x0<q[0]+q[2]&&x0+w>q[0]&&y0<q[1]+q[3]+4*dpr&&y0+h+4*dpr>q[1]);if(!hit)break;y0=hit[1]-h-4*dpr}   // 겹치면 위로 쌓기
+    placed.push([x0,y0,w,h]);
+    ctx.fillStyle='rgba(0,0,0,.25)';RR(x0+2*dpr,y0+3*dpr,w,h);ctx.fill();
+    ctx.fillStyle='#ffffff';RR(x0,y0,w,h);ctx.fill();
+    if(y0===sy-h){ctx.beginPath();ctx.moveTo(sx-5*dpr,y0+h-1);ctx.lineTo(sx,y0+h+6*dpr);ctx.lineTo(sx+5*dpr,y0+h-1);ctx.fill()}
+    ctx.fillStyle='#2b2b3a';ctx.fillText(text,sx,y0+h/2,w-pad*2);
+  }
+  ctx.textBaseline='alphabetic';
+}
+function openChat(){
+  if(cur.id!=='village'){toast('채팅은 마을에서 할 수 있어요');return}
+  const bar=$('chatBar');bar.hidden=false;$('chatHide').textContent=state.hideChat?'남의 채팅 보기':'남의 채팅 숨기기';
+}
+function closeChat(){$('chatBar').hidden=true;const i=$('chatIn');i.blur()}
+function syncChatUI(){const on=cur.id==='village'&&state.created;$('chatBtn').hidden=!on;if(!on){$('chatBar').hidden=true;$('chatLog').hidden=true}}
+
 const SPAWN={
   village:{x:1*TILE+16,y:7*TILE+20,fx:1,fy:0,msg:'포로 마을에 왔어요!'},
   farm:{x:18*TILE+8,y:9*TILE+20,fx:-1,fy:0,msg:'내 농장으로 돌아왔어요'},
@@ -1958,6 +2033,7 @@ function goScene(id,spawnKey=id){
     cur=SCENES[id];const sp=SPAWN[spawnKey];Object.assign(player,{x:sp.x,y:sp.y,fx:sp.fx,fy:sp.fy});
     if(id==='village'){mpJoin();if(!rtReady())setTimeout(()=>toast(online.user?'아직 다른 사람과 만나는 기능이 꺼져 있어요':'로그인하면 마을에서 다른 사람을 만날 수 있어요'),1200)}else mpLeave();
     if(sp.msg) toast(sp.msg);
+    syncChatUI();renderChatLog();
     setTimeout(()=>{f.classList.remove('on');traveling=false},120);
   },260);
 }
@@ -2172,6 +2248,7 @@ function draw(){
   // 내리는 눈 (화면 기준)
   ctx.setTransform(SC,0,0,SC,0,0);ctx.fillStyle='rgba(255,255,255,.85)';
   if(!cur.indoor) for(const f of FLAKES) ctx.fillRect(Math.round(f.x*vw),Math.round(f.y*vh),f.s,f.s);
+  drawBubbles(cx,cy);
   // 화면 아래쪽 안내 문구
   let kind='none';
   if(curTarget){
@@ -2221,6 +2298,7 @@ window.addEventListener('keydown',e=>{
   if(['arrowleft','arrowright','arrowup','arrowdown',' ','enter'].includes(k)) e.preventDefault();
   if(k===' '||k==='e'||k==='enter'){if(!e.repeat)doAction();return}
   if(k==='m'){openMenu();return}
+  if(k==='t'&&cur.id==='village'){e.preventDefault();openChat();setTimeout(()=>$('chatIn').focus(),0);return}
   keys.add(k);
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -2692,7 +2770,7 @@ function seasonCheck(silent){
   if(state.season===sid) return false;
   const first=!Number.isFinite(state.season);
   // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
-  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,timeShift:state.timeShift};
+  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,timeShift:state.timeShift};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
   if(!first&&!silent){redrawCritters();refresh();toast('새 시즌이 시작됐어요! 모두 처음부터 다시 시작해요')}
@@ -2797,6 +2875,7 @@ function mpJoin(){
       if(id===uid||!p||typeof p.x!=='number') continue;
       seen[id]=1;const o=mp.others[id]||(mp.others[id]={x:p.x,y:p.y});
       Object.assign(o,{tx:p.x,ty:p.y,fx:p.fx|0,fy:p.fy|0,mv:!!p.mv,ts:p.ts||0,name:String(p.name||'농부').slice(0,12),colors:p.colors,gear:p.gear||{}});
+      onPeerSay(o,p);
     }
     for(const id in mp.others) if(!seen[id]) delete mp.others[id];
   });
@@ -3165,6 +3244,14 @@ window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='arrowlef
  cvA.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')mv(e)});
  cvA.addEventListener('pointerup',()=>{down=false});cvA.addEventListener('pointercancel',()=>{down=false});}
 $('knitBtn').addEventListener('pointerdown',e=>{e.preventDefault();knitTap()});
+$('chatBtn').append(iconEl(strSprite(["..wwwwwwww..",".wwwwwwwwww.","wwkwwkwwkwww","wwwwwwwwwwww",".wwwwwwwwww.","..wwwwwwww..","..ww........",".w.........."],{w:'#ffffff',k:'#2b2b3a'}),3));
+$('chatBtn').addEventListener('click',()=>{$('chatBar').hidden?openChat():closeChat()});
+for(const [em,word] of EMOTES){const b=el('button',{class:'btn',type:'button',text:`${em} ${word}`});b.addEventListener('click',()=>{if(chatSay(`${em} ${word}`,true))closeChat()});$('emRow').append(b)}
+{const send=()=>{const i=$('chatIn');if(chatSay(i.value,false)){i.value='';closeChat()}};
+ $('chatSend').addEventListener('click',send);$('chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send()}if(e.key==='Escape')closeChat()});}
+$('chatClose').addEventListener('click',closeChat);
+$('chatHide').addEventListener('click',()=>{state.hideChat=!state.hideChat;save();if(state.hideChat){for(const o of Object.values(mp.others))o.say=null;chat.log=chat.log.filter(m=>m.name===(state.name.trim()||'농부'));renderChatLog()}toast(state.hideChat?'다른 사람 채팅을 숨겼어요 (감정표현 포함)':'다른 사람 채팅이 다시 보여요');openChat()});
+setInterval(renderChatLog,2000);
 $('menu').addEventListener('pointerdown',e=>{if(!e.target.closest('.slot'))hideTip()});
 $('menu').addEventListener('scroll',hideTip);
 $('picker').addEventListener('pointerdown',e=>{if(e.target.id==='picker')closePicker()});
