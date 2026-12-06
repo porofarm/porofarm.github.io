@@ -349,7 +349,7 @@ const DEFAULT_COLORS={body:'#f4f8ff',eyes:'#2b2b3a',ears:'#ff6b81',scarf:'#f2b75
 /* ===== 저장/불러오기 ===== */
 const newUid=()=>Array.from({length:8},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
 function freshState(){
-  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,
+  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,
     colors:{...DEFAULT_COLORS},
     owned:Object.fromEntries(GEAR.map(g=>[g.id,false])),glv:Object.fromEntries(GEAR.map(g=>[g.id,1])),worn:Object.fromEntries(GEAR.map(g=>[g.id,false])),
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
@@ -378,7 +378,7 @@ function load(){
     if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
     if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
     if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory','shell'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
-    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;base.lastSync=Number.isFinite(s.lastSync)?s.lastSync:0;   // 0이면 계정 연동 규칙 전에 만든 기록
+    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;base.lastSync=Number.isFinite(s.lastSync)?s.lastSync:0;if(s.duelHold&&typeof s.duelHold.id==='string'&&Number.isFinite(s.duelHold.bet))base.duelHold={id:s.duelHold.id,bet:Math.max(0,s.duelHold.bet|0),role:s.duelHold.role==='b'?'b':'a'};   // 0이면 계정 연동 규칙 전에 만든 기록
     if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
     if(Number.isFinite(s.gold)) base.gold=s.gold;
     if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;
@@ -2885,7 +2885,7 @@ function seasonCheck(silent){
   if(state.season===sid) return false;
   const first=!Number.isFinite(state.season);
   // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
-  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,timeShift:state.timeShift};
+  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,timeShift:state.timeShift};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
   if(!first&&!silent){redrawCritters();refresh();toast('새 시즌이 시작됐어요! 모두 처음부터 다시 시작해요')}
@@ -2996,6 +2996,7 @@ function mpJoin(){
     for(const id in mp.others) if(!seen[id]) delete mp.others[id];
   });
   watchInvites();
+  resolveHold();
 }
 function mpLeave(){
   if(!mp.joined) return;
@@ -3096,13 +3097,24 @@ function followDuel(id,role){
     const prev=me.status;me.status=d.status;me.d=d;
     if(d.status==='declined'||d.status==='busy'||d.status==='expired'){toast(d.status==='busy'?'상대가 지금 바빠요':d.status==='expired'?'상대가 답하지 않았어요':'상대가 거절했어요');endDuelLocal();return}
     if(d.status==='accepted'&&prev!=='accepted'){
-      if(d.type!=='trade'){if(state.gold<d.bet){D.update(R('duels/'+id),{status:'cancel'});return}state.gold-=d.bet;me.escrow=d.bet;save();refresh()}
+      if(d.type!=='trade'){if(state.gold<d.bet){D.update(R('duels/'+id),{status:'cancel'});return}state.gold-=d.bet;me.escrow=d.bet;state.duelHold={id,bet:d.bet,role};save();refresh()}
       openDuelUI();
     }
-    if(d.status==='cancel'){if(me.escrow&&!me.applied){state.gold+=me.escrow;me.applied=true;save();refresh()}toast('대결이 취소됐어요');closeDuelUI();endDuelLocal();return}
+    if(d.status==='cancel'&&!d.winner){if(me.escrow&&!me.applied){state.gold+=me.escrow;me.applied=true;state.duelHold=null;save();refresh()}toast('대결이 취소돼서 건 골드를 돌려받았어요');closeDuelUI();endDuelLocal();return}
+    if(d.winner&&d.type!=='trade'&&!me.applied&&me.escrow!==undefined){applyResult(d.winner);return}   // 화면을 닫았어도 결과는 꼭 정산
     updateDuelUI();
   });
   mp.duel.off=off;
+}
+function resolveHold(){   // 저장된 '건 골드'가 남아 있으면 그 대결 결과를 확인해서 정산
+  const h=state.duelHold;if(!h||!rtReady()||(mp.duel&&mp.duel.id===h.id)) return;
+  const off=online.rt.D.onValue(R('duels/'+h.id),snap=>{
+    off();const d=snap.val();if(!state.duelHold||state.duelHold.id!==h.id) return;
+    const myKey=h.role==='a'?'A':'B';let gain=h.bet,msg='끊긴 대결의 건 골드를 돌려받았어요';
+    if(d&&d.winner){gain=d.winner==='tie'?h.bet:d.winner===myKey?h.bet*2:0;msg=d.winner==='tie'?'끊긴 대결은 무승부였어요. 건 골드를 돌려받았어요':d.winner===myKey?`끊긴 대결에서 이겼어요! +${won(h.bet)}골드`:'끊긴 대결에서 졌어요...'}
+    else if(d&&d.status==='accepted'&&srvNow()<(d.startAt||0)+60000) return;   // 아직 진행 중일 수 있음
+    state.gold+=gain;state.duelHold=null;save();refresh();toast(msg);
+  });
 }
 function endDuelLocal(){if(mp.duel&&mp.duel.off)mp.duel.off();mp.duel=null}
 
@@ -3163,12 +3175,21 @@ function finishDuel(){   // 결과는 신청한 쪽(A)이 한 번만 정해서 �
     if(d.type==='arm'){if(t<d.startAt+11500) return;const a=Number(d.scoreA)||0,b=Number(d.scoreB)||0;w=a>b?'A':a<b?'B':'tie'}
     else{const ra=d.resA,rb=d.resB;if(!(ra&&rb)&&t<d.goAt+6000) return;const sc=r=>!r?99999:r.foul?100000:r.ms;const a=sc(ra),b=sc(rb);w=a===b?'tie':a<b?'A':'B'}
     me.decided=true;online.rt.D.update(R('duels/'+me.id),{winner:w});
-  }else if(me.role==='b'){const deadline=(d.type==='arm'?d.startAt+10000:d.goAt+6000)+10000;if(t>deadline)applyResult('tie')}
+  }else if(me.role==='b'&&!me.decided){
+    const endT=d.type==='arm'?d.startAt+10000:d.goAt+6000;
+    if(t>endT+4000){   // 신청한 사람이 4초 넘게 결과를 안 적으면 내가 같은 규칙으로 정함
+      let w;if(d.type==='arm'){const a=Number(d.scoreA)||0,b=Number(d.scoreB)||0;w=a>b?'A':a<b?'B':'tie'}
+      else{const sc=r=>!r?99999:r.foul?100000:r.ms;const a=sc(d.resA),b=sc(d.resB);w=a===b?'tie':a<b?'A':'B'}
+      me.decided=true;online.rt.D.update(R('duels/'+me.id),{winner:w}).catch(()=>{});
+    }
+  }
+  if(t>(d.type==='arm'?d.startAt+10000:(d.goAt||d.startAt)+6000)+30000&&!me.applied) applyResult('tie');   // 서버가 아예 안 될 때 마지막 안전장치
 }
 function applyResult(w){
-  const me=mp.duel,d=me.d;me.applied=true;
+  const me=mp.duel,d=me.d;if(!me||me.applied) return;me.applied=true;
   const result=w==='tie'?0:w===meKey()?1:-1,bet=me.escrow||0,gain=result===1?bet*2:result===0?bet:0;
-  state.gold+=gain;save();refresh();
+  state.gold+=gain;state.duelHold=null;save();refresh();
+  if($('duel').hidden){toast(result===1?`${DUEL_NAME[d.type]} 승리! +${won(bet)}골드`:result===0?`${DUEL_NAME[d.type]} 무승부! 건 골드를 돌려받았어요`:`${DUEL_NAME[d.type]} 패배... -${won(bet)}골드`);if(me.role==='a')setTimeout(()=>online.rt.D.update(R('duels/'+me.id),{status:'done'}),800);endDuelLocal();return}
   $('duelMsg').textContent=result===1?`승리!${bet?` +${won(bet)}골드`:''}`:result===0?`무승부!${bet?' 건 골드는 돌려받았어요':''}`:`패배...${bet?` -${won(bet)}골드`:''}`;
   if(d.type==='arm') $('duelScore').textContent=`나 ${Number(d['score'+meKey()])||me.taps}회 : 상대 ${Number(d['score'+youKey()])||0}회`;
   else{const f=r=>!r?'기록 없음':r.foul?'반칙':r.ms+'ms';$('duelScore').textContent=`나 ${f(me.myRes)} : 상대 ${f(d['res'+youKey()])}`}
@@ -3215,7 +3236,11 @@ function renderTrade(){
 }
 function quitDuel(){
   const me=mp.duel;
-  if(me&&!me.applied&&me.d&&me.d.status==='accepted') online.rt.D.update(R('duels/'+me.id),{status:'cancel'});
+  if(me&&!me.applied&&me.d&&me.d.type!=='trade'&&me.d.status==='accepted'){
+    if(srvNow()>=(me.d.startAt||0)-500){toast('대결이 끝날 때까지 기다려 주세요 (결과가 나오면 닫을 수 있어요)');return}
+    online.rt.D.update(R('duels/'+me.id),{status:'cancel'});
+  }
+  if(me&&!me.applied&&me.d&&me.d.type==='trade'&&me.d.status==='accepted') online.rt.D.update(R('duels/'+me.id),{status:'cancel'});
   clearInterval(duelTimer);closeDuelUI();
   $('duelBtn').hidden=false;$('duelClose').hidden=true;$('duelTrade').replaceChildren();
   if(me&&me.applied) endDuelLocal();
