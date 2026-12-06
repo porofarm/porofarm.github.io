@@ -323,12 +323,12 @@ const canCap=lv=>CAN_LEVELS[lv-1].cap;
 const plotPrice=n=>{const v=500*Math.pow(2.2,n-START_PLOTS),p=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/p)*p};
 const CROPS=[
   {id:'carrot',    name:'당근',  seed:10,   base:22,    grow:60,    vol:.05, color:'#ff8a1f'},
-  {id:'potato',    name:'감자',  seed:30,   base:70,    grow:600,   vol:.06, color:'#b98a4e'},
-  {id:'tomato',    name:'토마토',seed:80,   base:200,   grow:1800,  vol:.07, color:'#e5483b'},
-  {id:'pumpkin',   name:'호박',  seed:220,  base:600,   grow:3600,  vol:.08, color:'#f08a24'},
-  {id:'berry',     name:'딸기',  seed:800,  base:2600,  grow:21600, vol:.09, color:'#e0305a'},
-  {id:'watermelon',name:'수박',  seed:1500, base:5000,  grow:43200, vol:.10, color:'#3fa34d'},
-  {id:'ginseng',   name:'인삼',  seed:3000, base:11000, grow:86400, vol:.11, color:'#e8c48a'}
+  {id:'potato',    name:'감자',  seed:30,   base:70,    grow:600,   vol:.07, color:'#b98a4e'},
+  {id:'tomato',    name:'토마토',seed:80,   base:200,   grow:1800,  vol:.09, color:'#e5483b'},
+  {id:'pumpkin',   name:'호박',  seed:220,  base:600,   grow:3600,  vol:.11, color:'#f08a24'},
+  {id:'berry',     name:'딸기',  seed:800,  base:2600,  grow:21600, vol:.13, color:'#e0305a'},
+  {id:'watermelon',name:'수박',  seed:1500, base:5000,  grow:43200, vol:.15, color:'#3fa34d'},
+  {id:'ginseng',   name:'인삼',  seed:3000, base:11000, grow:86400, vol:.17, color:'#e8c48a'}
 ];
 const CBY=Object.fromEntries(CROPS.map(c=>[c.id,c]));
 const PARTS=[['body','몸통'],['eyes','눈']];   // 처음부터 바꿀 수 있는 부위
@@ -430,7 +430,7 @@ const hash2=(a,b)=>((Math.imul(a+101,73856093)^Math.imul(b+211,19349663))>>>0);
 
 /* ===== 시세: 한국시간 00시부터 4시간마다 모든 작물 가격이 바뀜 =====
    시간만으로 계산하므로 같은 시간대에는 누가 열어도 같은 시세가 나온다.
-   한 번 바뀔 때 작물마다 정해진 폭(vol, 예: 당근 ±5%) 안에서만 오르내린다. */
+   한 번 바뀔 때 작물마다 정해진 폭(vol: 당근 ±5%, 이후 작물마다 +2%p) 안에서만 오르내린다. 세 난수 평균(종 모양)이라 작은 변동이 흔하고 최대 폭은 드물다. */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 const seriesCache={};
@@ -438,8 +438,8 @@ function factorAt(crop,per){
   const d=Math.max(per,EPOCH_P);
   const s=seriesCache[crop.id]||(seriesCache[crop.id]=[1]);
   while(s.length<=d-EPOCH_P){
-    const prev=s[s.length-1],r=mulberry32(hashStr(crop.id+':p'+(EPOCH_P+s.length)))();
-    let u=(2*r-1)*crop.vol-(prev-1)*0.08;            // 무작위 변동 + 기준가 쪽으로 살짝 당김
+    const prev=s[s.length-1],rng=mulberry32(hashStr(crop.id+':p'+(EPOCH_P+s.length))),b=(rng()+rng()+rng())/3*2-1;   // 종 모양: 작은 변동이 흔하고 최대 폭은 드묾
+    let u=b*crop.vol-(prev-1)*0.1;                    // 무작위 변동 + 기준가 쪽으로 당김
     u=Math.max(-crop.vol,Math.min(crop.vol,u));       // 정해진 폭을 절대 넘지 않음
     s.push(prev*(1+u));
   }
