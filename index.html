@@ -190,7 +190,7 @@ summary{color:var(--sub)}
 #dlg[hidden]{display:none}
 .dlghead{display:flex;gap:12px;align-items:flex-start}
 .dlgname{color:var(--accent);font-size:15px;margin-bottom:4px}
-.dlgtext{font-size:15px;line-height:1.5}
+.dlgtext{font-size:15px;line-height:1.5;white-space:pre-line}
 .dlgopts{display:flex;flex-direction:column;gap:2px;margin-top:10px}
 .dlgopts .btn{text-align:left;background:rgba(255,255,255,.08);color:var(--text);min-height:40px}
 .dlgopts .btn:active{background:var(--accent);color:var(--accent-ink)}
@@ -349,7 +349,7 @@ const DEFAULT_COLORS={body:'#f4f8ff',eyes:'#2b2b3a',ears:'#ff6b81',scarf:'#f2b75
 /* ===== 저장/불러오기 ===== */
 const newUid=()=>Array.from({length:8},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
 function freshState(){
-  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,
+  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,
     colors:{...DEFAULT_COLORS},
     owned:Object.fromEntries(GEAR.map(g=>[g.id,false])),glv:Object.fromEntries(GEAR.map(g=>[g.id,1])),worn:Object.fromEntries(GEAR.map(g=>[g.id,false])),
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
@@ -378,7 +378,7 @@ function load(){
     if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
     if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
     if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory','shell'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
-    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;
+    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;   // 0이면 계정 연동 규칙 전에 만든 기록
     if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
     if(Number.isFinite(s.gold)) base.gold=s.gold;
     if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;
@@ -2809,11 +2809,33 @@ async function pullCloudSave(){
       const cloud=snap.data();
       let cloudBonus=false;try{cloudBonus=!!JSON.parse(cloud.json||'{}').loginBonus}catch(_){}
       if(cloudBonus) state.loginBonus=true;   // 이 계정이 서버에서 이미 받았으면 이 기기 기록에도 '받음' 표시
-      if(cloud&&cloud.json&&(!state.created||(cloud.savedAt||0)>(state.savedAt||0))){   // 이 기기에서 아직 캐릭터를 안 만들었으면 서버 기록을 그대로 가져옴
-        localStorage.setItem(SAVE_KEY,cloud.json);state=load();applyTestGear();seasonCheck(true);redrawCritters();refresh();toast('서버에 저장된 기록을 불러왔어요');
+      let cs=null;try{cs=JSON.parse(cloud.json||'null')}catch(_){}
+      const takeCloud=()=>{localStorage.setItem(SAVE_KEY,cloud.json);state=load();state.owner=u.uid;applyTestGear();seasonCheck(true);redrawCritters();refresh();toast('구글 계정의 기록을 불러왔어요')};
+      // 규칙: 구글 계정에 기록이 있으면 그 기록이 기준. 이 기기 기록은 같은 계정 것이고 더 최근일 때만 이어 씀
+      if(cs&&cloud.json&&cs.created){
+        if(!state.created) takeCloud();
+        else if(state.owner===u.uid){if((cloud.savedAt||0)>(state.savedAt||0)) takeCloud()}
+        else if(!state.owner&&cs.uid===state.uid){if((cloud.savedAt||0)>(state.savedAt||0)) takeCloud()}
+        else if(!state.owner&&!state.acctRule&&cs.uid&&cs.uid!==state.uid){   // 계정 연동 규칙이 생기기 전 기록: 이번 한 번만 고르게 함
+          if(await askWhichSave(cs)==='cloud') takeCloud();
+          else toast('이 기기 기록으로 계속해요. 이제 이 기록이 구글 계정 기록이 돼요');
+        }
+        else takeCloud();
+      }else if(state.created&&state.owner&&state.owner!==u.uid){   // 다른 구글 계정의 캐릭터는 가져가지 않고 새로 시작
+        state=freshState();state.created=true;state.name='농부';redrawCritters();refresh();toast('이 계정에는 기록이 없어서 새 캐릭터로 시작해요');
       }
     }
   }catch(e){console.error(e)}
+  if(online.cloudChecked&&(state.owner!==u.uid||!state.acctRule)){state.owner=u.uid;state.acctRule=1;save()}
+}
+function askWhichSave(cs){   // 같은 계정에 서로 다른 캐릭터 기록이 있을 때 어느 쪽을 쓸지 물어봄
+  const fmt=x=>{const d=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'}).format(new Date(x.since||Date.now()));return `${String(x.name||'농부').slice(0,12)} · ${won(Math.floor(x.gold||0))}골드 · 밭 ${x.plotsOwned||2}칸 · ${d} 시작`};
+  return new Promise(res=>{
+    openDlg('일요일',SUN_IMG(),`이 구글 계정에 다른 기록이 있어요! 이번 한 번만 골라 주세요.\n· 서버 기록: ${fmt(cs)}\n· 이 기기 기록: ${fmt(state)}\n(고르지 않은 쪽은 사라져요)`,[
+      ['서버 기록 불러오기',()=>{closeDlg();res('cloud')}],
+      ['이 기기 기록으로 계속하기',()=>{closeDlg();res('local')}]
+    ]);
+  });
 }
 const PUSH_MS=90000;   // 서버 저장은 90초에 한 번 (+ 창을 닫거나 내릴 때 바로)
 function pushOnline(force){
@@ -2857,7 +2879,7 @@ function seasonCheck(silent){
   if(state.season===sid) return false;
   const first=!Number.isFinite(state.season);
   // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
-  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,timeShift:state.timeShift};
+  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,timeShift:state.timeShift};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
   if(!first&&!silent){redrawCritters();refresh();toast('새 시즌이 시작됐어요! 모두 처음부터 다시 시작해요')}
@@ -2953,15 +2975,16 @@ function mpJoin(){
   if(!rtReady()||mp.joined) return;
   const {D}=online.rt,uid=online.user.uid,me=R('presence/'+uid);
   mp.joined=true;
-  D.onDisconnect(me).remove();
-  mp.lookKey=JSON.stringify(myLook());mp.posKey='';mp.lastBeat=Date.now();
-  D.set(me,{...myLook(),x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy,mv:false,ts:D.serverTimestamp()});
+  const full=()=>{D.onDisconnect(me).remove();mp.lookKey=JSON.stringify(myLook());mp.posKey='';mp.lastBeat=Date.now();
+    D.set(me,{...myLook(),x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy,mv:false,ts:D.serverTimestamp()})};
+  full();
+  mp.unsubC=D.onValue(R('.info/connected'),s=>{if(s.val()===true&&mp.joined)full()});   // 끊겼다 다시 연결되면 이름·모습까지 다시 올림
   mp.unsubP=D.onValue(R('presence'),snap=>{
     const v=snap.val()||{},seen={};
     for(const [id,p] of Object.entries(v)){
       if(id===uid||!p||typeof p.x!=='number') continue;
       seen[id]=1;const o=mp.others[id]||(mp.others[id]={x:p.x,y:p.y});
-      Object.assign(o,{tx:p.x,ty:p.y,fx:p.fx|0,fy:p.fy|0,mv:!!p.mv,ts:p.ts||0,name:String(p.name||'농부').slice(0,12),colors:p.colors,gear:p.gear||{}});
+      Object.assign(o,{tx:p.x,ty:p.y,fx:p.fx|0,fy:p.fy|0,mv:!!p.mv,ts:p.ts||0,name:p.name?String(p.name).slice(0,12):(o.name||'농부'),colors:p.colors||o.colors,gear:p.gear||o.gear||{}});
       onPeerSay(o,p);
     }
     for(const id in mp.others) if(!seen[id]) delete mp.others[id];
@@ -2970,7 +2993,7 @@ function mpJoin(){
 }
 function mpLeave(){
   if(!mp.joined) return;
-  mp.joined=false;if(mp.unsubP){mp.unsubP();mp.unsubP=null}mp.others={};
+  mp.joined=false;if(mp.unsubP){mp.unsubP();mp.unsubP=null}if(mp.unsubC){mp.unsubC();mp.unsubC=null}mp.others={};
   if(rtReady()) online.rt.D.remove(R('presence/'+online.user.uid));
 }
 function mpTick(){   // 위치는 바뀔 때만 0.3초마다, 모습(이름·색·장비)은 바뀔 때만, 가만히 있으면 30초마다 생존 신호
@@ -2980,7 +3003,7 @@ function mpTick(){   // 위치는 바뀔 때만 0.3초마다, 모습(이름·색
   if(lk!==mp.lookKey){mp.lookKey=lk;D.update(R('presence/'+online.user.uid),look)}
   if((pk!==mp.posKey&&t-mp.lastSend>300)||t-mp.lastSend>30000){
     mp.lastSend=t;mp.posKey=pk;
-    D.update(R('presence/'+online.user.uid),t-mp.lastBeat>30000?(mp.lastBeat=t,{...pos,ts:D.serverTimestamp()}):pos);
+    D.update(R('presence/'+online.user.uid),t-mp.lastBeat>30000?(mp.lastBeat=t,{...pos,...look,ts:D.serverTimestamp()}):pos);   // 30초마다 이름·모습도 같이
   }
   for(const o of Object.values(mp.others)){o.x+=(o.tx-o.x)*0.25;o.y+=(o.ty-o.y)*0.25}
 }
