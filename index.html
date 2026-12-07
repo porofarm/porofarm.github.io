@@ -426,7 +426,7 @@ const SNACK_PRICE=10,SNACK_MAX=10,SNACK_STEP=.001,SNACK_CAP=.3;   // 간식 1개
 const zeroSn=()=>Object.fromEntries(MAYO.map(m=>[m.id,0]));
 function cleanTradeCrops(o){const r={};if(o&&typeof o==='object')for(const k in o){const n=o[k]|0;if(n>0)r[k]=n}return r}
 function freshState(){
-  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,tradeHold:null,mailGot:[],
+  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,modAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,tradeHold:null,mailGot:[],
     colors:{...DEFAULT_COLORS},
     owned:Object.fromEntries(GEAR.map(g=>[g.id,false])),glv:Object.fromEntries(GEAR.map(g=>[g.id,1])),worn:Object.fromEntries(GEAR.map(g=>[g.id,false])),
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
@@ -449,6 +449,7 @@ function load(){
     if(typeof s.uid==='string'&&s.uid) base.uid=s.uid;
     base.season=Number.isFinite(s.season)?s.season:NaN;
     if(Number.isFinite(s.savedAt)) base.savedAt=s.savedAt;
+    base.modAt=Number.isFinite(s.modAt)?s.modAt:(Number.isFinite(s.lastSync)?s.lastSync:0);   // 예전 기록: 마지막으로 서버와 맞춘 시각
     if(Number.isFinite(s.since)) base.since=s.since;
     if(Number.isFinite(s.stones)) base.stones=Math.max(0,s.stones|0);
     if(s.attend&&Number.isFinite(s.attend.day)) base.attend={day:s.attend.day,count:Math.max(0,s.attend.count|0),streak:Math.max(0,s.attend.streak|0)};
@@ -485,10 +486,19 @@ let importedOld=false;
   }catch(e){}
   history.replaceState(null,'',location.pathname+location.search);
 })();
-let state=load();
+/* ===== 기록 지키기 =====
+   modAt = 이 캐릭터 기록이 '실제로 바뀐' 마지막 시각(서버 시계 기준). 기기·서버 기록이 다르면 항상 modAt이 더 나중인 쪽을 씀.
+   저장만 하고 내용이 그대로면 modAt은 안 바뀜 → 오래된 기기를 열어도 최신 기록을 덮어쓰지 않음. */
+const APP_VER=(()=>{try{const t=(document.currentScript&&document.currentScript.textContent)||'';let h=7;for(let i=0;i<t.length;i+=3)h=(h*31+t.charCodeAt(i))|0;return (h>>>0).toString(36)+'.'+t.length}catch(_){return '0'}})();
+const RAW_AT_START=(()=>{try{return localStorage.getItem(SAVE_KEY)}catch(_){return null}})();
+const contentKey=st=>{const o={...st};delete o.savedAt;delete o.lastSync;delete o.modAt;delete o.ver;return JSON.stringify(o)};
+const clockNow=()=>{try{return Date.now()+((typeof mp!=='undefined'&&mp&&mp.offset)||0)}catch(_){return Date.now()}};
+let lastContent='',pendingMod=false;   // pendingMod: 계정 기록을 서버와 맞추기 전에 바뀐 내용 (맞춘 뒤 시각을 매김)
+let state=load();lastContent=contentKey(state);
+try{const s0=RAW_AT_START&&JSON.parse(RAW_AT_START);if(s0&&s0.created&&s0.ver!==APP_VER){const list=JSON.parse(localStorage.getItem('poro_farm_backup_v1')||'[]').filter(x=>x&&x.json!==RAW_AT_START);list.unshift({at:Date.now(),why:'업데이트 전',json:RAW_AT_START});localStorage.setItem('poro_farm_backup_v1',JSON.stringify(list.slice(0,3)))}}catch(_){}   // 업데이트 전 기록을 이 기기에도 보관
 function applyTestGear(){if(TEST_ALL_GEAR) for(const g of GEAR){if(!state.owned[g.id]){state.owned[g.id]=true;state.worn[g.id]=true}state.glv[g.id]=g.vals.length}}
 applyTestGear();
-function save(){state.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
+function save(){state.savedAt=Date.now();const ck=contentKey(state);if(ck!==lastContent){lastContent=ck;if(state.owner&&!(typeof online!=='undefined'&&online&&online.cloudChecked))pendingMod=true;else state.modAt=clockNow()}state.ver=APP_VER;try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
   if(typeof online!=='undefined'&&online){
     const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn,state.mailGot.length]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
     if(sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);
@@ -3788,6 +3798,7 @@ function renderAccount(){
   const btns=el('div',{class:'btnrow'});
   if(online.status==='ready'&&!u){const b=el('button',{class:'btn',type:'button',text:'구글로 로그인'});b.addEventListener('click',googleLogin);btns.append(b)}
   if(u){const b=el('button',{class:'btn',type:'button',text:'로그아웃'});b.addEventListener('click',googleLogout);btns.append(b)}
+  if(backups().length||u){const b=el('button',{class:'btn',type:'button',text:'예전 기록 되돌리기'});b.addEventListener('click',openRestoreDlg);btns.append(b)}
   sysAccEl.replaceChildren(row('이름',state.name.trim()||'농부'),row('플레이어 번호',state.uid),row('시작한 날',d),row('저장 위치',where),row('시즌 초기화까지',fmtLeft(seasonLeft())),btns,
     el('div',{class:'small',style:'margin-top:4px',text:online.status==='off'?'온라인(구글 로그인·순위)은 관리자가 서버 설정을 마치면 열려요.':online.status==='error'?'온라인 서버에 연결하지 못했어요.':u?'로그인 중이라 기록이 서버에도 저장되고 순위에 올라가요.':state.loginBonus?'구글로 로그인하면 다른 폰에서도 이어서 하고, 이번 주 순위에 올라가요.':'구글로 로그인하면 다른 폰에서도 이어서 하고, 이번 주 순위에 올라가요. 첫 로그인 선물 100골드!'}));
 }
@@ -3866,17 +3877,21 @@ async function pullCloudSave(){
     if(cs&&cs.loginBonus) state.loginBonus=true;   // 이 계정이 서버에서 이미 받았으면 이 기기 기록에도 '받음' 표시
     if(cs&&cloud.json&&cs.created){
       if(state.created&&state.uid===cs.uid){   // 같은 캐릭터: 다른 기기가 더 나중에 저장했으면 그걸로
-        if((cloud.savedAt||0)>(state.lastSync||0)) adoptCloud(cloud.json,'구글 계정의 기록을 불러왔어요',cloud.savedAt||0);
-      }else if(!state.created||keepCloudChar(cs)) adoptCloud(cloud.json,'구글 계정의 기록을 불러왔어요',cloud.savedAt||0);
+        if(cloudMod(cloud,cs)>(state.modAt||0)) adoptCloud(cloud.json,'구글 계정의 기록을 불러왔어요',cloud.savedAt||0,cloudMod(cloud,cs));   // 서버 기록이 더 나중에 바뀐 것일 때만
+        else if(cloudMod(cloud,cs)<(state.modAt||0)) online.lastJson='';   // 이 기기가 더 최신 → 곧바로 서버에 올림
+        if(pendingMod&&state.uid===cs.uid&&cloudMod(cloud,cs)<=(state.modAt||0)){state.modAt=clockNow();online.lastJson=''}
+      }else if(!state.created||keepCloudChar(cs)) adoptCloud(cloud.json,'구글 계정의 기록을 불러왔어요',cloud.savedAt||0,cloudMod(cloud,cs));
       else toast('이 기기에 있던 원래 캐릭터를 지켰어요');   // 서버에 나중에 만든 캐릭터가 덮어써 있던 경우 → 먼저 만든 캐릭터를 살림
     }else if(state.created&&state.owner&&state.owner!==u.uid){   // 다른 구글 계정의 캐릭터는 가져가지 않고 새로 시작
       state=freshState();state.created=true;state.name='농부';redrawCritters();refresh();toast('이 계정에는 기록이 없어서 새 캐릭터로 시작해요');
     }
   }
+  if(pendingMod){pendingMod=false;if(!state.modAt||online.lastJson==='')state.modAt=Math.max(state.modAt||0,clockNow());save()}
   if(state.owner!==u.uid||!state.acctRule){state.owner=u.uid;state.acctRule=1;save()}
   watchMySave();
 }
 // 한 계정에 캐릭터가 둘이 된 경우: 먼저 만든 캐릭터(since가 더 이른 쪽)를 계정 캐릭터로 씀
+const cloudMod=(d,cs)=>Number.isFinite(d&&d.modAt)?d.modAt:Number.isFinite(cs&&cs.modAt)?cs.modAt:(Number(d&&d.savedAt)||0);
 function keepCloudChar(cs){return !state.created||(Number(cs.since)||0)<=(Number(state.since)||Infinity)}
 /* ===== 다른 기기로 옮기기 코드 =====
    서버(transfers/{코드})에 지금 기록을 30분 동안 맡겨 두고, 다른 기기에서 코드를 넣으면 한 번만 불러올 수 있음 (불러오면 바로 지워짐) */
@@ -3903,7 +3918,7 @@ async function useXferCode(raw){
   if(!(d.exp>Date.now())){try{await F.deleteDoc(ref)}catch(_){}toast('시간이 지난 코드예요 (30분). 원래 기기에서 새로 만들어 주세요');return false}
   try{await F.deleteDoc(ref)}catch(e){console.error(e);toast('코드를 쓰지 못했어요. 잠시 후 다시 해 주세요');return false}   // 한 번만 쓸 수 있게 먼저 지움
   clearTimeout(online.pushT);
-  localStorage.setItem(SAVE_KEY,d.json);state=load();state.lastSync=0;
+  localStorage.setItem(SAVE_KEY,d.json);state=load();state.lastSync=0;lastContent=contentKey(state);state.modAt=clockNow();
   if(online.user){state.owner=online.user.uid;state.acctRule=1}
   save();applyTestGear();seasonCheck(true);redrawCritters();refresh();if(typeof renderAccount==='function')renderAccount();
   if(online.user&&online.cloudChecked){online.lastJson='';pushOnline(true)}
@@ -3922,9 +3937,54 @@ function openXferDlg(){
   ]);
 }
 // 계정 기록을 이 기기에 적용
-function adoptCloud(json,msg,at){
+const BAK_KEY='poro_farm_backup_v1';
+/* 서버 백업: saveBaks/{계정} 에 3칸을 돌려 가며 보관. 업데이트(패치)로 버전이 바뀐 뒤 첫 저장, 그리고 하루에 한 번.
+   업데이트 직후에는 '업데이트 전 기록'(RAW_AT_START)을 올림 */
+const BAK_PRE=(()=>{try{if(!RAW_AT_START)return null;const s=JSON.parse(RAW_AT_START);return s&&s.created&&s.ver!==APP_VER?RAW_AT_START:null}catch(_){return null}})();
+let bakDone=false;
+async function serverBackup(db,F,u){
+  if(bakDone) return;
+  let meta={};try{meta=JSON.parse(localStorage.getItem(BAK_KEY+'_srv')||'{}')}catch(_){}
+  const day=today(),need=BAK_PRE||meta.day!==day||meta.ver!==APP_VER;if(!need){bakDone=true;return}
+  const slot=((meta.slot|0)+1)%3,json=BAK_PRE||JSON.stringify(state);
+  try{await F.setDoc(F.doc(db,'saveBaks',u.uid),{['b'+slot]:{json,at:Date.now(),why:BAK_PRE?'업데이트 전':'하루 백업'}},{merge:true});
+    localStorage.setItem(BAK_KEY+'_srv',JSON.stringify({day,ver:APP_VER,slot}));bakDone=true}catch(e){console.error(e);bakDone=true}   // 백업 실패해도 저장은 계속
+}
+function backupLocal(why){   // 다른 기록으로 바꾸기 전에 이 기기 기록을 최근 3개까지 보관 (되돌리기용)
+  try{const cur=localStorage.getItem(SAVE_KEY);if(!cur)return;const cs=JSON.parse(cur);if(!cs||!cs.created)return;
+    const list=JSON.parse(localStorage.getItem(BAK_KEY)||'[]').filter(x=>x&&x.json!==cur);list.unshift({at:Date.now(),why,json:cur});localStorage.setItem(BAK_KEY,JSON.stringify(list.slice(0,3)))}catch(_){}
+}
+function backups(){try{return JSON.parse(localStorage.getItem(BAK_KEY)||'[]').filter(x=>x&&typeof x.json==='string')}catch(_){return []}}
+async function serverBackups(){
+  if(!online.user||online.status!=='ready') return [];
+  try{const {db,F}=online.api,snap=await F.getDoc(F.doc(db,'saveBaks',online.user.uid));if(!snap.exists())return [];const d=snap.data();
+    return ['b0','b1','b2'].map(k=>d[k]).filter(x=>x&&typeof x.json==='string').map(x=>({...x,srv:true}))}catch(e){console.error(e);return []}
+}
+let restoreList=[];
+async function openRestoreDlg(){
+  const list=[...backups(),...await serverBackups()].sort((a,b)=>b.at-a.at);restoreList=list;
+  if(!list.length){toast('되돌릴 기록이 없어요');return}
+  closeMenu();
+  const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+  const opts=list.map((b,i)=>{let g='?',pl='?';try{const x=JSON.parse(b.json);g=won(Math.floor(x.gold||0));pl=x.plotsOwned||'?'}catch(_){}
+    return [`${b.srv?'[서버] ':''}${fmt(b.at)} ${b.why||''} (골드 ${g} · 밭 ${pl}칸)`,()=>{closeDlg();restoreBackup(i)}]});
+  opts.push(['그만둘래',()=>closeDlg()]);
+  openDlg('일요일',SUN_IMG(),'업데이트 전, 다른 기기 기록으로 바뀌기 전, 하루 한 번 기록을 보관해 둬요([서버]는 구글 계정에 보관된 것). 되돌리면 지금 기록 대신 그 기록을 쓰고, 서버에도 그 기록이 올라가요. (지금 기록도 되돌리기 전에 보관돼요)',opts);
+}
+function restoreBackup(i){
+  const b=restoreList[i];if(!b) return;
+  backupLocal('되돌리기 전');
   clearTimeout(online.pushT);
-  localStorage.setItem(SAVE_KEY,json);state=load();state.owner=online.user.uid;state.acctRule=1;state.lastSync=at||Date.now();
+  localStorage.setItem(SAVE_KEY,b.json);state=load();
+  if(online.user){state.owner=online.user.uid;state.acctRule=1}
+  state.lastSync=Date.now();lastContent=contentKey(state);state.modAt=clockNow();save();applyTestGear();seasonCheck(true);redrawCritters();refresh();if(typeof renderAccount==='function')renderAccount();
+  if(online.user&&online.cloudChecked){online.lastJson='';pushOnline(true)}
+  toast('예전 기록으로 되돌렸어요');
+}
+function adoptCloud(json,msg,at,mod){
+  clearTimeout(online.pushT);
+  if(localStorage.getItem(SAVE_KEY)!==json) backupLocal(msg||'서버 기록');
+  localStorage.setItem(SAVE_KEY,json);state=load();state.owner=online.user.uid;state.acctRule=1;state.lastSync=at||Date.now();lastContent=contentKey(state);pendingMod=false;if(Number.isFinite(mod))state.modAt=Math.max(state.modAt||0,mod);
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(_){}
   online.lastJson=JSON.stringify({...state,lastSync:0});
   applyTestGear();seasonCheck(true);redrawCritters();refresh();if(typeof renderAccount==='function')renderAccount();
@@ -3937,11 +3997,12 @@ function watchMySave(){
   online.unsubSave=F.onSnapshot(F.doc(db,'saves',u.uid),snap=>{
     if(!snap.exists()) return;const d=snap.data();
     if(!d||!d.json||d.sess===online.sess) return;            // 내가 올린 저장은 무시
-    if((d.savedAt||0)<=(online.myPushAt||0)) return;           // 내 마지막 저장보다 오래된 것은 무시
     let cs=null;try{cs=JSON.parse(d.json)}catch(_){}
+    if(cs&&cs.uid===state.uid&&cloudMod(d,cs)<=(state.modAt||0)) return;   // 같은 캐릭터인데 이 기기 기록이 더 최신(또는 같음)이면 무시 — 새로고침 직후 예전 서버 기록으로 되돌아가던 버그 수정
+    if((d.savedAt||0)<=(online.myPushAt||0)) return;
     if(!cs||!cs.created) return;                               // 만들다 만 빈 캐릭터는 받지 않음
     if(state.created&&cs.uid!==state.uid&&!keepCloudChar(cs)){pushSoon();return}   // 나중에 만든 다른 캐릭터면 무시하고 내 것을 다시 올림
-    adoptCloud(d.json,'다른 기기에서 플레이한 기록으로 맞췄어요',d.savedAt||0);
+    adoptCloud(d.json,'다른 기기에서 플레이한 기록으로 맞췄어요',d.savedAt||0,cloudMod(d,cs));
   },e=>console.error(e));
 }
 const PUSH_SOON_GAP=8000;   // 바로 저장도 8초에 한 번까지만 (뜨개질 연타 등으로 몰리지 않게)
@@ -3949,7 +4010,7 @@ function pushSoon(){   // 중요한 변화: 가능한 한 빨리 서버 저장
   if(online.status!=='ready'||!online.user) return;
   clearTimeout(online.pushT);online.pushT=setTimeout(pushNow,Math.max(0,PUSH_SOON_GAP-(Date.now()-online.lastPush)));
 }
-const PUSH_MS=90000;   // 서버 저장은 90초에 한 번 (+ 창을 닫거나 내릴 때 바로)
+const PUSH_MS=30000;   // 서버 저장은 90초에 한 번 (+ 창을 닫거나 내릴 때 바로)
 function pushOnline(force){
   if(online.status!=='ready'||!online.user) return;
   const wait=force?0:Math.max(0,PUSH_MS-(Date.now()-online.lastPush));
@@ -3964,10 +4025,13 @@ async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저�
   try{
     const cmp=JSON.stringify({...state,lastSync:0});
     if(cmp!==online.lastJson){const at=Date.now();state.lastSync=at;try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(_){}
-      await F.setDoc(F.doc(db,'saves',u.uid),{json:JSON.stringify(state),savedAt:at,sess:online.sess});online.lastJson=cmp;online.myPushAt=at}
+      await serverBackup(db,F,u);
+      await F.setDoc(F.doc(db,'saves',u.uid),{json:JSON.stringify(state),savedAt:at,modAt:state.modAt||at,sess:online.sess});online.lastJson=cmp;online.myPushAt=at}
     const name=(state.name.trim()||'농부').slice(0,12),gold=Math.floor(state.gold),key=JSON.stringify([state.season,name,gold,state.colors]);
     if(key!==online.lastRankKey){await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name,gold,colors:state.colors,updatedAt:F.serverTimestamp()});online.lastRankKey=key}
-  }catch(e){console.error(e)}
+    const ukey=JSON.stringify([state.uid,name,today(),Math.floor(Date.now()/3600000)]);   // 운영자용 유저 목록: 1시간에 한 번까지
+    if(ukey!==online.lastUserKey){await F.setDoc(F.doc(db,'users',u.uid),{no:String(state.uid).slice(0,8),name,gold,last:Date.now()});online.lastUserKey=ukey}
+  }catch(e){console.error(e);clearTimeout(online.retryT);online.retryT=setTimeout(()=>pushOnline(true),15000)}   // 실패하면 15초 뒤 다시
 }
 async function refreshRanks(force){   // 순위는 순위판을 열 때만 한 번 불러옴 (15초 안에 다시 열면 그대로 보여 줌)
   if(online.status!=='ready'||!online.user) return;
@@ -4612,13 +4676,40 @@ function renderMailAdm(){
   const send=el('button',{class:'btn on',type:'button',text:'보내기'});
   send.addEventListener('click',()=>mailSend(send));
   showList();
-  box.append(el('div',{},to),el('label',{class:'small'},all,document.createTextNode(' 모든 플레이어에게 (지금까지 만든 캐릭터만 받아요)')),el('div',{},gold),el('div',{class:'row'},sel,qty,add),list,msg,el('div',{class:'small'},document.createTextNode('받을 수 있는 기간 '),days,document.createTextNode('일')),send);
+  const who=userList&&!D.all?userList.find(x=>x.no===D.to):null;
+  box.append(el('div',{},to,who?el('span',{class:'small',text:` → ${who.name}`}):''),el('label',{class:'small'},all,document.createTextNode(' 모든 플레이어에게 (지금까지 만든 캐릭터만 받아요)')),el('div',{},gold),el('div',{class:'row'},sel,qty,add),list,msg,el('div',{class:'small'},document.createTextNode('받을 수 있는 기간 '),days,document.createTextNode('일')),send);
   // 보낸 우편 (최근 20통)
   const sent=el('div',{style:'margin-top:10px'},el('div',{class:'small',text:'보낸 우편 (최근 20통) — 지우면 아직 안 받은 사람은 못 받아요'}));
   for(const m of mailAdmList){const del=el('button',{class:'btn',type:'button',text:'지우기'});del.addEventListener('click',async()=>{if(del.dataset.arm!=='1'){del.dataset.arm='1';del.textContent='정말 지우기';setTimeout(()=>{del.dataset.arm='';del.textContent='지우기'},3000);return}try{await online.api.F.deleteDoc(online.api.F.doc(online.api.db,'mail',m.id));toast('우편을 지웠어요')}catch(e){console.error(e);toast('지우지 못했어요 (권한 확인)')}});
     const d=new Date(m.ts);sent.append(el('div',{class:'row'},el('div',{class:'grow small',text:`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} → ${m.to==='*'?'전체':m.to} · ${mailGiftText(m)||'선물 없음'}${m.msg?` · "${m.msg.slice(0,20)}"`:''}`}),del))}
   box.append(sent);
+  box.append(userListEl());
   mailAdmWatch();
+}
+/* 운영자: 유저 목록 (구글 로그인한 유저가 접속하면 users/{계정}에 이름·번호·마지막 접속이 기록됨) */
+let userList=null,userListBusy=false,userQ='';
+async function loadUsers(){
+  if(userListBusy||!online.user) return;userListBusy=true;
+  try{const {db,F}=online.api,snap=await F.getDocs(F.query(F.collection(db,'users'),F.orderBy('last','desc'),F.limit(500)));
+    userList=snap.docs.map(d=>{const x=d.data()||{};return {no:String(x.no||''),name:String(x.name||'').slice(0,12),gold:Math.floor(Number(x.gold)||0),last:Number(x.last)||0}}).filter(x=>/^[A-Z0-9]{8}$/.test(x.no))}
+  catch(e){console.error(e);toast('유저 목록을 불러오지 못했어요 (운영자 계정으로 로그인했는지 확인)')}
+  userListBusy=false;if(mailAdmEl){delete mailAdmEl.dataset.built;renderMailAdm()}
+}
+function userListEl(){
+  const wrap=el('div',{style:'margin-top:12px'},el('h2',{text:'유저 목록'}));
+  const load=el('button',{class:'btn',type:'button',text:userList?'새로 불러오기':'불러오기'});load.disabled=userListBusy;load.addEventListener('click',loadUsers);
+  wrap.append(el('div',{class:'small',text:'구글 로그인한 유저만 보여요 (최근 접속 순). [선택]을 누르면 우편 받는 사람으로 들어가요.'}),load);
+  if(!userList) return wrap;
+  const q=el('input',{type:'text',placeholder:'이름·번호 검색',autocomplete:'off'});q.value=userQ;
+  const list=el('div');
+  const fmt=t=>{if(!t)return '-';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+  const show=()=>{const k=userQ.trim().toLowerCase();const rows=userList.filter(u=>!k||u.name.toLowerCase().includes(k)||u.no.toLowerCase().includes(k));
+    list.replaceChildren(el('div',{class:'small',text:`${rows.length}명${userList.length!==rows.length?` / 전체 ${userList.length}명`:''}`}),...rows.slice(0,200).map(u=>{
+      const b=el('button',{class:'btn',type:'button',text:'선택'});
+      b.addEventListener('click',()=>{mailDraft.to=u.no;mailDraft.all=false;delete mailAdmEl.dataset.built;renderMailAdm();mailAdmEl.scrollIntoView({block:'start',behavior:'smooth'});toast(`${u.name} (${u.no})에게 보낼 우편을 써 주세요`)});
+      return el('div',{class:'row'},el('div',{class:'grow',text:`${u.name||'농부'} · ${u.no} · 골드 ${won(u.gold)} · 접속 ${fmt(u.last)}`}),b)}))};
+  q.addEventListener('input',()=>{userQ=q.value;show()});
+  show();wrap.append(q,list);return wrap;
 }
 function mailAdmWatch(){
   if(mailAdmUnsub||!online.user||online.status!=='ready') return;
