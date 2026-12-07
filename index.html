@@ -406,7 +406,11 @@ let importedOld=false;
 let state=load();
 function applyTestGear(){if(TEST_ALL_GEAR) for(const g of GEAR){if(!state.owned[g.id]){state.owned[g.id]=true;state.worn[g.id]=true}state.glv[g.id]=g.vals.length}}
 applyTestGear();
-function save(){state.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}if(typeof online!=='undefined'&&online)pushOnline(false)}
+function save(){state.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
+  if(typeof online!=='undefined'&&online){
+    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.stones,state.storage]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
+    if(sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);
+  }}
 
 /* ===== 도우미 ===== */
 const el=(tag,attrs={},...kids)=>{
@@ -1628,6 +1632,7 @@ let _dwolImg=null;const DWOL_IMG=()=>_dwolImg||(_dwolImg=makeDwol());
 /* ===== 대화창 ===== */
 let dlgOpen=false;
 function openDlg(name,portrait,text,options){
+  if(typeof pushSoon==='function'&&typeof online!=='undefined'&&online) pushSoon();   // NPC와 이야기하면 저장
   dlgOpen=true;resetJoy();keys.clear();
   const box=$('dlg');box.replaceChildren();
   const opts=el('div',{class:'dlgopts'});
@@ -2863,6 +2868,11 @@ function watchMySave(){
     if((d.savedAt||0)<=(online.myPushAt||0)) return;           // 내 마지막 저장보다 오래된 것은 무시
     adoptCloud(d.json,'다른 기기에서 플레이한 기록으로 맞췄어요',d.savedAt||0);
   },e=>console.error(e));
+}
+const PUSH_SOON_GAP=8000;   // 바로 저장도 8초에 한 번까지만 (뜨개질 연타 등으로 몰리지 않게)
+function pushSoon(){   // 중요한 변화: 가능한 한 빨리 서버 저장
+  if(online.status!=='ready'||!online.user) return;
+  clearTimeout(online.pushT);online.pushT=setTimeout(pushNow,Math.max(0,PUSH_SOON_GAP-(Date.now()-online.lastPush)));
 }
 const PUSH_MS=90000;   // 서버 저장은 90초에 한 번 (+ 창을 닫거나 내릴 때 바로)
 function pushOnline(force){
