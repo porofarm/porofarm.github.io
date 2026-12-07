@@ -171,6 +171,8 @@ summary{color:var(--sub)}
 .duelbtn{width:100%;min-height:96px;font-size:20px;margin-top:10px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .duelbtn.wait{background:#c0392b;color:#fff}
 .duelbtn.go{background:#3fa34d;color:#fff}
+#duelScore{font-size:15px;font-weight:bold;margin-top:4px}#duelRps{display:flex;gap:8px;margin-top:10px}#duelRps[hidden]{display:none}.rpsb{flex:1;min-height:96px;font-size:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;touch-action:manipulation}.rpsb span{font-size:13px}.rpsb.sel{background:#ffd84d;color:#2a2030}.rpsb:disabled{opacity:.45}.rpsb.sel:disabled{opacity:1}
+#newsBar{position:fixed;left:50%;top:calc(78px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;max-width:92vw;padding:10px 16px;background:linear-gradient(90deg,#7a4fb0,#c0392b);color:#fff8e6;font-weight:bold;text-align:center;box-shadow:0 -3px 0 0 #ffd84d,0 3px 0 0 #ffd84d,-3px 0 0 0 #ffd84d,3px 0 0 0 #ffd84d;pointer-events:none;animation:newsIn .35s ease-out}#newsBar[hidden]{display:none}@keyframes newsIn{from{transform:translate(-50%,-30px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 #duelTrade .box{text-align:left}
 #arc{position:fixed;inset:0;z-index:14;display:flex;align-items:center;justify-content:center;background:rgba(8,12,20,.5);padding:10px}
 #arc[hidden]{display:none}
@@ -284,6 +286,7 @@ summary{color:var(--sub)}
   <div class="small arcinfo" id="arcInfo"></div>
   <div id="arcCtl" class="arcctl"></div>
 </div></div>
+<div id="newsBar" hidden></div>
 <div id="duel" hidden><div class="pkbox px duelbox">
   <div class="pkhead"><b id="duelTitle">대결</b></div>
   <div id="duelMsg" class="dlgtext"></div>
@@ -291,6 +294,7 @@ summary{color:var(--sub)}
   <div id="duelScore" class="small"></div>
   <div id="duelTrade"></div>
   <button class="btn duelbtn" id="duelBtn" type="button">준비...</button>
+  <div id="duelRps" hidden><button class="btn rpsb" type="button" data-p="r">✊<span>바위</span></button><button class="btn rpsb" type="button" data-p="s">✌️<span>가위</span></button><button class="btn rpsb" type="button" data-p="p">✋<span>보</span></button></div>
   <button class="btn" id="duelClose" type="button" hidden>닫기</button>
   <button class="btn" id="duelQuit" type="button" style="opacity:.7">나가기</button>
 </div></div>
@@ -2161,7 +2165,8 @@ const NEWS_TPL={
 };
 let newsSeen=null;
 function newsText(k,n,v){const f=NEWS_TPL[k];if(!f) return '';return f(String(n||'농부').slice(0,12),String(v||'').slice(0,12)).replace('을(를)',v&&(String(v).charCodeAt(String(v).length-1)-0xAC00)%28?'을':'를')}
-function showNews(text){if(!text)return;chatLog('📢 시스템',text);toast('📢 '+text)}
+let newsBarT=0;
+function showNews(text){if(!text)return;chatLog('📢 시스템',text);const b=$('newsBar');b.hidden=true;void b.offsetWidth;b.textContent='📢 '+text;b.hidden=false;clearTimeout(newsBarT);newsBarT=setTimeout(()=>{b.hidden=true},6000)}
 function announce(k,v){
   const name=(state.name.trim()||'농부').slice(0,12);
   showNews(newsText(k,name,v));
@@ -3474,7 +3479,18 @@ function peerAt(){   // 바라보는 쪽 가까이에 있는 사람
 }
 
 /* ----- 신청 보내기 / 받기 ----- */
-const DUEL_NAME={trade:'교환',arm:'팔씨름',react:'반응속도 대결'};
+const DUEL_NAME={trade:'교환',arm:'팔씨름',react:'반응속도 대결',rps:'가위바위보'};
+const RPS_IC={r:'✊',s:'✌️',p:'✋'},RPS_NM={r:'바위',s:'가위',p:'보'},RPS_PICK_MS=6000;
+const rpsBeats=(a,b)=>(a==='r'&&b==='s')||(a==='s'&&b==='p')||(a==='p'&&b==='r');
+async function rpsHash(txt){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));return [...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function rpsJudge(d,id,timeout){   // 둘 다 공개한 손이 처음 낸 암호와 맞는지 확인
+  const chk=async k=>{const h=d['hash'+k],p=d['pick'+k],sl=d['salt'+k];if(!h||!p||!sl||!RPS_IC[p])return null;return (await rpsHash(p+':'+sl+':'+id))===h?p:null};
+  const a=await chk('A'),b=await chk('B');
+  if(a&&b) return a===b?'tie':rpsBeats(a,b)?'A':'B';
+  if(!timeout) return null;
+  if(a&&!b) return 'A';if(b&&!a) return 'B';
+  return d.hashA&&!d.hashB?'A':d.hashB&&!d.hashA?'B':'tie';   // 한쪽만 냈으면 낸 쪽 승리
+}
 const eulrul=w=>(w.charCodeAt(w.length-1)-0xAC00)%28?'을':'를';
 function openPeerMenu(uid){
   const o=mp.others[uid];if(!o) return;
@@ -3484,6 +3500,7 @@ function openPeerMenu(uid){
     ['교환하기 (수확물·골드)',()=>{closeDlg();sendInvite(uid,'trade',0)}],
     ['팔씨름 (10초 동안 많이 누르기)',()=>chooseBet(uid,'arm',pic)],
     ['반응속도 대결 (신호 보고 먼저 누르기)',()=>chooseBet(uid,'react',pic)],
+    ['가위바위보 (한 판 승부)',()=>chooseBet(uid,'rps',pic)],
     ['그만두기',()=>closeDlg()]
   ]);
 }
@@ -3562,7 +3579,8 @@ function openDuelUI(){
   const isTrade=mp.duel.d.type==='trade',btn=$('duelBtn');   // 이전 대결 화면 흔적 지우기
   btn.hidden=isTrade;btn.disabled=true;btn.className='btn duelbtn';btn.textContent='준비...';
   $('duelClose').hidden=true;$('duelScore').textContent='';$('duelBar').style.width='0%';$('duelMsg').textContent='';$('duelTrade').replaceChildren();
-  $('duelBar').parentElement.hidden=isTrade;
+  const isRps=mp.duel.d.type==='rps';$('duelBar').parentElement.hidden=isTrade||isRps;
+  btn.hidden=isTrade||isRps;$('duelRps').hidden=!isRps;document.querySelectorAll('.rpsb').forEach(b=>{b.disabled=true;b.classList.remove('sel')});
   updateDuelUI();
 }
 function closeDuelUI(){$('duel').hidden=true;menuOpen=false;$('hud').style.visibility=''}
@@ -3589,6 +3607,18 @@ function duelFrame(){
     $('duelScore').textContent=`나 ${my}회  :  상대 ${their}회`;
     if(t>=d.startAt&&t<end&&t-me.lastW>300){me.lastW=t;online.rt.D.update(R('duels/'+me.id),{['score'+meKey()]:my})}
     if(t>=end&&!me.finalSent){me.finalSent=true;online.rt.D.update(R('duels/'+me.id),{['score'+meKey()]:my})}
+  }else if(d.type==='rps'){
+    const pickEnd=d.startAt+RPS_PICK_MS,bs=document.querySelectorAll('.rpsb');
+    if(t>=pickEnd&&!me.pick) rpsPick(['r','s','p'][Math.floor(Math.random()*3)],true);
+    bs.forEach(b=>{b.disabled=!(t>=d.startAt&&t<pickEnd&&!me.pick);b.classList.toggle('sel',b.dataset.p===me.pick)});
+    if(me.pick&&d.hashA&&d.hashB&&!me.revealed){me.revealed=true;online.rt.D.update(R('duels/'+me.id),{['pick'+meKey()]:me.pick,['salt'+meKey()]:me.salt})}
+    const yp=d['pick'+youKey()];
+    if(t<d.startAt){msg.textContent=`${Math.ceil((d.startAt-t)/1000)}초 뒤 시작! 가위·바위·보 중 하나를 고르세요`}
+    else if(!me.pick){msg.textContent=`골라요! 남은 시간 ${Math.max(0,(pickEnd-t)/1000).toFixed(1)}초`}
+    else if(!(d.hashA&&d.hashB)){msg.textContent=`${RPS_IC[me.pick]} ${RPS_NM[me.pick]}! 상대가 고르는 중...`}
+    else{msg.textContent='안 내면 진 거~ 가위! 바위! 보!'}
+    $('duelScore').textContent=me.pick?`나 ${RPS_IC[me.pick]}  :  상대 ${yp&&RPS_IC[yp]?RPS_IC[yp]:'❔'}`:'';
+    if((d.pickA&&d.pickB)||t>pickEnd+8000) finishDuel();
   }else{
     const res=me.myRes;bar.style.width='0%';$('duelScore').textContent='';
     if(t<d.startAt){msg.textContent=`${Math.ceil((d.startAt-t)/1000)}초 뒤 시작! 초록색이 되면 바로 누르세요`;btn.disabled=true;btn.className='btn duelbtn';btn.textContent='준비...'}
@@ -3596,6 +3626,14 @@ function duelFrame(){
     else if(t<d.goAt){msg.textContent='기다려... 아직 누르지 마세요!';btn.disabled=false;btn.className='btn duelbtn wait';btn.textContent='기다려...'}
     else{msg.textContent='지금!!';btn.disabled=false;btn.className='btn duelbtn go';btn.textContent='지금 누르기!';if(t>d.goAt+5000){me.myRes={ms:5000};online.rt.D.update(R('duels/'+me.id),{['res'+meKey()]:me.myRes})}}
   }
+}
+function rpsPick(p,auto){
+  const me=mp.duel;if(!me||!me.d||me.pick||me.d.type!=='rps') return;const t=srvNow();
+  if(!auto&&(t<me.d.startAt||t>=me.d.startAt+RPS_PICK_MS)) return;
+  me.pick=p;me.salt=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+  if(auto) toast('시간이 지나서 아무거나 냈어요');
+  const id=me.id;rpsHash(p+':'+me.salt+':'+id).then(h=>{if(mp.duel&&mp.duel.id===id)online.rt.D.update(R('duels/'+id),{['hash'+meKey()]:h})});
+  duelFrame();
 }
 function duelTap(){
   const me=mp.duel;if(!me||!me.d) return;const d=me.d,t=srvNow();
@@ -3608,6 +3646,14 @@ function duelTap(){
 function finishDuel(){   // 결과는 신청한 쪽(A)이 한 번만 정해서 적고, 둘 다 그 결과를 따름
   const me=mp.duel;if(!me||me.applied||!me.d) return;const d=me.d,t=srvNow();
   if(d.winner){applyResult(d.winner);return}
+  if(d.type==='rps'){
+    const pickEnd=d.startAt+RPS_PICK_MS,timeout=t>pickEnd+8000;
+    if(!me.judging&&!me.decided&&(me.role==='a'||t>pickEnd+12000)&&((d.pickA&&d.pickB)||timeout)){
+      me.judging=true;rpsJudge(d,me.id,timeout).then(w=>{me.judging=false;if(!w||me.decided||(mp.duel&&mp.duel.d&&mp.duel.d.winner))return;me.decided=true;online.rt.D.update(R('duels/'+me.id),{winner:w}).catch(()=>{})}).catch(()=>{me.judging=false});
+    }
+    if(t>pickEnd+40000&&!me.applied) applyResult('tie');
+    return;
+  }
   if(me.role==='a'&&!me.decided){
     let w=null;
     if(d.type==='arm'){if(t<d.startAt+11500) return;const a=Number(d.scoreA)||0,b=Number(d.scoreB)||0;w=a>b?'A':a<b?'B':'tie'}
@@ -3630,8 +3676,9 @@ function applyResult(w){
   if($('duel').hidden){toast(result===1?`${DUEL_NAME[d.type]} 승리! +${won(bet)}골드`:result===0?`${DUEL_NAME[d.type]} 무승부! 건 골드를 돌려받았어요`:`${DUEL_NAME[d.type]} 패배... -${won(bet)}골드`);if(me.role==='a')setTimeout(()=>online.rt.D.update(R('duels/'+me.id),{status:'done'}),800);endDuelLocal();return}
   $('duelMsg').textContent=result===1?`승리!${bet?` +${won(bet)}골드`:''}`:result===0?`무승부!${bet?' 건 골드는 돌려받았어요':''}`:`패배...${bet?` -${won(bet)}골드`:''}`;
   if(d.type==='arm') $('duelScore').textContent=`나 ${Number(d['score'+meKey()])||me.taps}회 : 상대 ${Number(d['score'+youKey()])||0}회`;
+  else if(d.type==='rps'){const mp_=d['pick'+meKey()]||me.pick,yp=d['pick'+youKey()];$('duelScore').textContent=`나 ${RPS_IC[mp_]||'❔'} : 상대 ${RPS_IC[yp]||'❔ (안 냄)'}`}
   else{const f=r=>!r?'기록 없음':r.foul?'반칙':r.ms+'ms';$('duelScore').textContent=`나 ${f(me.myRes)} : 상대 ${f(d['res'+youKey()])}`}
-  $('duelBtn').hidden=true;$('duelClose').hidden=false;clearInterval(duelTimer);
+  $('duelBtn').hidden=true;$('duelRps').hidden=true;$('duelClose').hidden=false;clearInterval(duelTimer);
   if(me.role==='a') setTimeout(()=>online.rt.D.update(R('duels/'+me.id),{status:'done'}),800);
 }
 
@@ -3680,7 +3727,7 @@ function quitDuel(){
   }
   if(me&&!me.applied&&me.d&&me.d.type==='trade'&&me.d.status==='accepted') online.rt.D.update(R('duels/'+me.id),{status:'cancel'});
   clearInterval(duelTimer);closeDuelUI();
-  $('duelBtn').hidden=false;$('duelClose').hidden=true;$('duelTrade').replaceChildren();
+  $('duelBtn').hidden=false;$('duelRps').hidden=true;$('duelClose').hidden=true;$('duelTrade').replaceChildren();
   if(me&&me.applied) endDuelLocal();
 }
 
@@ -3813,6 +3860,7 @@ $('closeMenu').addEventListener('click',closeMenu);
 $('pkClose').addEventListener('click',closePicker);
 $('knitClose').addEventListener('click',closeKnit);
 $('duelBtn').addEventListener('pointerdown',e=>{e.preventDefault();duelTap()});
+document.querySelectorAll('.rpsb').forEach(b=>b.addEventListener('click',()=>rpsPick(b.dataset.p)));
 $('duelClose').addEventListener('click',quitDuel);
 $('duelQuit').addEventListener('click',quitDuel);
 $('arcClose').addEventListener('click',()=>{if(arc.phase==='spin'||(arc.id==='shell'&&arc.phase==='play')){toast('게임이 끝나면 나갈 수 있어요');return}closeArcade()});
