@@ -39,6 +39,9 @@ h2{margin:0 0 8px;font-size:18px}
 .gold{text-align:right;font-size:14px;white-space:nowrap}
 .gold b{font-size:18px}
 #menuBtn{width:54px;height:54px;margin:3px;flex:none;background:rgba(255,226,168,.72)}
+#menuBtn{position:relative}#menuBtn.hasMail::after,.tab.hasMail::after{content:'';position:absolute;top:2px;right:2px;width:14px;height:14px;background:#ff3b4e;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #2b2230}
+.tab{position:relative}
+.mailrow{border-top:2px dashed rgba(0,0,0,.15);padding:8px 0}.mailrow:first-of-type{border-top:0}.mailmsg{white-space:pre-wrap;margin:2px 0 4px}.mailgift{font-size:.9em;opacity:.85;margin-bottom:6px}.mailadm select,.mailadm input,.mailadm textarea{font:inherit;padding:4px;margin:2px 0;max-width:100%}.mailadm textarea{width:100%;box-sizing:border-box}
 .chip{font:inherit;font-size:13px;background:rgba(246,236,210,.93);border:3px solid var(--line);padding:4px 8px;cursor:pointer;color:var(--ink);white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .chip.on{background:#9fe08a}
 #prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(138px + env(safe-area-inset-bottom));background:rgba(58,42,63,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);color:#fff;padding:7px 14px;pointer-events:none;white-space:nowrap;font-size:14px;box-shadow:0 -3px 0 0 #fff8e6,0 3px 0 0 #fff8e6,-3px 0 0 0 #fff8e6,3px 0 0 0 #fff8e6}
@@ -411,18 +414,19 @@ const ROD_PRICE=500,BAIT_PACK=10,BAIT_PACK_PRICE=50,DEX_REWARD=10000;
 // 낚싯대 강화 (대장간): zone = 초록 칸 넓이 배수, luck = 고급 이상 물고기가 물 확률 배수
 const ROD_LV=[{zone:1,luck:1},{price:2000,zone:1.15,luck:1.3},{price:6000,zone:1.3,luck:1.7},{price:15000,zone:1.5,luck:2.2}];
 const MAYO=[
-  {id:'r',name:'빨강 마요',col:'#e8394f',lt:'#ff8a96'},
-  {id:'o',name:'주황 마요',col:'#ff8a1f',lt:'#ffc07a'},
-  {id:'y',name:'노랑 마요',col:'#f2c230',lt:'#ffe68a'},
-  {id:'g',name:'초록 마요',col:'#3fa34d',lt:'#8fdc9a'},
-  {id:'b',name:'파랑 마요',col:'#3f7fd8',lt:'#9cc4ff'}
+  {id:'r',name:'빨강 마요',col:'#e8394f',lt:'#ff8a96',p:.40,x:2.2},   // p = 기본 1등 확률, x = 맞히면 건 골드 × x 를 받음
+  {id:'o',name:'주황 마요',col:'#ff8a1f',lt:'#ffc07a',p:.28,x:3.2},
+  {id:'y',name:'노랑 마요',col:'#f2c230',lt:'#ffe68a',p:.18,x:5},
+  {id:'g',name:'초록 마요',col:'#3fa34d',lt:'#8fdc9a',p:.10,x:9},
+  {id:'b',name:'파랑 마요',col:'#3f7fd8',lt:'#9cc4ff',p:.04,x:22}
 ];
 const MAYO_BY=Object.fromEntries(MAYO.map(m=>[m.id,m]));
+const RACE_BET_MIN=100,RACE_BET_MAX=1000;   // 경마 거는 골드 범위
 const SNACK_PRICE=10,SNACK_MAX=10,SNACK_STEP=.001,SNACK_CAP=.3;   // 간식 1개 = 그 마요 1등 확률 +0.1%p (마요마다 최대 +30%p)
 const zeroSn=()=>Object.fromEntries(MAYO.map(m=>[m.id,0]));
 function cleanTradeCrops(o){const r={};if(o&&typeof o==='object')for(const k in o){const n=o[k]|0;if(n>0)r[k]=n}return r}
 function freshState(){
-  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,tradeHold:null,
+  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,tradeHold:null,mailGot:[],
     colors:{...DEFAULT_COLORS},
     owned:Object.fromEntries(GEAR.map(g=>[g.id,false])),glv:Object.fromEntries(GEAR.map(g=>[g.id,1])),worn:Object.fromEntries(GEAR.map(g=>[g.id,false])),
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
@@ -451,7 +455,7 @@ function load(){
     if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
     if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
     if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory','shell'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
-    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;base.lastSync=Number.isFinite(s.lastSync)?s.lastSync:0;if(s.duelHold&&typeof s.duelHold.id==='string'&&Number.isFinite(s.duelHold.bet))base.duelHold={id:s.duelHold.id,bet:Math.max(0,s.duelHold.bet|0),role:s.duelHold.role==='b'?'b':'a'};if(s.tradeHold&&typeof s.tradeHold.id==='string')base.tradeHold={id:s.tradeHold.id,role:s.tradeHold.role==='b'?'b':'a',gold:Math.max(0,s.tradeHold.gold|0),crops:cleanTradeCrops(s.tradeHold.crops)};   // 0이면 계정 연동 규칙 전에 만든 기록
+    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;base.lastSync=Number.isFinite(s.lastSync)?s.lastSync:0;if(s.duelHold&&typeof s.duelHold.id==='string'&&Number.isFinite(s.duelHold.bet))base.duelHold={id:s.duelHold.id,bet:Math.max(0,s.duelHold.bet|0),role:s.duelHold.role==='b'?'b':'a'};if(Array.isArray(s.mailGot))base.mailGot=s.mailGot.filter(x=>typeof x==='string').slice(-300);if(s.tradeHold&&typeof s.tradeHold.id==='string')base.tradeHold={id:s.tradeHold.id,role:s.tradeHold.role==='b'?'b':'a',gold:Math.max(0,s.tradeHold.gold|0),crops:cleanTradeCrops(s.tradeHold.crops)};   // 0이면 계정 연동 규칙 전에 만든 기록
     if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
     if(Number.isFinite(s.gold)) base.gold=s.gold;
     if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;
@@ -464,7 +468,7 @@ function load(){
     const used=base.plots.reduce((m,p,i)=>p?i+1:m,0);
     if(Array.isArray(s.plotLv)) for(let i=0;i<PLOT_COUNT;i++) base.plotLv[i]=Math.max(0,Math.min(FIELD_UP.length,s.plotLv[i]|0));
     else if((s.fieldLv|0)>0) base.plotLv[0]=Math.max(0,Math.min(FIELD_UP.length,s.fieldLv|0));   // 예전 '모든 밭' 업그레이드는 첫 번째 밭 1칸으로 옮김
-    base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.furn&&typeof s.furn==='object')for(const k of ['stand','desk','pc'])base.furn[k]=!!s.furn[k];base.deskPend=Math.max(0,Math.min(99,s.deskPend|0));if(s.snack&&Number.isFinite(s.snack.h)){const n=zeroSn();for(const m of MAYO)n[m.id]=Math.max(0,Math.min(SNACK_MAX,(s.snack.n||{})[m.id]|0));base.snack={h:s.snack.h|0,n}}if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick])base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};base.bait=Math.max(0,Math.min(9999,s.bait|0));
+    base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.furn&&typeof s.furn==='object')for(const k of ['stand','desk','pc'])base.furn[k]=!!s.furn[k];base.deskPend=Math.max(0,Math.min(99,s.deskPend|0));if(s.snack&&Number.isFinite(s.snack.h)){const n=zeroSn();for(const m of MAYO)n[m.id]=Math.max(0,Math.min(SNACK_MAX,(s.snack.n||{})[m.id]|0));base.snack={h:s.snack.h|0,n}}if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick])base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};if(Number.isFinite(s.race.bet))base.race.bet=Math.max(RACE_BET_MIN,Math.min(RACE_BET_MAX,s.race.bet|0));if(Number.isFinite(s.race.x))base.race.x=s.race.x;base.bait=Math.max(0,Math.min(9999,s.bait|0));
     if(s.fish&&typeof s.fish==='object')for(const k in s.fish)if(FISH_BY[k])base.fish[k]=Math.max(0,s.fish[k]|0);
     if(s.fishDex&&typeof s.fishDex==='object')for(const k in s.fishDex)if(FISH_BY[k])base.fishDex[k]=1;
     base.plotsOwned=Math.min(PLOT_COUNT,Math.max(START_PLOTS,Number.isFinite(s.plotsOwned)?s.plotsOwned:0,used));
@@ -486,7 +490,7 @@ function applyTestGear(){if(TEST_ALL_GEAR) for(const g of GEAR){if(!state.owned[
 applyTestGear();
 function save(){state.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
   if(typeof online!=='undefined'&&online){
-    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
+    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn,state.mailGot.length]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
     if(sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);
   }}
 
@@ -2270,7 +2274,7 @@ const NEWS_TPL={
   memPerfect:(n,v)=>`${n}님이 짝 맞추기를 실수 없이 ${v}초 남기고 클리어!`,
   enhMax:(n,v)=>`${n}님의 ${v} 최고 강화 성공!`,
   fish:(n,v)=>`${n}님이 바다에서 ${v}을(를) 낚았어요!`,
-  mayo:(n,v)=>`${n}님이 마요 경마에서 ${v}로 ${won(RACE_WIN)}골드를 땄어요!`,
+  mayo:(n,v)=>{const m=String(v).match(/^(.*\S)\s+([\d,]+)$/);return m?`${n}님이 마요 경마에서 ${m[1]}로 ${m[2]}골드를 땄어요!`:`${n}님이 마요 경마에서 ${v}로 골드를 땄어요!`},
   dexDone:(n,v)=>`${n}님이 물고기 도감 ${v}을 모두 채웠어요!`
 };
 let newsSeen=null;
@@ -2648,7 +2652,7 @@ function fishDrawSea(g,ts){
 
 
 /* ===================== 마요 경마장 · 마요맘 ===================== */
-const RACE_BET=500,RACE_WIN=3000,RACE_CLOSE_MS=10000,RACE_MAX_S=40,RACE_SETTLE_MS=45000,HOUR=3600000;
+const RACE_BET=500,RACE_WIN=3000,ODDS_FROM_H=499075,   /* 이 시각(2026-12-08 04시 KST) 경주부터 마요별 확률 적용 */RACE_CLOSE_MS=10000,RACE_MAX_S=40,RACE_SETTLE_MS=45000,HOUR=3600000;
 // 결과는 누구도 미리 알 수 없는 공개 난수(drand quicknet, 3초마다 새로 나옴)로 정해요. 경주 시각의 난수 = 모두에게 같은 결과
 const DRAND_CHAIN='52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971',DRAND_GEN=1692803367,DRAND_PERIOD=3;
 const DRAND_HOSTS=['https://api.drand.sh','https://api2.drand.sh','https://api3.drand.sh','https://drand.cloudflare.com'];
@@ -2666,7 +2670,7 @@ function readSnacks(h){   // 모두가 그 경주 마요들에게 준 간식 수
 }
 async function raceRand(h){
   if(raceMem[h]) return raceMem[h];
-  try{const c=JSON.parse(localStorage.getItem(RACE_RAND_KEY)||'{}'),e=c[h];if(e&&typeof e==='object'&&/^[0-9a-f]{64}$/.test(e.hex)){const sn={...zeroSn(),...e.sn};raceMem[h]={hex:e.hex,sn,sim:raceSim(e.hex,sn)};return raceMem[h]}}catch(_){}
+  try{const c=JSON.parse(localStorage.getItem(RACE_RAND_KEY)||'{}'),e=c[h];if(e&&typeof e==='object'&&/^[0-9a-f]{64}$/.test(e.hex)){const sn={...zeroSn(),...e.sn};raceMem[h]={hex:e.hex,sn,sim:raceSim(e.hex,sn,h)};return raceMem[h]}}catch(_){}
   if(now()<h*HOUR) return null;
   if(raceFetching[h]) return raceFetching[h];
   if(raceFail[h]&&Date.now()-raceFail[h]<15000) return null;   // 실패하면 15초 뒤에 다시
@@ -2679,18 +2683,19 @@ async function raceRand(h){
         if(j&&j.round===round&&/^[0-9a-f]{64}$/.test(j.randomness)){hex=j.randomness;break}
       }catch(_){}
     }
-    const sn=hex?await readSnacks(h):null;
+    const sn=hex?(h>=ODDS_FROM_H?zeroSn():await readSnacks(h)):null;   // 간식은 배당 패치 때 없앰 (그 전 경주만 반영)
     if(!hex||!sn){raceFail[h]=Date.now();return null}
-    raceMem[h]={hex,sn,sim:raceSim(hex,sn)};
+    raceMem[h]={hex,sn,sim:raceSim(hex,sn,h)};
     try{const c=JSON.parse(localStorage.getItem(RACE_RAND_KEY)||'{}');c[h]={hex,sn};const ks=Object.keys(c).map(Number).sort((a,b)=>b-a);for(const k of ks.slice(48))delete c[k];localStorage.setItem(RACE_RAND_KEY,JSON.stringify(c))}catch(_){}
     return raceMem[h];
   })();
   const res=await raceFetching[h];delete raceFetching[h];return res;
 }
-function mayoChances(sn){   // 간식을 반영한 1등 확률
-  const w=MAYO.map(m=>.2+Math.min(SNACK_CAP,SNACK_STEP*((sn&&sn[m.id])|0))),t=w.reduce((a,b)=>a+b,0);return w.map(x=>x/t);
+function mayoChances(sn,h){   // 간식을 반영한 1등 확률 (h: 경주 시각 — 배당 패치 전 경주는 모두 같은 확률)
+  const old=h!==undefined&&h<ODDS_FROM_H;if(!old)sn=null;   // 간식 효과 없음 (패치 전 경주만)
+  const w=MAYO.map(m=>(old?.2:m.p)+Math.min(SNACK_CAP,SNACK_STEP*((sn&&sn[m.id])|0))),t=w.reduce((a,b)=>a+b,0);return w.map(x=>x/t);
 }
-function raceSim(hex,sn){   // 난수로 경주 전체를 미리 계산: 0.1초마다 다섯 마리 위치
+function raceSim(hex,sn,h){   // 난수로 경주 전체를 미리 계산: 0.1초마다 다섯 마리 위치
   let a=parseInt(hex.slice(0,8),16)>>>0,b=parseInt(hex.slice(8,16),16)>>>0,c=parseInt(hex.slice(16,24),16)>>>0,d=parseInt(hex.slice(24,32),16)>>>0;
   const rnd=()=>{a>>>=0;b>>>=0;c>>>=0;d>>>=0;let t=(a+b)|0;a=b^(b>>>9);b=(c+(c<<3))|0;c=(c<<21)|(c>>>11);d=(d+1)|0;t=(t+d)|0;c=(c+t)|0;return (t>>>0)/4294967296};
   for(let i=0;i<20;i++)rnd();
@@ -2712,30 +2717,36 @@ function raceSim(hex,sn){   // 난수로 경주 전체를 미리 계산: 0.1초�
   if(winner<0){let best=0;for(let i=1;i<n;i++)if(pos[i]>pos[best])best=i;winner=best}
   const order=[...Array(n).keys()].sort((x,y)=>(fin[x]??1e9)-(fin[y]??1e9)||pos[y]-pos[x]);
   // 1등은 간식을 반영한 확률로 난수의 다른 부분에서 따로 뽑고, 그 마요가 1등 달리기를 하도록 자리를 바꿈
-  const ch=mayoChances(sn),u=parseInt(hex.slice(32,40),16)/4294967296;let pick=n-1,acc=0;for(let i=0;i<n;i++){acc+=ch[i];if(u<acc){pick=i;break}}
+  const ch=mayoChances(sn,h),u=parseInt(hex.slice(32,40),16)/4294967296;let pick=n-1,acc=0;for(let i=0;i<n;i++){acc+=ch[i];if(u<acc){pick=i;break}}
   if(pick!==winner){for(const row of frames){const a0=row[winner*2],a1=row[winner*2+1];row[winner*2]=row[pick*2];row[winner*2+1]=row[pick*2+1];row[pick*2]=a0;row[pick*2+1]=a1}
     const ia=order.indexOf(winner),ib=order.indexOf(pick);order[ia]=pick;order[ib]=winner;winner=pick}
   return {frames,winner:MAYO[winner].id,order:order.map(i=>MAYO[i].id)};
 }
 const raceNextH=()=>Math.floor(now()/HOUR)+1;
 function raceBetOpen(){return now()<raceNextH()*HOUR-RACE_CLOSE_MS}
-function placeRaceBet(id){
+const raceBetOf=r=>r&&Number.isFinite(r.bet)?r.bet:RACE_BET;   // 패치 전에 건 내기는 500골드
+const racePayOf=r=>r&&Number.isFinite(r.bet)?Math.floor(r.bet*(r.x||MAYO_BY[r.pick].x)):RACE_WIN;   // 패치 전 내기는 3000골드
+const fmtX=x=>'×'+x;
+const mayoX=(m,h)=>h<ODDS_FROM_H?6:m.x;   // 배당 패치 전 경주는 예전처럼 모두 6배(500→3000)
+function placeRaceBet(id,amt){
   const h=raceNextH(),m=MAYO_BY[id];if(!m) return;
+  amt=Math.max(RACE_BET_MIN,Math.min(RACE_BET_MAX,Math.round((amt|0)/100)*100||RACE_BET_MIN));
   if(state.race&&!state.race.done&&state.race.h>=h){toast('이번 경주에는 이미 걸었어요');return}
   if(!raceBetOpen()){toast('곧 출발이라 지금은 걸 수 없어요');return}
-  if(state.gold<RACE_BET){toast(`골드가 부족해요 (${won(RACE_BET)}골드 필요)`);return}
+  if(state.gold<amt){toast(`골드가 부족해요 (${won(amt)}골드 필요)`);return}
   settleRace();if(state.race&&!state.race.done){toast('지난 경주 결과를 확인하는 중이에요. 잠시 뒤 다시 해 주세요');return}
-  state.gold-=RACE_BET;state.race={h,pick:id,done:false};save();refresh();
-  toast(`${m.name}에게 ${won(RACE_BET)}골드! ${String(new Date(h*HOUR).getHours()).padStart(2,'0')}시 경주에서 1등 하면 ${won(RACE_WIN)}골드!`);
+  state.gold-=amt;state.race={h,pick:id,done:false,bet:amt,x:mayoX(m,h)};save();refresh();
+  toast(`${m.name}에게 ${won(amt)}골드! ${String(new Date(h*HOUR).getHours()).padStart(2,'0')}시 경주에서 1등 하면 ${won(racePayOf(state.race))}골드!`);
 }
 function cancelRaceBet(quiet){   // 출발 10초 전까지는 취소하고 골드를 돌려받을 수 있음
   const r=state.race,h=raceNextH();
   if(!r||r.done||r.h!==h){if(!quiet)toast('취소할 내기가 없어요');return false}
   if(!raceBetOpen()){toast('출발 10초 전부터는 취소할 수 없어요');return false}
-  state.gold+=RACE_BET;state.race=null;save();refresh();if(!quiet)toast(`${MAYO_BY[r.pick].name}에게 건 ${won(RACE_BET)}골드를 돌려받았어요`);return true;
+  const b=raceBetOf(r);state.gold+=b;state.race=null;save();refresh();if(!quiet)toast(`${MAYO_BY[r.pick].name}에게 건 ${won(b)}골드를 돌려받았어요`);return true;
 }
 let raceLive={h:-1,sn:null,at:0,busy:false};   // 다음 경주에 지금까지 모인 간식 (보기용)
 function refreshLive(force){
+  if(raceNextH()>=ODDS_FROM_H) return;   // 간식이 없어져서 모을 필요 없음
   const h=raceNextH();if(raceLive.busy||(!force&&raceLive.h===h&&Date.now()-raceLive.at<15000))return;
   raceLive.busy=true;readSnacks(h).then(sn=>{raceLive.busy=false;if(sn){raceLive={h,sn,at:Date.now(),busy:false}}}).catch(()=>{raceLive.busy=false});
 }
@@ -2764,14 +2775,18 @@ function settleRace(){
   const apply=res=>{
     if(!state.race||state.race.h!==r.h||state.race.done) return;
     const m=MAYO_BY[r.pick],w=MAYO_BY[res.winner];
-    if(res.winner===r.pick){state.gold+=RACE_WIN;toast(`🐶 ${w.name} 1등! ${won(RACE_WIN)}골드를 땄어요!`);try{announce('mayo',w.name)}catch(e){}}
+    if(res.winner===r.pick){const pay=racePayOf(r);state.gold+=pay;toast(`🐶 ${w.name} 1등! ${won(pay)}골드를 땄어요!`);try{announce('mayo',`${w.name} ${won(pay)}`)}catch(e){}}
     else toast(`🐶 ${String(new Date(r.h*HOUR).getHours()).padStart(2,'0')}시 경주 1등은 ${w.name}... (내가 건 마요: ${m.name})`);
-    state.race={h:r.h,pick:r.pick,done:true,win:res.winner};save();refresh();
+    state.race={...r,done:true,win:res.winner};save();refresh();
   };
   if(cached){apply(cached.sim);return}
   raceSettling=true;raceRand(r.h).then(res=>{raceSettling=false;if(res)apply(res.sim)}).catch(()=>{raceSettling=false});
 }
 setInterval(()=>{if(state.created&&state.race&&!state.race.done)settleRace()},5000);
+setInterval(()=>{   // 간식이 없어진 경주에 예전 화면에서 사 둔 간식은 골드로 돌려줌
+  const sk=state.snack;if(!state.created||!sk||sk.h<ODDS_FROM_H) return;
+  const n=snackTotal(sk);state.snack=null;if(n>0){state.gold+=n*SNACK_PRICE;toast(`마요 간식이 없어져서 산 간식 ${n}개 값 ${won(n*SNACK_PRICE)}골드를 돌려드렸어요`)}save();refresh();
+},5000);
 
 /* ----- 마요 그림 ----- */
 function makeMayo(m,frame){
@@ -2909,19 +2924,18 @@ function raceState(){   // 지금 경주 상황: before(대기) / race(달리는
 }
 
 /* ----- 마요맘 ----- */
-const MOM_LINES=['마요마요마요~♡ 우리 마요들 오늘도 너무 귀엽지 않아요?? 꺄아아!','어머 손님! 혹시 마요 보러 오셨어요? 우리 마요는요~ 세상에서 제일 빨라요! 다섯 마리 다요!','빨강 마요는 간식만 보면 뛰고요, 파랑 마요는 바람 냄새 맡다가 멈추고요... 다 사랑스러워요♡','마요가 1등 하면 제가 3,000골드 드릴게요! 마요가 행복하면 저도 행복하니까요~','오늘 아침에 마요들 목욕시켰어요! 털이 보송보송~ 만져 보실래요? 아 안 돼요 경주 전이에요!'];
+const MOM_LINES=['마요마요마요~♡ 우리 마요들 오늘도 너무 귀엽지 않아요?? 꺄아아!','어머 손님! 혹시 마요 보러 오셨어요? 우리 마요는요~ 세상에서 제일 빨라요! 다섯 마리 다요!','빨강 마요는 간식만 보면 뛰고요, 파랑 마요는 바람 냄새 맡다가 멈추고요... 다 사랑스러워요♡','파랑 마요는 잘 못 뛰지만... 1등 하면 건 골드의 22배예요! 마요가 행복하면 저도 행복하니까요~','오늘 아침에 마요들 목욕시켰어요! 털이 보송보송~ 만져 보실래요? 아 안 돼요 경주 전이에요!'];
 function fmtHM(ms){const s=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(s/60),ss=s%60;return `${m}분 ${String(ss).padStart(2,'0')}초`}
 function talkMom(text){
   settleRace();
   const h=raceNextH(),hh=String(new Date(h*HOUR).getHours()).padStart(2,'0'),r=state.race,open=raceBetOpen();
   const has=r&&!r.done&&r.h===h,pending=r&&!r.done&&r.h<h;
-  const mine=has?`(이번 ${hh}시 경주: ${MAYO_BY[r.pick].name}에게 걸었어요)`:pending?'(지난 경주 결과 확인 중)':'';
+  const mine=has?`(이번 ${hh}시 경주: ${MAYO_BY[r.pick].name}에게 ${won(raceBetOf(r))}골드 걸었어요)`:pending?'(지난 경주 결과 확인 중)':'';
   const opts=[];
-  if(!has&&!pending) opts.push([`마요에게 걸래 (${won(RACE_BET)}골드)`,()=>momPick(false)]);
-  if(has){opts.push(['다른 마요로 바꿀래',()=>momPick(true)]);opts.push(['건 거 취소할래 (골드 돌려받기)',()=>{if(cancelRaceBet())talkMom(`알겠어요~ ${won(RACE_BET)}골드 돌려드렸어요! 마음 바뀌면 또 와요♡`)}])}
-  opts.push([`마요 간식 사주기 (${SNACK_PRICE}골드)`,()=>momSnack()]);
+  if(!has&&!pending) opts.push([`마요에게 걸래 (${won(RACE_BET_MIN)}~${won(RACE_BET_MAX)}골드)`,()=>momPick(false)]);
+  if(has){opts.push(['다른 마요로 바꿀래',()=>momPick(true)]);opts.push(['건 거 취소할래 (골드 돌려받기)',()=>{const b=raceBetOf(state.race);if(cancelRaceBet())talkMom(`알겠어요~ ${won(b)}골드 돌려드렸어요! 마음 바뀌면 또 와요♡`)}])}
   opts.push(['경주 보기',()=>{closeDlg();openArcade('race')}]);
-  opts.push(['규칙이 뭐예요?',()=>talkMom(`매시 정각마다 마요 다섯 마리가 달려요! 출발 10초 전까지 저한테 ${won(RACE_BET)}골드를 걸 수 있고, 내가 고른 마요가 1등 하면 ${won(RACE_WIN)}골드! 한 경주에 한 마리만 걸 수 있는데, 출발 10초 전까지는 취소하거나 다른 마요로 바꿀 수 있어요. 간식을 사 주면 그 마요가 1등 할 확률이 간식 1개에 0.1%씩 올라가요! 한 경주에 ${SNACK_MAX}번까지요. 다른 손님들이 준 간식도 다 합쳐져요~ 결과는 아무도 미리 모르는 공개 난수로 정해져요♡`)]);
+  opts.push(['규칙이 뭐예요?',()=>talkMom(`매시 정각마다 마요 다섯 마리가 달려요! 출발 10초 전까지 저한테 ${won(RACE_BET_MIN)}~${won(RACE_BET_MAX)}골드를 걸 수 있어요. 마요마다 실력이 달라서, 잘 뛰는 마요는 자주 이기지만 조금 받고, 못 뛰는 마요는 거의 못 이기지만 이기면 엄청 받아요! (${MAYO.map(m=>`${m.name.split(' ')[0]} ${fmtX(m.x)}`).join(' · ')}) 한 경주에 한 마리만 걸 수 있는데, 출발 10초 전까지는 취소하거나 다른 마요로 바꿀 수 있어요. 결과는 아무도 미리 모르는 공개 난수로 정해져요♡`)]);
   opts.push(['다음에 올게요',()=>{closeDlg();toast('마요맘: 마요 보러 또 와요~♡ 마요마요!')}]);
   openDlg('마요맘',MOM_IMG(),text||`${MOM_LINES[Math.floor(Math.random()*MOM_LINES.length)]} ${mine}`,opts);
 }
@@ -2929,7 +2943,7 @@ function momSnack(msg){
   refreshLive();
   const h=raceNextH(),hh=String(new Date(h*HOUR).getHours()).padStart(2,'0'),sk=mySnack(),mine=snackTotal(sk);
   if(!raceBetOpen()){talkMom('앗, 곧 출발이에요! 지금은 간식을 줄 수 없어요~');return}
-  const sn=raceLive.h===h&&raceLive.sn?raceLive.sn:null,ch=sn?mayoChances(sn):null;
+  const sn=raceLive.h===h&&raceLive.sn?raceLive.sn:null,ch=sn?mayoChances(sn,h):null;
   const opts=MAYO.map((m,i)=>[`${m.name}${sn?` (간식 ${sn[m.id]}개 · 1등 확률 ${(ch[i]*100).toFixed(1)}%)`:''}${sk.n[m.id]?` · 내가 ${sk.n[m.id]}개`:''}`,()=>{
     if(feedMayo(m.id)) momSnack(`냠냠! ${m.name}가 간식을 먹었어요! 꼬리가 프로펠러처럼 돌아가요~♡ (이번 경주 내 간식 ${snackTotal(mySnack())}/${SNACK_MAX})`);
   }]);
@@ -2941,14 +2955,32 @@ function momPick(change){
   const h=raceNextH(),hh=String(new Date(h*HOUR).getHours()).padStart(2,'0');
   if(!raceBetOpen()){talkMom('앗, 곧 출발이에요! 출발 10초 전부터는 걸 수 없어요~ 다음 경주에 걸어 주세요!');return}
   const cur0=state.race&&!state.race.done&&state.race.h===h?state.race.pick:null;
-  const opts=MAYO.filter(m=>m.id!==cur0).map(m=>[m.name,()=>{
-    if(change&&cur0){if(!cancelRaceBet(true))return}
-    placeRaceBet(m.id);
-    if(state.race&&!state.race.done&&state.race.pick===m.id) talkMom(`꺄아! ${m.name}를 골라 주셨군요! ${m.name} 최고예요♡ ${hh}시에 응원해 주세요!`);
+  const ch=mayoChances(raceLive.h===h&&raceLive.sn?raceLive.sn:null,h);
+  const opts=MAYO.map((m,i)=>[m,i]).map(([m,i])=>[`${m.id===cur0?'(지금) ':''}${m.name} · 1등 확률 약 ${Math.round(ch[i]*100)}% · 배당 ${fmtX(mayoX(m,h))}`,()=>momAmount(m.id,change?cur0:null,change&&state.race?raceBetOf(state.race):500)]);
+  opts.push(['그만둘래',()=>talkMom()]);
+  openDlg('마요맘',MOM_IMG(),`${hh}시 경주! 어느 마요가 1등 할 것 같아요? 잘 뛰는 마요일수록 조금, 못 뛰는 마요일수록 많이 받아요! ${change?`(지금은 ${MAYO_BY[cur0].name}. 바꾸면 그 골드는 돌려드리고 새로 걸어요)`:''}`,opts);
+}
+function momAmount(id,cur0,amt){   // 걸 골드 고르기: 100~1000 사이 100 단위
+  const m=MAYO_BY[id],h=raceNextH(),hh=String(new Date(h*HOUR).getHours()).padStart(2,'0');
+  if(!raceBetOpen()){talkMom('앗, 곧 출발이에요! 출발 10초 전부터는 걸 수 없어요~ 다음 경주에 걸어 주세요!');return}
+  const refund=cur0&&state.race&&!state.race.done&&state.race.h===h?raceBetOf(state.race):0,cap=Math.min(RACE_BET_MAX,Math.floor((state.gold+refund)/100)*100);
+  if(cap<RACE_BET_MIN){talkMom(`앗, 골드가 모자라요~ 최소 ${won(RACE_BET_MIN)}골드는 있어야 걸 수 있어요!`);return}
+  amt=Math.max(RACE_BET_MIN,Math.min(cap,amt|0));
+  const go=v=>()=>momAmount(id,cur0,v);
+  const opts=[];
+  opts.push([`이 금액으로 걸래! (${won(amt)}골드 → 1등 하면 ${won(Math.floor(amt*mayoX(m,h)))}골드)`,()=>{
+    if(cur0){if(!cancelRaceBet(true))return}
+    placeRaceBet(id,amt);
+    if(state.race&&!state.race.done&&state.race.pick===id) talkMom(`꺄아! ${m.name}에게 ${won(amt)}골드! ${m.name} 최고예요♡ ${hh}시에 응원해 주세요!`);
     else talkMom();
   }]);
+  if(amt<cap) opts.push(['+100골드',go(amt+100)]);
+  if(amt>RACE_BET_MIN) opts.push(['-100골드',go(amt-100)]);
+  if(amt<cap) opts.push([`최대 (${won(cap)}골드)`,go(cap)]);
+  if(amt>RACE_BET_MIN) opts.push([`최소 (${won(RACE_BET_MIN)}골드)`,go(RACE_BET_MIN)]);
+  opts.push(['다른 마요 고를래',()=>momPick(!!cur0)]);
   opts.push(['그만둘래',()=>talkMom()]);
-  openDlg('마요맘',MOM_IMG(),`${hh}시 경주! 어느 마요가 1등 할 것 같아요? ${change?`(지금은 ${MAYO_BY[cur0].name}. 바꾸면 그 골드는 돌려드리고 새로 걸어요)`:`${won(RACE_BET)}골드를 걸고, 맞히면 ${won(RACE_WIN)}골드!`}`,opts);
+  openDlg('마요맘',MOM_IMG(),`${m.name}에게 얼마 걸까요? (${won(RACE_BET_MIN)}~${won(RACE_BET_MAX)}골드, 배당 ${fmtX(mayoX(m,h))}) 지금: ${won(amt)}골드`,opts);
 }
 
 /* ----- 경주 화면 (게임장 창을 같이 씀) ----- */
@@ -2962,7 +2994,7 @@ function raceButtons(){   // 경주 보기 화면: 걸기는 마요맘에게만
   const h=raceNextH(),r=state.race,open=raceBetOpen(),has=r&&!r.done&&r.h>=h,pending=r&&!r.done&&r.h<h;
   const key=[h,open,has,has&&r.pick,pending].join();if(arc.btnKey===key)return;arc.btnKey=key;
   const hh=String(new Date(h*HOUR).getHours()).padStart(2,'0');
-  const info=has?`${hh}시 경주에 ${MAYO_BY[r.pick].name}에게 ${won(RACE_BET)}골드를 걸었어요. 1등 하면 ${won(RACE_WIN)}골드!${open?' (취소·변경은 마요맘에게)':''}`
+  const info=has?`${hh}시 경주에 ${MAYO_BY[r.pick].name}에게 ${won(raceBetOf(r))}골드를 걸었어요. 1등 하면 ${won(racePayOf(r))}골드!${open?' (취소·변경은 마요맘에게)':''}`
     :pending?'지난 경주 결과를 확인하는 중이에요...'
     :open?`${hh}시 경주! 걸고 싶으면 마요맘에게 말을 걸어요 (출발 10초 전까지)`:`${hh}시 경주는 곧 출발해요!`;
   arcSet(info,[arcBtn('닫기',closeArcade)]);
@@ -2986,7 +3018,7 @@ function raceDraw(){
   });
   x.textAlign='center';x.font='bold 12px sans-serif';
   if(st.mode==='before'){x.fillStyle='#2b2230';x.fillText(`다음 경주까지 ${fmtHM(st.left)}`,AW/2,36);refreshLive();
-    if(raceLive.h===st.h&&raceLive.sn){const ch=mayoChances(raceLive.sn);x.font='bold 9px sans-serif';x.textAlign='right';MAYO.forEach((m,i)=>{x.fillStyle='#fff8e6';x.fillText(`🍖${raceLive.sn[m.id]} ${(ch[i]*100).toFixed(1)}%`,x1-4,ly0+i*lh+lh-6)});x.textAlign='center';x.font='bold 12px sans-serif'}}
+    if(raceLive.h===st.h&&raceLive.sn){const ch=mayoChances(raceLive.sn,st.h);x.font='bold 9px sans-serif';x.textAlign='right';MAYO.forEach((m,i)=>{x.fillStyle='#fff8e6';x.fillText(`🍖${raceLive.sn[m.id]} ${(ch[i]*100).toFixed(1)}%`,x1-4,ly0+i*lh+lh-6)});x.textAlign='center';x.font='bold 12px sans-serif'}}
   else if(st.mode==='wait'){x.fillStyle='#c0392b';x.fillText('출발! 결과 받아오는 중...',AW/2,36)}
   else if(st.mode==='race'){x.fillStyle='#c0392b';x.fillText(`달린다 달려! ${st.t.toFixed(1)}초`,AW/2,36)}
   else{const w=MAYO_BY[st.sim.winner];x.fillStyle=w.col;x.fillText(`1등: ${w.name}!`,AW/2,36)}
@@ -2995,7 +3027,7 @@ function raceDraw(){
   if(st.mode==='after'){x.fillText('순위  '+st.sim.order.map((id,k)=>`${k+1}.${MAYO_BY[id].name.split(' ')[0]}`).join(' '),AW/2,ly0+5*lh+18)}
   const lastH=Math.floor(now()/HOUR)-(st.mode==='before'?0:1),lm=raceMem[lastH];if(!lm)raceRand(lastH);
   if(st.mode==='before'&&lm){x.fillText(`지난 경주 1등: ${MAYO_BY[lm.sim.winner].name}`,AW/2,ly0+5*lh+18)}
-  if(r&&r.done&&r.win){x.fillStyle=r.win===r.pick?'#3fa34d':'#8a909c';x.fillText(`내 지난 내기: ${MAYO_BY[r.pick].name} → ${r.win===r.pick?`적중! +${won(RACE_WIN)}`:'꽝'}`,AW/2,ly0+5*lh+34)}
+  if(r&&r.done&&r.win){x.fillStyle=r.win===r.pick?'#3fa34d':'#8a909c';x.fillText(`내 지난 내기: ${MAYO_BY[r.pick].name} → ${r.win===r.pick?`적중! +${won(racePayOf(r))}`:'꽝'}`,AW/2,ly0+5*lh+34)}
 }
 
 const SPAWN={
@@ -3230,7 +3262,7 @@ function doAction(){
   else if(tg.type==='npc7') talkMom();
   else if(tg.type==='npc8') talkRulview();
   else if(tg.type==='raceboard') openArcade('race');
-  else if(tg.type==='tsign') toast(`마요 경마장 · 매시 정각 출발 · ${won(RACE_BET)}골드 걸고 1등 맞히면 ${won(RACE_WIN)}골드`);
+  else if(tg.type==='tsign') toast(`마요 경마장 · 매시 정각 출발 · ${won(RACE_BET_MIN)}~${won(RACE_BET_MAX)}골드 걸기 · 배당 ${MAYO.map(m=>fmtX(m.x)).join('/')}`);
   else if(tg.type==='peer') openPeerMenu(tg.uid);
   else if(tg.type==='rank'){openWin('골드 순위판',[['rank','이번 주 순위']],'rank','rank');refreshRanks()}
   else if(tg.type==='wardrobe'){openWin('옷장',[['ward','옷장']],'ward','ward');if(paidUI)paidUI.rebuild()}
@@ -3961,7 +3993,7 @@ function seasonCheck(silent){
   if(state.season===sid) return false;
   const first=!Number.isFinite(state.season);
   // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
-  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,tradeHold:state.tradeHold,timeShift:state.timeShift,fishDex:state.fishDex,dexPaid:state.dexPaid};
+  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,tradeHold:state.tradeHold,mailGot:state.mailGot,timeShift:state.timeShift,fishDex:state.fishDex,dexPaid:state.dexPaid};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
   if(!first&&!silent){redrawCritters();refresh();toast('새 시즌이 시작됐어요! 모두 처음부터 다시 시작해요')}
@@ -4461,6 +4493,7 @@ function buildSys(){
   go.addEventListener('click',submit);inp.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
   showUsed();
   const cbox=el('div',{class:'box'},el('h2',{text:'쿠폰 등록'}),el('div',{style:'display:flex;gap:8px;align-items:center'},inp,go),used);
+  mailBoxEl=el('div',{class:'box'});root.append(mailBoxEl);if(state.uid===MAIL_ADMIN_NO){mailAdmEl=el('div',{class:'box mailadm'});root.append(mailAdmEl)}
   root.append(acc,xbox,cbox);
   if(!TEST_MODE){renderAccount();return}
   const dev=el('div',{class:'box'});
@@ -4485,6 +4518,130 @@ function buildSys(){
   det.append(row,el('div',{class:'small',text:'시간 버튼은 게임 속 시간만 앞당겨요. 작물 성장과 00시 시세 변경을 빨리 확인할 수 있어요.'}));
   dev.append(det);root.append(dev);
   renderAccount();
+}
+
+
+/* ===== 우편 =====
+   운영자(플레이어 번호 MAIL_ADMIN_NO)가 시스템 탭에서 골드·물건을 보냄. 서버 규칙으로 운영자 구글 계정만 보낼 수 있음.
+   받는 사람: 플레이어 번호 1명 또는 '*'(전체). 전체 우편은 보낸 시각보다 먼저 만든 캐릭터만 받을 수 있음(새 캐릭터로 여러 번 받기 방지).
+   받았는지는 저장(state.mailGot)에 기록. */
+const MAIL_ADMIN_NO='3LUREKFC',MAIL_GOLD_MAX=10000000,MAIL_N_MAX=9999;
+let mailBoxEl=null,mailAdmEl=null,mailList=[],mailUnsub=null,mailFor='',mailAdmList=[],mailAdmUnsub=null;
+const mailItems=()=>[['gold','골드',null],['bait','미끼',null],['stones','강화석',null],...CROPS.map(c=>['seed:'+c.id,`${c.name} 씨앗`,null]),...CROPS.map(c=>['crop:'+c.id,c.name,null]),...FISH.map(f=>['fish:'+f.id,f.name,null])];
+function mailClean(m){   // 서버에서 받은 우편을 안전한 값으로
+  const n=v=>Math.max(0,Math.min(MAIL_N_MAX,Math.floor(Number(v)||0)));
+  const it=m.items&&typeof m.items==='object'?m.items:{},o={seeds:{},crops:{},fish:{},stones:n(it.stones),bait:n(it.bait)};
+  for(const k in it.seeds||{}) if(CBY[k]&&n(it.seeds[k]))o.seeds[k]=n(it.seeds[k]);
+  for(const k in it.crops||{}) if(CBY[k]&&n(it.crops[k]))o.crops[k]=n(it.crops[k]);
+  for(const k in it.fish||{}) if(FISH_BY[k]&&n(it.fish[k]))o.fish[k]=n(it.fish[k]);
+  return {gold:Math.max(0,Math.min(MAIL_GOLD_MAX,Math.floor(Number(m.gold)||0))),items:o,msg:String(m.msg||'').slice(0,200),from:String(m.from||'운영자').slice(0,12),ts:Number(m.ts)||0,exp:Number(m.exp)||0,to:String(m.to||'')};
+}
+function mailGiftText(c){
+  const a=[];if(c.gold)a.push(`골드 ${won(c.gold)}`);
+  for(const k in c.items.seeds)a.push(`${CBY[k].name} 씨앗 ${c.items.seeds[k]}개`);
+  for(const k in c.items.crops)a.push(`${CBY[k].name} ${c.items.crops[k]}개`);
+  for(const k in c.items.fish)a.push(`${FISH_BY[k].name} ${c.items.fish[k]}마리`);
+  if(c.items.stones)a.push(`강화석 ${c.items.stones}개`);if(c.items.bait)a.push(`미끼 ${c.items.bait}개`);
+  return a.join(', ');
+}
+function mailCanGet(m){return m.to!=='*'||(Number(state.since)||0)<m.ts}
+function mailPending(){const t=srvNowMail();return mailList.filter(m=>!state.mailGot.includes(m.id)&&m.exp>t&&mailCanGet(m))}
+function srvNowMail(){return Date.now()}
+function mailWatch(){   // 내 번호·전체 우편을 실시간으로 받아 봄 (구글 로그인 안 해도 됨)
+  if(online.status!=='ready'||!state.created) return;
+  const key=state.uid;if(mailUnsub&&mailFor===key) return;
+  if(mailUnsub){mailUnsub();mailUnsub=null}
+  const {db,F}=online.api;mailFor=key;
+  try{
+    mailUnsub=F.onSnapshot(F.query(F.collection(db,'mail'),F.where('to','in',[key,'*'])),snap=>{
+      mailList=snap.docs.map(d=>({id:d.id,...mailClean(d.data())})).sort((a,b)=>b.ts-a.ts);mailMark();if(mailBoxEl)renderMail();
+    },e=>{console.error(e);mailUnsub=null;mailFor=''});
+  }catch(e){console.error(e);mailUnsub=null;mailFor=''}
+}
+setInterval(()=>{mailWatch();mailMark()},5000);
+function mailMark(){
+  const has=mailPending().length>0;
+  $('menuBtn').classList.toggle('hasMail',has);const t=$('tabbtn-sys');if(t)t.classList.toggle('hasMail',has);
+}
+function mailTake(m){
+  if(state.mailGot.includes(m.id)) return false;
+  if(online.user&&!online.cloudChecked){toast('서버 기록을 확인하는 중이에요. 잠시 뒤 다시 받아 주세요');return false}
+  if(m.exp<=srvNowMail()){toast('기간이 지난 우편이에요');return false}
+  if(!mailCanGet(m)) return false;
+  state.gold+=m.gold;const it=m.items;
+  for(const k in it.seeds)state.seeds[k]=(state.seeds[k]|0)+it.seeds[k];
+  for(const k in it.crops)state.crops[k]=(state.crops[k]|0)+it.crops[k];
+  for(const k in it.fish)state.fish[k]=(state.fish[k]|0)+it.fish[k];
+  state.stones=(state.stones|0)+it.stones;state.bait=(state.bait|0)+it.bait;
+  state.mailGot.push(m.id);if(state.mailGot.length>300)state.mailGot=state.mailGot.slice(-300);
+  return true;
+}
+function renderMail(){
+  if(!mailBoxEl) return;
+  const pend=mailPending(),box=mailBoxEl;box.replaceChildren(el('h2',{text:`우편함${pend.length?` (${pend.length})`:''}`}));
+  if(online.status!=='ready') box.append(el('div',{class:'small',text:'서버에 연결되면 우편을 확인할 수 있어요.'}));
+  else if(!pend.length) box.append(el('div',{class:'small',text:'새 우편이 없어요.'}));
+  for(const m of pend){
+    const b=el('button',{class:'btn on',type:'button',text:'받기'});
+    b.addEventListener('click',()=>{if(mailTake(m)){save();refresh();renderMail();mailMark();toast(`우편을 받았어요! ${mailGiftText(m)||''}`)}});
+    const d=new Date(m.exp);
+    box.append(el('div',{class:'mailrow'},el('div',{class:'small',text:`✉️ ${m.from} · ${m.to==='*'?'모두에게':'나에게'} · ${d.getMonth()+1}/${d.getDate()}까지`}),m.msg?el('div',{class:'mailmsg',text:m.msg}):'',el('div',{class:'mailgift',text:mailGiftText(m)||'(선물 없음)'}),b));
+  }
+  if(pend.length>1){const all=el('button',{class:'btn',type:'button',text:'모두 받기'});all.addEventListener('click',()=>{let n=0;for(const m of pend)if(mailTake(m))n++;if(n){save();refresh();renderMail();mailMark();toast(`우편 ${n}통을 모두 받았어요!`)}});box.append(all)}
+  if(mailAdmEl) renderMailAdm();
+}
+/* ----- 운영자: 우편 보내기 ----- */
+let mailDraft={to:'',all:false,gold:0,items:[],msg:'',days:7};
+function renderMailAdm(){
+  const box=mailAdmEl;if(!box) return;
+  if(box.contains(document.activeElement)&&box.dataset.built) return;   // 입력 중에는 다시 그리지 않음
+  box.dataset.built='1';box.replaceChildren(el('h2',{text:'우편 보내기 (운영자)'}));
+  if(!online.user){box.append(el('div',{class:'small',text:'구글 로그인을 해야 보낼 수 있어요.'}));return}
+  const D=mailDraft;
+  const to=el('input',{type:'text',maxlength:'8',placeholder:'받는 사람 플레이어 번호',autocomplete:'off'});to.value=D.to;to.disabled=D.all;to.addEventListener('input',()=>{D.to=to.value.trim().toUpperCase()});
+  const all=el('input',{type:'checkbox'});all.checked=D.all;all.addEventListener('change',()=>{D.all=all.checked;to.disabled=D.all});
+  const gold=el('input',{type:'number',min:'0',max:String(MAIL_GOLD_MAX),step:'100',placeholder:'골드'});gold.value=D.gold||'';gold.addEventListener('input',()=>{D.gold=Math.max(0,Math.min(MAIL_GOLD_MAX,Math.floor(Number(gold.value)||0)))});
+  const sel=el('select');for(const [k,lab] of mailItems().slice(1)){const o=el('option',{text:lab});o.value=k;sel.append(o)}
+  const qty=el('input',{type:'number',min:'1',max:String(MAIL_N_MAX),value:'1',style:'width:70px'});
+  const add=el('button',{class:'btn',type:'button',text:'물건 추가'});
+  const list=el('div',{class:'small'});
+  const showList=()=>{list.replaceChildren(...D.items.map((x,i)=>{const r=el('button',{class:'btn',type:'button',text:'빼기'});r.addEventListener('click',()=>{D.items.splice(i,1);showList()});return el('div',{class:'row'},el('div',{class:'grow',text:`${mailItems().find(e=>e[0]===x.k)[1]} × ${x.n}`}),r)}))};
+  add.addEventListener('click',()=>{const n=Math.max(1,Math.min(MAIL_N_MAX,Math.floor(Number(qty.value)||0)));const f=D.items.find(x=>x.k===sel.value);if(f)f.n=Math.min(MAIL_N_MAX,f.n+n);else D.items.push({k:sel.value,n});showList()});
+  const msg=el('textarea',{rows:'3',maxlength:'200',placeholder:'편지 내용 (200자까지)'});msg.value=D.msg;msg.addEventListener('input',()=>{D.msg=msg.value});
+  const days=el('input',{type:'number',min:'1',max:'30',style:'width:60px'});days.value=D.days;days.addEventListener('input',()=>{D.days=Math.max(1,Math.min(30,Math.floor(Number(days.value)||7)))});
+  const send=el('button',{class:'btn on',type:'button',text:'보내기'});
+  send.addEventListener('click',()=>mailSend(send));
+  showList();
+  box.append(el('div',{},to),el('label',{class:'small'},all,document.createTextNode(' 모든 플레이어에게 (지금까지 만든 캐릭터만 받아요)')),el('div',{},gold),el('div',{class:'row'},sel,qty,add),list,msg,el('div',{class:'small'},document.createTextNode('받을 수 있는 기간 '),days,document.createTextNode('일')),send);
+  // 보낸 우편 (최근 20통)
+  const sent=el('div',{style:'margin-top:10px'},el('div',{class:'small',text:'보낸 우편 (최근 20통) — 지우면 아직 안 받은 사람은 못 받아요'}));
+  for(const m of mailAdmList){const del=el('button',{class:'btn',type:'button',text:'지우기'});del.addEventListener('click',async()=>{if(del.dataset.arm!=='1'){del.dataset.arm='1';del.textContent='정말 지우기';setTimeout(()=>{del.dataset.arm='';del.textContent='지우기'},3000);return}try{await online.api.F.deleteDoc(online.api.F.doc(online.api.db,'mail',m.id));toast('우편을 지웠어요')}catch(e){console.error(e);toast('지우지 못했어요 (권한 확인)')}});
+    const d=new Date(m.ts);sent.append(el('div',{class:'row'},el('div',{class:'grow small',text:`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} → ${m.to==='*'?'전체':m.to} · ${mailGiftText(m)||'선물 없음'}${m.msg?` · "${m.msg.slice(0,20)}"`:''}`}),del))}
+  box.append(sent);
+  mailAdmWatch();
+}
+function mailAdmWatch(){
+  if(mailAdmUnsub||!online.user||online.status!=='ready') return;
+  const {db,F}=online.api;
+  try{mailAdmUnsub=F.onSnapshot(F.query(F.collection(db,'mail'),F.orderBy('ts','desc'),F.limit(20)),snap=>{mailAdmList=snap.docs.map(d=>({id:d.id,...mailClean(d.data())}));if(mailAdmEl){delete mailAdmEl.dataset.built;renderMailAdm()}},e=>{console.error(e);mailAdmUnsub=null})}catch(e){console.error(e)}
+}
+async function mailSend(btn){
+  const D=mailDraft;
+  if(!online.user){toast('구글 로그인을 해야 보낼 수 있어요');return}
+  const to=D.all?'*':D.to;
+  if(!D.all&&!/^[A-Z0-9]{8}$/.test(to)){toast('받는 사람 플레이어 번호(8자리)를 넣거나 "모든 플레이어"를 체크하세요');return}
+  const items={seeds:{},crops:{},fish:{},stones:0,bait:0};
+  for(const x of D.items){const [t,id]=x.k.split(':');if(t==='seed')items.seeds[id]=(items.seeds[id]|0)+x.n;else if(t==='crop')items.crops[id]=(items.crops[id]|0)+x.n;else if(t==='fish')items.fish[id]=(items.fish[id]|0)+x.n;else if(t==='stones')items.stones+=x.n;else if(t==='bait')items.bait+=x.n}
+  if(!D.gold&&!D.items.length&&!D.msg.trim()){toast('보낼 골드·물건·내용이 없어요');return}
+  if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent=`${to==='*'?'모든 플레이어':to}에게 정말 보내기`;setTimeout(()=>{btn.dataset.arm='';btn.textContent='보내기'},4000);return}
+  btn.disabled=true;
+  const now0=Date.now();
+  try{
+    const {db,F}=online.api;
+    await F.addDoc(F.collection(db,'mail'),{to,gold:D.gold|0,items,msg:D.msg.trim().slice(0,200),from:'운영자',ts:now0,exp:now0+D.days*DAY_MS});
+    toast(`${to==='*'?'모든 플레이어':to}에게 우편을 보냈어요!`);mailDraft={to:'',all:false,gold:0,items:[],msg:'',days:7};delete mailAdmEl.dataset.built;renderMailAdm();
+  }catch(e){console.error(e);toast('보내지 못했어요 (운영자 계정으로 로그인했는지 확인)')}
+  btn.disabled=false;
 }
 
 /* ===== 메뉴 / 화면 갱신 ===== */
@@ -4513,7 +4670,7 @@ function closeShop(){menuOpen=false;shopOpen=false;$('shopWin').hidden=true;$('h
 function showTab(id){
   TABS.forEach(([k])=>{$('tab-'+k).classList.toggle('on',k===id);$('tabbtn-'+k).classList.toggle('on',k===id)});
 }
-function openMenu(){menuOpen=true;resetJoy();keys.clear();if(paidUI)paidUI.rebuild();$('menu').hidden=false;$('hud').style.visibility='hidden';refresh()}
+function openMenu(){menuOpen=true;resetJoy();keys.clear();if(paidUI)paidUI.rebuild();mailWatch();renderMail();$('menu').hidden=false;$('hud').style.visibility='hidden';refresh()}
 function closeMenu(){hideTip();menuOpen=false;$('menu').hidden=true;$('hud').style.visibility=''}
 function renderHeader(){
   $('nameVal').textContent=state.name.trim()||'농부';
