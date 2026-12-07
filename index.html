@@ -108,7 +108,7 @@ summary{cursor:pointer}
 .hudbox,.pxbtn,.box,.pkbox,.tab{box-shadow:0 -3px 0 0 var(--line),0 3px 0 0 var(--line),-3px 0 0 0 var(--line),3px 0 0 0 var(--line),inset 0 2px 0 0 rgba(255,255,255,.1),0 7px 0 0 rgba(0,0,0,.25)}
 #prompt,#toast{box-shadow:0 -3px 0 0 var(--line),0 3px 0 0 var(--line),-3px 0 0 0 var(--line),3px 0 0 0 var(--line)}
 #menuBtn,#actBtn{background:var(--glass)}
-#chatBtn{position:absolute;left:24px;bottom:calc(52px + env(safe-area-inset-bottom));width:56px;height:56px;background:var(--glass);display:flex;align-items:center;justify-content:center}
+#chatBtn{width:54px;height:54px;margin:3px;flex:none;background:var(--glass);display:flex;align-items:center;justify-content:center;pointer-events:auto}   /* 위쪽 메뉴 버튼 옆 (조이스틱 자리와 안 겹치게) */
 #chatBtn[hidden],#chatBar[hidden],#chatLog[hidden]{display:none}
 #chatLog{position:absolute;left:10px;top:calc(84px + env(safe-area-inset-top));max-width:min(70vw,360px);background:rgba(16,20,32,.55);color:#fff;padding:6px 9px;font-size:13px;line-height:1.45;pointer-events:none}
 #chatLog b{color:#ffd84d}
@@ -219,11 +219,11 @@ summary{color:var(--sub)}
       <div class="who"><div id="nameVal"></div><div class="small" id="clock"></div></div>
       <div class="gold"><canvas class="coin" id="coinIc"></canvas><b id="goldVal">0</b></div>
     </div>
+    <button class="pxbtn px" id="chatBtn" type="button" aria-label="채팅" hidden></button>
     <button class="pxbtn px" id="menuBtn" type="button" aria-label="메뉴"></button>
   </div>
   <div id="prompt" hidden></div>
   <button class="pxbtn px idle" id="actBtn" type="button" aria-label="행동"></button>
-  <button class="pxbtn px" id="chatBtn" type="button" aria-label="채팅" hidden></button>
   <div id="chatLog" class="px" hidden></div>
   <div id="chatBar" class="px" hidden>
     <div class="emrow" id="emRow"></div>
