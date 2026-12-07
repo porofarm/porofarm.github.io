@@ -412,6 +412,8 @@ const MAYO=[
   {id:'b',name:'파랑 마요',col:'#3f7fd8',lt:'#9cc4ff'}
 ];
 const MAYO_BY=Object.fromEntries(MAYO.map(m=>[m.id,m]));
+const SNACK_PRICE=10,SNACK_MAX=10,SNACK_STEP=.001,SNACK_CAP=.3;   // 간식 1개 = 그 마요 1등 확률 +0.1%p (마요마다 최대 +30%p)
+const zeroSn=()=>Object.fromEntries(MAYO.map(m=>[m.id,0]));
 function freshState(){
   return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,
     colors:{...DEFAULT_COLORS},
@@ -419,7 +421,7 @@ function freshState(){
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
     crops:Object.fromEntries(CROPS.map(c=>[c.id,0])),
     can:{level:1,water:0},
-    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),fieldLv:0,rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,race:null};
+    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),fieldLv:0,rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,race:null,snack:null};
 }
 function load(){
   const base=freshState();
@@ -454,7 +456,7 @@ function load(){
     if(s.can&&Number.isFinite(s.can.level)){base.can.level=Math.max(1,Math.min(CAN_LEVELS.length,s.can.level));base.can.water=Math.max(0,Math.min(canCap(base.can.level),s.can.water|0))}
     const used=base.plots.reduce((m,p,i)=>p?i+1:m,0);
     base.fieldLv=Math.max(0,Math.min(2,s.fieldLv|0));
-    base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick])base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};base.bait=Math.max(0,Math.min(9999,s.bait|0));
+    base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.snack&&Number.isFinite(s.snack.h)){const n=zeroSn();for(const m of MAYO)n[m.id]=Math.max(0,Math.min(SNACK_MAX,(s.snack.n||{})[m.id]|0));base.snack={h:s.snack.h|0,n}}if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick])base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};base.bait=Math.max(0,Math.min(9999,s.bait|0));
     if(s.fish&&typeof s.fish==='object')for(const k in s.fish)if(FISH_BY[k])base.fish[k]=Math.max(0,s.fish[k]|0);
     if(s.fishDex&&typeof s.fishDex==='object')for(const k in s.fishDex)if(FISH_BY[k])base.fishDex[k]=1;
     base.plotsOwned=Math.min(PLOT_COUNT,Math.max(START_PLOTS,Number.isFinite(s.plotsOwned)?s.plotsOwned:0,used));
@@ -2483,30 +2485,41 @@ const RACE_RAND_KEY='poro_race_rand_v1';
 const raceMem={};   // h -> {hex, sim}
 function raceRound(h){return Math.floor((h*3600-DRAND_GEN)/DRAND_PERIOD)+1}
 const raceFetching={},raceFail={};
+function sumSnacks(v,h){const t=zeroSn();if(v&&typeof v==='object')for(const u of Object.values(v)){if(!u||typeof u!=='object'||u.d!==h*HOUR-10000)continue;/* 마감 시각(d)이 이 경주와 맞는 기록만 */let tot=0;const one={};for(const m of MAYO){const n=Math.max(0,Math.min(SNACK_MAX,Number(u[m.id])|0));one[m.id]=n;tot+=n}if(tot>SNACK_MAX)continue;for(const m of MAYO)t[m.id]+=one[m.id]}return t}
+function readSnacks(h){   // 모두가 그 경주 마요들에게 준 간식 수 (마감 뒤에는 서버가 더 못 쓰게 막음 → 모두 같은 값)
+  return new Promise(res=>{
+    if(!online.rt){res(online.status==='loading'?null:zeroSn());return}
+    let done=false;const to=setTimeout(()=>{if(!done){done=true;res(null)}},8000);
+    try{const off=online.rt.D.onValue(R('snacks/'+h),snap=>{if(done)return;done=true;clearTimeout(to);try{off()}catch(_){}res(sumSnacks(snap.val(),h))},()=>{if(!done){done=true;clearTimeout(to);res(null)}})}catch(_){done=true;clearTimeout(to);res(null)}
+  });
+}
 async function raceRand(h){
   if(raceMem[h]) return raceMem[h];
-  try{const c=JSON.parse(localStorage.getItem(RACE_RAND_KEY)||'{}');if(typeof c[h]==='string'&&/^[0-9a-f]{64}$/.test(c[h])){raceMem[h]={hex:c[h],sim:raceSim(c[h])};return raceMem[h]}}catch(_){}
+  try{const c=JSON.parse(localStorage.getItem(RACE_RAND_KEY)||'{}'),e=c[h];if(e&&typeof e==='object'&&/^[0-9a-f]{64}$/.test(e.hex)){const sn={...zeroSn(),...e.sn};raceMem[h]={hex:e.hex,sn,sim:raceSim(e.hex,sn)};return raceMem[h]}}catch(_){}
   if(now()<h*HOUR) return null;
   if(raceFetching[h]) return raceFetching[h];
   if(raceFail[h]&&Date.now()-raceFail[h]<15000) return null;   // 실패하면 15초 뒤에 다시
   raceFetching[h]=(async()=>{
-    const round=raceRound(h);
+    const round=raceRound(h);let hex=null;
     for(const host of DRAND_HOSTS){
       try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),6000);
         const r=await fetch(`${host}/${DRAND_CHAIN}/public/${round}`,{signal:ac.signal,cache:'force-cache'});clearTimeout(to);
         if(!r.ok) continue;const j=await r.json();
-        if(j&&j.round===round&&/^[0-9a-f]{64}$/.test(j.randomness)){
-          raceMem[h]={hex:j.randomness,sim:raceSim(j.randomness)};
-          try{const c=JSON.parse(localStorage.getItem(RACE_RAND_KEY)||'{}');c[h]=j.randomness;const ks=Object.keys(c).map(Number).sort((a,b)=>b-a);for(const k of ks.slice(48))delete c[k];localStorage.setItem(RACE_RAND_KEY,JSON.stringify(c))}catch(_){}
-          return raceMem[h];
-        }
+        if(j&&j.round===round&&/^[0-9a-f]{64}$/.test(j.randomness)){hex=j.randomness;break}
       }catch(_){}
     }
-    raceFail[h]=Date.now();return null;
+    const sn=hex?await readSnacks(h):null;
+    if(!hex||!sn){raceFail[h]=Date.now();return null}
+    raceMem[h]={hex,sn,sim:raceSim(hex,sn)};
+    try{const c=JSON.parse(localStorage.getItem(RACE_RAND_KEY)||'{}');c[h]={hex,sn};const ks=Object.keys(c).map(Number).sort((a,b)=>b-a);for(const k of ks.slice(48))delete c[k];localStorage.setItem(RACE_RAND_KEY,JSON.stringify(c))}catch(_){}
+    return raceMem[h];
   })();
   const res=await raceFetching[h];delete raceFetching[h];return res;
 }
-function raceSim(hex){   // 난수로 경주 전체를 미리 계산: 0.1초마다 다섯 마리 위치
+function mayoChances(sn){   // 간식을 반영한 1등 확률
+  const w=MAYO.map(m=>.2+Math.min(SNACK_CAP,SNACK_STEP*((sn&&sn[m.id])|0))),t=w.reduce((a,b)=>a+b,0);return w.map(x=>x/t);
+}
+function raceSim(hex,sn){   // 난수로 경주 전체를 미리 계산: 0.1초마다 다섯 마리 위치
   let a=parseInt(hex.slice(0,8),16)>>>0,b=parseInt(hex.slice(8,16),16)>>>0,c=parseInt(hex.slice(16,24),16)>>>0,d=parseInt(hex.slice(24,32),16)>>>0;
   const rnd=()=>{a>>>=0;b>>>=0;c>>>=0;d>>>=0;let t=(a+b)|0;a=b^(b>>>9);b=(c+(c<<3))|0;c=(c<<21)|(c>>>11);d=(d+1)|0;t=(t+d)|0;c=(c+t)|0;return (t>>>0)/4294967296};
   for(let i=0;i<20;i++)rnd();
@@ -2527,6 +2540,10 @@ function raceSim(hex){   // 난수로 경주 전체를 미리 계산: 0.1초마�
   }
   if(winner<0){let best=0;for(let i=1;i<n;i++)if(pos[i]>pos[best])best=i;winner=best}
   const order=[...Array(n).keys()].sort((x,y)=>(fin[x]??1e9)-(fin[y]??1e9)||pos[y]-pos[x]);
+  // 1등은 간식을 반영한 확률로 난수의 다른 부분에서 따로 뽑고, 그 마요가 1등 달리기를 하도록 자리를 바꿈
+  const ch=mayoChances(sn),u=parseInt(hex.slice(32,40),16)/4294967296;let pick=n-1,acc=0;for(let i=0;i<n;i++){acc+=ch[i];if(u<acc){pick=i;break}}
+  if(pick!==winner){for(const row of frames){const a0=row[winner*2],a1=row[winner*2+1];row[winner*2]=row[pick*2];row[winner*2+1]=row[pick*2+1];row[pick*2]=a0;row[pick*2+1]=a1}
+    const ia=order.indexOf(winner),ib=order.indexOf(pick);order[ia]=pick;order[ib]=winner;winner=pick}
   return {frames,winner:MAYO[winner].id,order:order.map(i=>MAYO[i].id)};
 }
 const raceNextH=()=>Math.floor(now()/HOUR)+1;
@@ -2545,6 +2562,28 @@ function cancelRaceBet(quiet){   // 출발 10초 전까지는 취소하고 골�
   if(!r||r.done||r.h!==h){if(!quiet)toast('취소할 내기가 없어요');return false}
   if(!raceBetOpen()){toast('출발 10초 전부터는 취소할 수 없어요');return false}
   state.gold+=RACE_BET;state.race=null;save();refresh();if(!quiet)toast(`${MAYO_BY[r.pick].name}에게 건 ${won(RACE_BET)}골드를 돌려받았어요`);return true;
+}
+let raceLive={h:-1,sn:null,at:0,busy:false};   // 다음 경주에 지금까지 모인 간식 (보기용)
+function refreshLive(force){
+  const h=raceNextH();if(raceLive.busy||(!force&&raceLive.h===h&&Date.now()-raceLive.at<15000))return;
+  raceLive.busy=true;readSnacks(h).then(sn=>{raceLive.busy=false;if(sn){raceLive={h,sn,at:Date.now(),busy:false}}}).catch(()=>{raceLive.busy=false});
+}
+function mySnack(){const h=raceNextH();if(!state.snack||state.snack.h!==h)return {h,n:zeroSn()};return state.snack}
+const snackTotal=sk=>MAYO.reduce((a,m)=>a+(sk.n[m.id]|0),0);
+function feedMayo(id){
+  const h=raceNextH(),m=MAYO_BY[id];
+  if(!rtReady()){toast('구글 로그인을 해야 마요에게 간식을 줄 수 있어요');return false}
+  if(!raceBetOpen()){toast('출발 10초 전부터는 간식을 줄 수 없어요');return false}
+  const sk=mySnack();if(snackTotal(sk)>=SNACK_MAX){toast(`이번 경주에는 간식을 ${SNACK_MAX}번 다 줬어요`);return false}
+  if(state.gold<SNACK_PRICE){toast(`골드가 부족해요 (${SNACK_PRICE}골드 필요)`);return false}
+  state.gold-=SNACK_PRICE;sk.n[id]=(sk.n[id]|0)+1;state.snack=sk;save();refresh();
+  if(raceLive.h===h&&raceLive.sn)raceLive.sn[id]++;
+  online.rt.D.set(R(`snacks/${h}/${online.user.uid}`),{d:h*HOUR-10000,...sk.n}).catch(()=>{
+    if(state.snack&&state.snack.h===h&&state.snack.n[id]>0){state.snack.n[id]--;state.gold+=SNACK_PRICE;save();refresh()}
+    if(raceLive.h===h&&raceLive.sn&&raceLive.sn[id]>0)raceLive.sn[id]--;
+    toast(`${m.name} 간식 주기에 실패했어요 (마감됐거나 연결 문제). ${SNACK_PRICE}골드를 돌려드렸어요`);
+  });
+  return true;
 }
 let raceSettling=false;
 function settleRace(){
@@ -2653,13 +2692,14 @@ function buildTrackScene(){
   // 울타리(흰 난간)
   for(const ty of [4,10]){const y=ty*TILE;for(let px=TILE;px<19*TILE;px++){P('#ffffff',px,y+8,1,3);P('#ffffff',px,y+15,1,2);P('#c3d0e2',px,y+11,1,1)}for(let px=TILE+2;px<19*TILE;px+=12){P('#8a5a32',px,y+5,3,15);P('#ffffff',px,y+4,3,2)}}
   const objs=[],add=(base,X,im,dx,dy)=>objs.push({base,x:X,draw:cx=>cx.drawImage(im,dx,dy)}),R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
-  const counter=(()=>{const CW=3*TILE+2,cv=mkCanvas(CW,30),q=cv.getContext('2d');R2(q,'#c07a8a',1,8,CW-2,20);for(let i=4;i<CW-6;i+=24)R2(q,'#e8a0b0',i,11,20,14);R2(q,'#fff3f6',0,3,CW,6);R2(q,'#ff9db4',0,3,CW,1);R2(q,'#c9a24a',1,27,CW-2,2);
-    q.drawImage(mayoImg('r',0),6,-9);q.drawImage(mayoImg('b',1),46,-9);return addOutline(cv,.6)})();
+  const counter=(()=>{const CW=3*TILE+2,T=14,cv=mkCanvas(CW,30+T),q=cv.getContext('2d');R2(q,'#c07a8a',1,8+T,CW-2,20);for(let i=4;i<CW-6;i+=24)R2(q,'#e8a0b0',i,11+T,20,14);R2(q,'#fff3f6',0,3+T,CW,6);R2(q,'#ff9db4',0,3+T,CW,1);R2(q,'#c9a24a',1,27+T,CW-2,2);
+    R2(q,'#ffe6ef',30,T-2,14,5);R2(q,'#c07a8a',30,T+2,14,1);q.fillStyle='#8a3048';q.font='bold 6px sans-serif';q.textAlign='center';q.fillText('접수',37,T+1);
+    q.drawImage(mayoImg('r',0),5,T-10);q.drawImage(mayoImg('b',0),CW-23,T-10);return addOutline(cv,.6)})();
   const board=(()=>{const cv=mkCanvas(2*TILE,40),q=cv.getContext('2d');R2(q,'#5a3a24',6,22,3,18);R2(q,'#5a3a24',2*TILE-9,22,3,18);R2(q,'#2a3040',1,1,2*TILE-2,24);R2(q,'#c9a24a',1,1,2*TILE-2,2);
     MAYO.forEach((m,i)=>{R2(q,m.col,5,5+i*4,4,3);R2(q,'#8a909c',11,6+i*4,30*(1-i*.15),1)});R2(q,'#ffffff',0,0,2*TILE,1);return addOutline(cv,.6)})();
   const sign=(()=>{const cv=mkCanvas(24,28),q=cv.getContext('2d');R2(q,'#5a3a24',11,12,3,15);R2(q,'#ffe6ef',1,1,22,13);R2(q,'#ff9db4',1,1,22,2);q.drawImage(mayoImg('y',0),3,1);return addOutline(cv,.6)})();
   const BENCH=makeBench(),PLANTER=makePlanter(),SNOWMAN=makeSnowman();
-  add(3*TILE,3*TILE,counter,3*TILE-1,3*TILE-28);
+  add(3*TILE,3*TILE,counter,3*TILE-1,3*TILE-42);
   add(3*TILE,13*TILE,board,13*TILE,3*TILE-40);
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],base=(ty+1)*TILE,X=tx*TILE;
     if(ch==='T'){const tr=TREES[Math.floor(hash3(tx,ty,72)*TREES.length)];add(base,X,tr.img,X+12-tr.ax,base-tr.ay)}
@@ -2673,10 +2713,11 @@ function buildTrackScene(){
   objs.push({base:2*TILE,x:4*TILE,draw:cx=>{const bob=Math.floor(performance.now()/500)%2;cx.drawImage(mom,4*TILE+12-Math.floor(mom.width/2),2*TILE-2-mom.height-bob)}});
   // 경주로 위의 마요들 (모두에게 같은 경주)
   MAYO.forEach((m,i)=>{const ly=LANE_Y0+i;objs.push({base:(ly+1)*TILE-1,x:0,always:true,draw:cx=>{
-    const st=raceState(),tnow=performance.now();let p=0,sn=0,run=false;
+    const st=raceState(),tnow=performance.now();let p=0,sn=0,run=false,idle=false;
     if(st.mode==='race'&&st.sim){const fr=st.sim.frames[Math.min(st.sim.frames.length-1,Math.floor(st.t*10))];p=fr[i*2];sn=fr[i*2+1];run=p<1}
-    else if(st.mode==='after'&&st.sim){p=st.sim.frames[st.sim.frames.length-1][i*2]}
-    const f=run&&!sn?Math.floor(tnow/90)%2:Math.floor(tnow/600)%2*(sn?0:0),im=mayoImg(m.id,f);
+    else if(st.mode==='before'&&st.left<20000){p=0}   // 출발 20초 전: 출발선으로
+    else if(st.mode!=='wait'){idle=true;p=.4+.07*Math.sin(tnow/1700+i*1.7)}   // 쉬는 시간: 경주로 가운데서 어슬렁
+    const f=run&&!sn?Math.floor(tnow/90)%2:idle?Math.floor(tnow/260)%2:0,im=mayoImg(m.id,f);
     const X=Math.round(LANE_X0+Math.min(1.04,p)*(LANE_X1-LANE_X0)-im.width/2),Y=(ly+1)*TILE-3-im.height-(run&&f?1:0);
     cx.drawImage(im,X,Y);
     if(sn){cx.fillStyle='#ffffff';cx.font='bold 6px sans-serif';cx.textAlign='center';cx.fillText('킁킁',X+9,Y-2)}
@@ -2707,10 +2748,23 @@ function talkMom(text){
   const opts=[];
   if(!has&&!pending) opts.push([`마요에게 걸래 (${won(RACE_BET)}골드)`,()=>momPick(false)]);
   if(has){opts.push(['다른 마요로 바꿀래',()=>momPick(true)]);opts.push(['건 거 취소할래 (골드 돌려받기)',()=>{if(cancelRaceBet())talkMom(`알겠어요~ ${won(RACE_BET)}골드 돌려드렸어요! 마음 바뀌면 또 와요♡`)}])}
+  opts.push([`마요 간식 사주기 (${SNACK_PRICE}골드)`,()=>momSnack()]);
   opts.push(['경주 보기',()=>{closeDlg();openArcade('race')}]);
-  opts.push(['규칙이 뭐예요?',()=>talkMom(`매시 정각마다 마요 다섯 마리가 달려요! 출발 10초 전까지 저한테 ${won(RACE_BET)}골드를 걸 수 있고, 내가 고른 마요가 1등 하면 ${won(RACE_WIN)}골드! 한 경주에 한 마리만 걸 수 있는데, 출발 10초 전까지는 취소하거나 다른 마요로 바꿀 수 있어요. 결과는 아무도 미리 모르는 공개 난수로 정해져요~ 마요들은 그날 기분대로 달리거든요♡`)]);
+  opts.push(['규칙이 뭐예요?',()=>talkMom(`매시 정각마다 마요 다섯 마리가 달려요! 출발 10초 전까지 저한테 ${won(RACE_BET)}골드를 걸 수 있고, 내가 고른 마요가 1등 하면 ${won(RACE_WIN)}골드! 한 경주에 한 마리만 걸 수 있는데, 출발 10초 전까지는 취소하거나 다른 마요로 바꿀 수 있어요. 간식을 사 주면 그 마요가 1등 할 확률이 간식 1개에 0.1%씩 올라가요! 한 경주에 ${SNACK_MAX}번까지요. 다른 손님들이 준 간식도 다 합쳐져요~ 결과는 아무도 미리 모르는 공개 난수로 정해져요♡`)]);
   opts.push(['다음에 올게요',()=>{closeDlg();toast('마요맘: 마요 보러 또 와요~♡ 마요마요!')}]);
   openDlg('마요맘',MOM_IMG(),text||`${MOM_LINES[Math.floor(Math.random()*MOM_LINES.length)]} ${mine}`,opts);
+}
+function momSnack(msg){
+  refreshLive();
+  const h=raceNextH(),hh=String(new Date(h*HOUR).getHours()).padStart(2,'0'),sk=mySnack(),mine=snackTotal(sk);
+  if(!raceBetOpen()){talkMom('앗, 곧 출발이에요! 지금은 간식을 줄 수 없어요~');return}
+  const sn=raceLive.h===h&&raceLive.sn?raceLive.sn:null,ch=sn?mayoChances(sn):null;
+  const opts=MAYO.map((m,i)=>[`${m.name}${sn?` (간식 ${sn[m.id]}개 · 1등 확률 ${(ch[i]*100).toFixed(1)}%)`:''}${sk.n[m.id]?` · 내가 ${sk.n[m.id]}개`:''}`,()=>{
+    if(feedMayo(m.id)) momSnack(`냠냠! ${m.name}가 간식을 먹었어요! 꼬리가 프로펠러처럼 돌아가요~♡ (이번 경주 내 간식 ${snackTotal(mySnack())}/${SNACK_MAX})`);
+  }]);
+  opts.push(['그만둘래',()=>talkMom()]);
+  openDlg('마요맘',MOM_IMG(),msg||`${hh}시 경주 마요들 간식이에요! 1개에 ${SNACK_PRICE}골드, 먹은 마요는 1등 할 확률이 0.1%씩 올라가요. 모두가 준 간식이 합쳐져요! (이번 경주 내 간식 ${mine}/${SNACK_MAX})${online.user?'':' ※ 구글 로그인을 해야 줄 수 있어요'}`,opts);
+  if(!sn&&online.rt&&!msg) setTimeout(()=>{if(dlgOpen&&raceLive.h===h&&raceLive.sn&&$('dlg').querySelector('.dlgname').textContent==='마요맘'&&/간식이에요/.test($('dlg').textContent))momSnack()},1200);
 }
 function momPick(change){
   const h=raceNextH(),hh=String(new Date(h*HOUR).getHours()).padStart(2,'0');
@@ -2760,7 +2814,8 @@ function raceDraw(){
     if(sn){x.fillStyle='#ffffff';x.font='bold 9px sans-serif';x.textAlign='center';x.fillText('킁킁',X+18,Y+6)}
   });
   x.textAlign='center';x.font='bold 12px sans-serif';
-  if(st.mode==='before'){x.fillStyle='#2b2230';x.fillText(`다음 경주까지 ${fmtHM(st.left)}`,AW/2,36)}
+  if(st.mode==='before'){x.fillStyle='#2b2230';x.fillText(`다음 경주까지 ${fmtHM(st.left)}`,AW/2,36);refreshLive();
+    if(raceLive.h===st.h&&raceLive.sn){const ch=mayoChances(raceLive.sn);x.font='bold 9px sans-serif';x.textAlign='right';MAYO.forEach((m,i)=>{x.fillStyle='#fff8e6';x.fillText(`🍖${raceLive.sn[m.id]} ${(ch[i]*100).toFixed(1)}%`,x1-4,ly0+i*lh+lh-6)});x.textAlign='center';x.font='bold 12px sans-serif'}}
   else if(st.mode==='wait'){x.fillStyle='#c0392b';x.fillText('출발! 결과 받아오는 중...',AW/2,36)}
   else if(st.mode==='race'){x.fillStyle='#c0392b';x.fillText(`달린다 달려! ${st.t.toFixed(1)}초`,AW/2,36)}
   else{const w=MAYO_BY[st.sim.winner];x.fillStyle=w.col;x.fillText(`1등: ${w.name}!`,AW/2,36)}
