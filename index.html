@@ -446,33 +446,33 @@ function load(){
       const fresh=freshState();fresh.name=typeof s.name==='string'?s.name:'';fresh.created=!!s.created;
       if(typeof s.uid==='string'&&s.uid) fresh.uid=s.uid;Object.assign(fresh.colors,s.colors||{});fresh.rel=RELEASE;return fresh;
     }
-    if(typeof s.uid==='string'&&s.uid) base.uid=s.uid;
-    base.season=Number.isFinite(s.season)?s.season:NaN;
-    if(Number.isFinite(s.savedAt)) base.savedAt=s.savedAt;
-    base.modAt=Number.isFinite(s.modAt)?s.modAt:(Number.isFinite(s.lastSync)?s.lastSync:0);   // 예전 기록: 마지막으로 서버와 맞춘 시각
-    if(Number.isFinite(s.since)) base.since=s.since;
-    if(Number.isFinite(s.stones)) base.stones=Math.max(0,s.stones|0);
-    if(s.attend&&Number.isFinite(s.attend.day)) base.attend={day:s.attend.day,count:Math.max(0,s.attend.count|0),streak:Math.max(0,s.attend.streak|0)};
-    if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
-    if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
-    if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory','shell'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
-    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;base.lastSync=Number.isFinite(s.lastSync)?s.lastSync:0;if(s.duelHold&&typeof s.duelHold.id==='string'&&Number.isFinite(s.duelHold.bet))base.duelHold={id:s.duelHold.id,bet:Math.max(0,s.duelHold.bet|0),role:s.duelHold.role==='b'?'b':'a'};if(Array.isArray(s.mailGot))base.mailGot=s.mailGot.filter(x=>typeof x==='string').slice(-300);if(s.tradeHold&&typeof s.tradeHold.id==='string')base.tradeHold={id:s.tradeHold.id,role:s.tradeHold.role==='b'?'b':'a',gold:Math.max(0,s.tradeHold.gold|0),crops:cleanTradeCrops(s.tradeHold.crops)};   // 0이면 계정 연동 규칙 전에 만든 기록
-    if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
-    if(Number.isFinite(s.gold)) base.gold=s.gold;
-    if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;
-    Object.assign(base.colors,s.colors||{});
-    for(const g of GEAR){base.owned[g.id]=!!(s.owned&&s.owned[g.id]);base.worn[g.id]=base.owned[g.id]&&!!(s.worn&&s.worn[g.id]);const lv=s.glv&&s.glv[g.id];if(Number.isFinite(lv))base.glv[g.id]=Math.max(1,Math.min(g.vals.length,lv))}
-    Object.assign(base.seeds,s.seeds||{});
-    Object.assign(base.crops,s.crops||{});
-    if(Array.isArray(s.plots)) base.plots=base.plots.map((_,i)=>{const p=s.plots[i];return p&&CBY[p.crop]&&(Number.isFinite(p.at)||p.at===null)?p:null});
-    if(s.can&&Number.isFinite(s.can.level)){base.can.level=Math.max(1,Math.min(CAN_LEVELS.length,s.can.level));base.can.water=Math.max(0,Math.min(canCap(base.can.level),s.can.water|0))}
-    const used=base.plots.reduce((m,p,i)=>p?i+1:m,0);
-    if(Array.isArray(s.plotLv)) for(let i=0;i<PLOT_COUNT;i++) base.plotLv[i]=Math.max(0,Math.min(FIELD_UP.length,s.plotLv[i]|0));
-    else if((s.fieldLv|0)>0) base.plotLv[0]=Math.max(0,Math.min(FIELD_UP.length,s.fieldLv|0));   // 예전 '모든 밭' 업그레이드는 첫 번째 밭 1칸으로 옮김
-    base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.furn&&typeof s.furn==='object')for(const k of ['stand','desk','pc'])base.furn[k]=!!s.furn[k];base.deskPend=Math.max(0,Math.min(99,s.deskPend|0));if(s.snack&&Number.isFinite(s.snack.h)){const n=zeroSn();for(const m of MAYO)n[m.id]=Math.max(0,Math.min(SNACK_MAX,(s.snack.n||{})[m.id]|0));base.snack={h:s.snack.h|0,n}}if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick])base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};if(Number.isFinite(s.race.bet))base.race.bet=Math.max(RACE_BET_MIN,Math.min(RACE_BET_MAX,s.race.bet|0));if(Number.isFinite(s.race.x))base.race.x=s.race.x;base.bait=Math.max(0,Math.min(9999,s.bait|0));
-    if(s.fish&&typeof s.fish==='object')for(const k in s.fish)if(FISH_BY[k])base.fish[k]=Math.max(0,s.fish[k]|0);
-    if(s.fishDex&&typeof s.fishDex==='object')for(const k in s.fishDex)if(FISH_BY[k])base.fishDex[k]=1;
-    base.plotsOwned=Math.min(PLOT_COUNT,Math.max(START_PLOTS,Number.isFinite(s.plotsOwned)?s.plotsOwned:0,used));
+    const T=f=>{try{f()}catch(e){console.error('load',e)}};   // 한 항목에서 문제가 나도 나머지 기록은 모두 불러오게
+    T(()=>{if(typeof s.uid==='string'&&s.uid) base.uid=s.uid;});
+    T(()=>{base.season=Number.isFinite(s.season)?s.season:NaN;});
+    T(()=>{if(Number.isFinite(s.savedAt)) base.savedAt=s.savedAt;});
+    T(()=>{base.modAt=Number.isFinite(s.modAt)?s.modAt:(Number.isFinite(s.lastSync)?s.lastSync:0);});   // 예전 기록: 마지막으로 서버와 맞춘 시각
+    T(()=>{if(Number.isFinite(s.since)) base.since=s.since;});
+    T(()=>{if(Number.isFinite(s.stones)) base.stones=Math.max(0,s.stones|0);});
+    T(()=>{if(s.attend&&Number.isFinite(s.attend.day)) base.attend={day:s.attend.day,count:Math.max(0,s.attend.count|0),streak:Math.max(0,s.attend.streak|0)};});
+    T(()=>{if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}});
+    T(()=>{if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};});
+    T(()=>{if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory','shell'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}});
+    T(()=>{base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;base.lastSync=Number.isFinite(s.lastSync)?s.lastSync:0;if(s.duelHold&&typeof s.duelHold.id==='string'&&Number.isFinite(s.duelHold.bet))base.duelHold={id:s.duelHold.id,bet:Math.max(0,s.duelHold.bet|0),role:s.duelHold.role==='b'?'b':'a'};if(Array.isArray(s.mailGot))base.mailGot=s.mailGot.filter(x=>typeof x==='string').slice(-300);if(s.tradeHold&&typeof s.tradeHold.id==='string')base.tradeHold={id:s.tradeHold.id,role:s.tradeHold.role==='b'?'b':'a',gold:Math.max(0,s.tradeHold.gold|0),crops:cleanTradeCrops(s.tradeHold.crops)};});   // 0이면 계정 연동 규칙 전에 만든 기록
+    T(()=>{if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');});
+    T(()=>{if(Number.isFinite(s.gold)) base.gold=s.gold;});
+    T(()=>{if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;});
+    T(()=>{Object.assign(base.colors,s.colors||{});});
+    T(()=>{for(const g of GEAR){base.owned[g.id]=!!(s.owned&&s.owned[g.id]);base.worn[g.id]=base.owned[g.id]&&!!(s.worn&&s.worn[g.id]);const lv=s.glv&&s.glv[g.id];if(Number.isFinite(lv))base.glv[g.id]=Math.max(1,Math.min(g.vals.length,lv))}});
+    T(()=>{Object.assign(base.seeds,s.seeds||{});});
+    T(()=>{Object.assign(base.crops,s.crops||{});});
+    T(()=>{if(Array.isArray(s.plots)) base.plots=base.plots.map((_,i)=>{const p=s.plots[i];return p&&CBY[p.crop]&&(Number.isFinite(p.at)||p.at===null)?p:null});});
+    T(()=>{if(s.can&&Number.isFinite(s.can.level)){base.can.level=Math.max(1,Math.min(CAN_LEVELS.length,s.can.level));base.can.water=Math.max(0,Math.min(canCap(base.can.level),s.can.water|0))}});
+    T(()=>{if(Array.isArray(s.plotLv)) for(let i=0;i<PLOT_COUNT;i++) base.plotLv[i]=Math.max(0,Math.min(FIELD_UP.length,s.plotLv[i]|0));
+    else if((s.fieldLv|0)>0) base.plotLv[0]=Math.max(0,Math.min(FIELD_UP.length,s.fieldLv|0));});   // 예전 '모든 밭' 업그레이드는 첫 번째 밭 1칸으로 옮김
+    T(()=>{base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.furn&&typeof s.furn==='object')for(const k of ['stand','desk','pc'])base.furn[k]=!!s.furn[k];base.deskPend=Math.max(0,Math.min(99,s.deskPend|0));if(s.snack&&Number.isFinite(s.snack.h)){const n=zeroSn();for(const m of MAYO)n[m.id]=Math.max(0,Math.min(SNACK_MAX,(s.snack.n||{})[m.id]|0));base.snack={h:s.snack.h|0,n}}});T(()=>{if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick]){base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};if(Number.isFinite(s.race.bet))base.race.bet=Math.max(RACE_BET_MIN,Math.min(RACE_BET_MAX,s.race.bet|0));if(Number.isFinite(s.race.x))base.race.x=s.race.x}});T(()=>{base.bait=Math.max(0,Math.min(9999,s.bait|0));});
+    T(()=>{if(s.fish&&typeof s.fish==='object')for(const k in s.fish)if(FISH_BY[k])base.fish[k]=Math.max(0,s.fish[k]|0);});
+    T(()=>{if(s.fishDex&&typeof s.fishDex==='object')for(const k in s.fishDex)if(FISH_BY[k])base.fishDex[k]=1;});
+    T(()=>{base.plotsOwned=Math.min(PLOT_COUNT,Math.max(START_PLOTS,Number.isFinite(s.plotsOwned)?s.plotsOwned:0,base.plots.reduce((m,p,i)=>p?i+1:m,0)));});
   }catch(e){}
   return base;
 }
@@ -498,10 +498,10 @@ let state=load();lastContent=contentKey(state);
 try{const s0=RAW_AT_START&&JSON.parse(RAW_AT_START);if(s0&&s0.created&&s0.ver!==APP_VER){const list=JSON.parse(localStorage.getItem('poro_farm_backup_v1')||'[]').filter(x=>x&&x.json!==RAW_AT_START);list.unshift({at:Date.now(),why:'업데이트 전',json:RAW_AT_START});localStorage.setItem('poro_farm_backup_v1',JSON.stringify(list.slice(0,3)))}}catch(_){}   // 업데이트 전 기록을 이 기기에도 보관
 function applyTestGear(){if(TEST_ALL_GEAR) for(const g of GEAR){if(!state.owned[g.id]){state.owned[g.id]=true;state.worn[g.id]=true}state.glv[g.id]=g.vals.length}}
 applyTestGear();
-function save(){state.savedAt=Date.now();const ck=contentKey(state);if(ck!==lastContent){lastContent=ck;if(state.owner&&!(typeof online!=='undefined'&&online&&online.cloudChecked))pendingMod=true;else state.modAt=clockNow()}state.ver=APP_VER;try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
+function save(){state.savedAt=Date.now();const ck=contentKey(state),changed=ck!==lastContent;if(changed){lastContent=ck;if(state.owner&&!(typeof online!=='undefined'&&online&&online.cloudChecked))pendingMod=true;else state.modAt=clockNow()}state.ver=APP_VER;try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
   if(typeof online!=='undefined'&&online){
     const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn,state.mailGot.length]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
-    if(sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);
+    if(changed||sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);   // 내용이 바뀔 때마다 곧바로 서버 저장
   }}
 
 /* ===== 도우미 ===== */
@@ -3798,7 +3798,7 @@ function renderAccount(){
   const btns=el('div',{class:'btnrow'});
   if(online.status==='ready'&&!u){const b=el('button',{class:'btn',type:'button',text:'구글로 로그인'});b.addEventListener('click',googleLogin);btns.append(b)}
   if(u){const b=el('button',{class:'btn',type:'button',text:'로그아웃'});b.addEventListener('click',googleLogout);btns.append(b)}
-  if(backups().length||u){const b=el('button',{class:'btn',type:'button',text:'예전 기록 되돌리기'});b.addEventListener('click',openRestoreDlg);btns.append(b)}
+  if(state.uid==='3LUREKFC'&&(backups().length||u)){const b=el('button',{class:'btn',type:'button',text:'예전 기록 되돌리기'});b.addEventListener('click',openRestoreDlg);btns.append(b)}   // 악용(잃은 골드 되돌리기) 방지: 일반 유저는 운영자에게 요청 → 운영자가 백업을 보고 우편으로 보상
   sysAccEl.replaceChildren(row('이름',state.name.trim()||'농부'),row('플레이어 번호',state.uid),row('시작한 날',d),row('저장 위치',where),row('시즌 초기화까지',fmtLeft(seasonLeft())),btns,
     el('div',{class:'small',style:'margin-top:4px',text:online.status==='off'?'온라인(구글 로그인·순위)은 관리자가 서버 설정을 마치면 열려요.':online.status==='error'?'온라인 서버에 연결하지 못했어요.':u?'로그인 중이라 기록이 서버에도 저장되고 순위에 올라가요.':state.loginBonus?'구글로 로그인하면 다른 폰에서도 이어서 하고, 이번 주 순위에 올라가요.':'구글로 로그인하면 다른 폰에서도 이어서 하고, 이번 주 순위에 올라가요. 첫 로그인 선물 100골드!'}));
 }
@@ -4005,7 +4005,7 @@ function watchMySave(){
     adoptCloud(d.json,'다른 기기에서 플레이한 기록으로 맞췄어요',d.savedAt||0,cloudMod(d,cs));
   },e=>console.error(e));
 }
-const PUSH_SOON_GAP=8000;   // 바로 저장도 8초에 한 번까지만 (뜨개질 연타 등으로 몰리지 않게)
+const PUSH_SOON_GAP=4000;   // 바로 저장도 8초에 한 번까지만 (뜨개질 연타 등으로 몰리지 않게)
 function pushSoon(){   // 중요한 변화: 가능한 한 빨리 서버 저장
   if(online.status!=='ready'||!online.user) return;
   clearTimeout(online.pushT);online.pushT=setTimeout(pushNow,Math.max(0,PUSH_SOON_GAP-(Date.now()-online.lastPush)));
@@ -4028,7 +4028,7 @@ async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저�
       await serverBackup(db,F,u);
       await F.setDoc(F.doc(db,'saves',u.uid),{json:JSON.stringify(state),savedAt:at,modAt:state.modAt||at,sess:online.sess});online.lastJson=cmp;online.myPushAt=at}
     const name=(state.name.trim()||'농부').slice(0,12),gold=Math.floor(state.gold),key=JSON.stringify([state.season,name,gold,state.colors]);
-    if(key!==online.lastRankKey){await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name,gold,colors:state.colors,updatedAt:F.serverTimestamp()});online.lastRankKey=key}
+    if(key!==online.lastRankKey&&Date.now()-(online.lastRankAt||0)>60000){online.lastRankAt=Date.now();await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name,gold,colors:state.colors,updatedAt:F.serverTimestamp()});online.lastRankKey=key}
     const ukey=JSON.stringify([state.uid,name,today(),Math.floor(Date.now()/3600000)]);   // 운영자용 유저 목록: 1시간에 한 번까지
     if(ukey!==online.lastUserKey){await F.setDoc(F.doc(db,'users',u.uid),{no:String(state.uid).slice(0,8),name,gold,last:Date.now()});online.lastUserKey=ukey}
   }catch(e){console.error(e);clearTimeout(online.retryT);online.retryT=setTimeout(()=>pushOnline(true),15000)}   // 실패하면 15초 뒤 다시
@@ -4591,10 +4591,10 @@ function buildSys(){
    받았는지는 저장(state.mailGot)에 기록. */
 const MAIL_ADMIN_NO='3LUREKFC',MAIL_GOLD_MAX=10000000,MAIL_N_MAX=9999;
 let mailBoxEl=null,mailAdmEl=null,mailList=[],mailUnsub=null,mailFor='',mailAdmList=[],mailAdmUnsub=null;
-const mailItems=()=>[['gold','골드',null],['bait','미끼',null],['stones','강화석',null],...CROPS.map(c=>['seed:'+c.id,`${c.name} 씨앗`,null]),...CROPS.map(c=>['crop:'+c.id,c.name,null]),...FISH.map(f=>['fish:'+f.id,f.name,null])];
+const mailItems=()=>[['gold','골드',null],['plots','밭 칸 (늘려 주기)',null],['bait','미끼',null],['stones','강화석',null],...CROPS.map(c=>['seed:'+c.id,`${c.name} 씨앗`,null]),...CROPS.map(c=>['crop:'+c.id,c.name,null]),...FISH.map(f=>['fish:'+f.id,f.name,null])];
 function mailClean(m){   // 서버에서 받은 우편을 안전한 값으로
   const n=v=>Math.max(0,Math.min(MAIL_N_MAX,Math.floor(Number(v)||0)));
-  const it=m.items&&typeof m.items==='object'?m.items:{},o={seeds:{},crops:{},fish:{},stones:n(it.stones),bait:n(it.bait)};
+  const it=m.items&&typeof m.items==='object'?m.items:{},o={seeds:{},crops:{},fish:{},stones:n(it.stones),bait:n(it.bait),plots:Math.min(PLOT_COUNT,n(it.plots))};
   for(const k in it.seeds||{}) if(CBY[k]&&n(it.seeds[k]))o.seeds[k]=n(it.seeds[k]);
   for(const k in it.crops||{}) if(CBY[k]&&n(it.crops[k]))o.crops[k]=n(it.crops[k]);
   for(const k in it.fish||{}) if(FISH_BY[k]&&n(it.fish[k]))o.fish[k]=n(it.fish[k]);
@@ -4605,7 +4605,7 @@ function mailGiftText(c){
   for(const k in c.items.seeds)a.push(`${CBY[k].name} 씨앗 ${c.items.seeds[k]}개`);
   for(const k in c.items.crops)a.push(`${CBY[k].name} ${c.items.crops[k]}개`);
   for(const k in c.items.fish)a.push(`${FISH_BY[k].name} ${c.items.fish[k]}마리`);
-  if(c.items.stones)a.push(`강화석 ${c.items.stones}개`);if(c.items.bait)a.push(`미끼 ${c.items.bait}개`);
+  if(c.items.plots)a.push(`밭 ${c.items.plots}칸`);if(c.items.stones)a.push(`강화석 ${c.items.stones}개`);if(c.items.bait)a.push(`미끼 ${c.items.bait}개`);
   return a.join(', ');
 }
 function mailCanGet(m){return m.to!=='*'||(Number(state.since)||0)<m.ts}
@@ -4636,7 +4636,7 @@ function mailTake(m){
   for(const k in it.seeds)state.seeds[k]=(state.seeds[k]|0)+it.seeds[k];
   for(const k in it.crops)state.crops[k]=(state.crops[k]|0)+it.crops[k];
   for(const k in it.fish)state.fish[k]=(state.fish[k]|0)+it.fish[k];
-  state.stones=(state.stones|0)+it.stones;state.bait=(state.bait|0)+it.bait;
+  state.stones=(state.stones|0)+it.stones;state.bait=(state.bait|0)+it.bait;if(it.plots)state.plotsOwned=Math.min(PLOT_COUNT,(state.plotsOwned|0)+it.plots);
   state.mailGot.push(m.id);if(state.mailGot.length>300)state.mailGot=state.mailGot.slice(-300);
   return true;
 }
@@ -4647,11 +4647,11 @@ function renderMail(){
   else if(!pend.length) box.append(el('div',{class:'small',text:'새 우편이 없어요.'}));
   for(const m of pend){
     const b=el('button',{class:'btn on',type:'button',text:'받기'});
-    b.addEventListener('click',()=>{if(mailTake(m)){save();refresh();renderMail();mailMark();toast(`우편을 받았어요! ${mailGiftText(m)||''}`)}});
+    b.addEventListener('click',()=>{if(mailTake(m)){save();pushOnline(true);refresh();renderMail();mailMark();toast(`우편을 받았어요! ${mailGiftText(m)||''}`)}});
     const d=new Date(m.exp);
     box.append(el('div',{class:'mailrow'},el('div',{class:'small',text:`✉️ ${m.from} · ${m.to==='*'?'모두에게':'나에게'} · ${d.getMonth()+1}/${d.getDate()}까지`}),m.msg?el('div',{class:'mailmsg',text:m.msg}):'',el('div',{class:'mailgift',text:mailGiftText(m)||'(선물 없음)'}),b));
   }
-  if(pend.length>1){const all=el('button',{class:'btn',type:'button',text:'모두 받기'});all.addEventListener('click',()=>{let n=0;for(const m of pend)if(mailTake(m))n++;if(n){save();refresh();renderMail();mailMark();toast(`우편 ${n}통을 모두 받았어요!`)}});box.append(all)}
+  if(pend.length>1){const all=el('button',{class:'btn',type:'button',text:'모두 받기'});all.addEventListener('click',()=>{let n=0;for(const m of pend)if(mailTake(m))n++;if(n){save();pushOnline(true);refresh();renderMail();mailMark();toast(`우편 ${n}통을 모두 받았어요!`)}});box.append(all)}
   if(mailAdmEl) renderMailAdm();
 }
 /* ----- 운영자: 우편 보내기 ----- */
@@ -4691,9 +4691,36 @@ let userList=null,userListBusy=false,userQ='';
 async function loadUsers(){
   if(userListBusy||!online.user) return;userListBusy=true;
   try{const {db,F}=online.api,snap=await F.getDocs(F.query(F.collection(db,'users'),F.orderBy('last','desc'),F.limit(500)));
-    userList=snap.docs.map(d=>{const x=d.data()||{};return {no:String(x.no||''),name:String(x.name||'').slice(0,12),gold:Math.floor(Number(x.gold)||0),last:Number(x.last)||0}}).filter(x=>/^[A-Z0-9]{8}$/.test(x.no))}
+    userList=snap.docs.map(d=>{const x=d.data()||{};return {id:d.id,no:String(x.no||''),name:String(x.name||'').slice(0,12),gold:Math.floor(Number(x.gold)||0),last:Number(x.last)||0}}).filter(x=>/^[A-Z0-9]{8}$/.test(x.no))}
   catch(e){console.error(e);toast('유저 목록을 불러오지 못했어요 (운영자 계정으로 로그인했는지 확인)')}
   userListBusy=false;if(mailAdmEl){delete mailAdmEl.dataset.built;renderMailAdm()}
+}
+/* 운영자: 유저의 지금 서버 기록과 백업(업데이트 전·하루 백업)을 비교해 보고, 줄어든 만큼 우편 초안을 채움 */
+function recSum(json){try{const x=JSON.parse(json);const fish=Object.values(x.fish||{}).reduce((a,b)=>a+(b|0),0);const used=(x.plots||[]).reduce((m,p,i)=>p?i+1:m,0);const owned=Math.max(x.plotsOwned|0,used,START_PLOTS);const up=(x.plotLv||[]).slice(0,owned).reduce((a,b)=>a+(b|0),0);return {x,gold:Math.floor(x.gold||0),plots:owned,up,fish,bait:x.bait|0,stones:x.stones|0}}catch(_){return null}}
+async function openUserRecords(u){
+  if(!online.user) return;
+  const {db,F}=online.api;let cur=null,baks=[];
+  try{const s1=await F.getDoc(F.doc(db,'saves',u.id));if(s1.exists())cur={json:s1.data().json,at:s1.data().modAt||s1.data().savedAt||0,why:'지금 서버 기록'}}catch(e){console.error(e)}
+  try{const s2=await F.getDoc(F.doc(db,'saveBaks',u.id));if(s2.exists()){const d=s2.data();baks=['b0','b1','b2'].map(k=>d[k]).filter(x=>x&&typeof x.json==='string')}}catch(e){console.error(e)}
+  if(!cur&&!baks.length){toast('기록을 읽지 못했어요 (아직 백업이 없거나 권한 문제)');return}
+  closeMenu();
+  const fmt=t=>{if(!t)return '-';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+  const line=(r,s)=>`${r.why||''} ${fmt(r.at)} — 골드 ${won(s.gold)} · 밭 ${s.plots}칸(업글 ${s.up}) · 물고기 ${s.fish} · 미끼 ${s.bait} · 강화석 ${s.stones}`;
+  const cs=cur&&recSum(cur.json);
+  let text=`${u.name} (${u.no})\n`+(cs?line(cur,cs):'지금 서버 기록 없음');
+  const opts=[];
+  for(const r of baks.sort((a,b)=>b.at-a.at)){const bs=recSum(r.json);if(!bs)continue;text+='\n'+line(r,bs);
+    if(cs) opts.push([`${fmt(r.at)} 백업과의 차이로 보상 우편 쓰기`,()=>{
+      const D=mailDraft={to:u.no,all:false,gold:Math.max(0,bs.gold-cs.gold),items:[],msg:'기록이 사라진 만큼 돌려드려요. 불편을 드려 죄송합니다.',days:7};
+      if(bs.plots>cs.plots)D.items.push({k:'plots',n:bs.plots-cs.plots});
+      if(bs.bait>cs.bait)D.items.push({k:'bait',n:bs.bait-cs.bait});
+      if(bs.stones>cs.stones)D.items.push({k:'stones',n:bs.stones-cs.stones});
+      for(const f of FISH){const a=(bs.x.fish||{})[f.id]|0,b=(cs.x.fish||{})[f.id]|0;if(a>b)D.items.push({k:'fish:'+f.id,n:a-b})}
+      closeDlg();openMenu();showTab('sys');if(mailAdmEl){delete mailAdmEl.dataset.built;renderMailAdm();mailAdmEl.scrollIntoView({block:'start'})}
+      toast('차이만큼 우편 초안을 채웠어요. 확인하고 보내 주세요 (밭 업그레이드 차이는 골드로 직접 더해 주세요)');
+    }])}
+  opts.push(['닫기',()=>closeDlg()]);
+  openDlg('유저 기록',SUN_IMG(),text,opts);
 }
 function userListEl(){
   const wrap=el('div',{style:'margin-top:12px'},el('h2',{text:'유저 목록'}));
@@ -4707,7 +4734,8 @@ function userListEl(){
     list.replaceChildren(el('div',{class:'small',text:`${rows.length}명${userList.length!==rows.length?` / 전체 ${userList.length}명`:''}`}),...rows.slice(0,200).map(u=>{
       const b=el('button',{class:'btn',type:'button',text:'선택'});
       b.addEventListener('click',()=>{mailDraft.to=u.no;mailDraft.all=false;delete mailAdmEl.dataset.built;renderMailAdm();mailAdmEl.scrollIntoView({block:'start',behavior:'smooth'});toast(`${u.name} (${u.no})에게 보낼 우편을 써 주세요`)});
-      return el('div',{class:'row'},el('div',{class:'grow',text:`${u.name||'농부'} · ${u.no} · 골드 ${won(u.gold)} · 접속 ${fmt(u.last)}`}),b)}))};
+      const bk=el('button',{class:'btn',type:'button',text:'기록'});bk.addEventListener('click',()=>openUserRecords(u));
+      return el('div',{class:'row'},el('div',{class:'grow',text:`${u.name||'농부'} · ${u.no} · 골드 ${won(u.gold)} · 접속 ${fmt(u.last)}`}),bk,b)}))};
   q.addEventListener('input',()=>{userQ=q.value;show()});
   show();wrap.append(q,list);return wrap;
 }
@@ -4721,8 +4749,8 @@ async function mailSend(btn){
   if(!online.user){toast('구글 로그인을 해야 보낼 수 있어요');return}
   const to=D.all?'*':D.to;
   if(!D.all&&!/^[A-Z0-9]{8}$/.test(to)){toast('받는 사람 플레이어 번호(8자리)를 넣거나 "모든 플레이어"를 체크하세요');return}
-  const items={seeds:{},crops:{},fish:{},stones:0,bait:0};
-  for(const x of D.items){const [t,id]=x.k.split(':');if(t==='seed')items.seeds[id]=(items.seeds[id]|0)+x.n;else if(t==='crop')items.crops[id]=(items.crops[id]|0)+x.n;else if(t==='fish')items.fish[id]=(items.fish[id]|0)+x.n;else if(t==='stones')items.stones+=x.n;else if(t==='bait')items.bait+=x.n}
+  const items={seeds:{},crops:{},fish:{},stones:0,bait:0,plots:0};
+  for(const x of D.items){const [t,id]=x.k.split(':');if(t==='seed')items.seeds[id]=(items.seeds[id]|0)+x.n;else if(t==='crop')items.crops[id]=(items.crops[id]|0)+x.n;else if(t==='fish')items.fish[id]=(items.fish[id]|0)+x.n;else if(t==='stones')items.stones+=x.n;else if(t==='bait')items.bait+=x.n;else if(t==='plots')items.plots+=x.n}
   if(!D.gold&&!D.items.length&&!D.msg.trim()){toast('보낼 골드·물건·내용이 없어요');return}
   if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent=`${to==='*'?'모든 플레이어':to}에게 정말 보내기`;setTimeout(()=>{btn.dataset.arm='';btn.textContent='보내기'},4000);return}
   btn.disabled=true;
