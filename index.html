@@ -150,7 +150,7 @@ h2{color:var(--text)}
 .mkprice b{font-size:20px;font-variant-numeric:tabular-nums}
 .mkbadge{font-size:13px;font-weight:700;padding:2px 7px;min-width:62px;text-align:center}
 .mkbadge.up{background:rgba(255,107,94,.18)}.mkbadge.down{background:rgba(95,155,255,.18)}
-.mkchart{display:block;width:100%;height:96px;margin-top:4px}
+.mkchart{display:block;width:100%;height:112px;margin-top:4px}
 .bigcritter{background:rgba(140,200,140,.28);border:0;box-shadow:0 0 0 3px var(--line)}
 .colorrow input[type=color]{border-color:var(--line)}
 .colorrow input[type=text]{background:rgba(255,255,255,.92);color:#2a2a35}
@@ -530,7 +530,7 @@ const hash2=(a,b)=>((Math.imul(a+101,73856093)^Math.imul(b+211,19349663))>>>0);
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 const seriesCache={};
-function factorAt(crop,per){
+function factorOld(crop,per){   // 예전 방식(기준가로 당김) — MKT_FROM 이전 구간만
   const d=Math.max(per,EPOCH_P);
   const s=seriesCache[crop.id]||(seriesCache[crop.id]=[1]);
   while(s.length<=d-EPOCH_P){
@@ -541,6 +541,21 @@ function factorAt(crop,per){
     s.push(prev*(1+u));
   }
   return s[d-EPOCH_P];
+}
+/* ===== 시세 2 (2026-12-08): 기준가로 끌어오기 없이 자유롭게 =====
+   구간 p의 가격 = 구간 p-1 가격 × (1+u), u는 작물마다 ±vol 안(고르게, 약 20%는 최대 폭). 시간만으로 계산 → 누구나 같은 시세.
+   너무 바닥·천장으로 가지 않게 기준가의 20%~500% 안. */
+const MKT_FROM=periodIdx(1796684400000),MKT_MIN=.2,MKT_MAX=5;   /* 2026-12-08 08시(KST) 시세부터 새 방식 */
+const mktCache={};
+function mktStep(c,q,prev){
+  const r=mulberry32(hashStr(c.id+':m'+q))(),b=Math.max(-1,Math.min(1,(2*r-1)*1.25));
+  const u=Math.round(b*c.vol*100)/100;return Math.round(Math.max(MKT_MIN,Math.min(MKT_MAX,prev*(1+u)))*1e6)/1e6;
+}
+function factorAt(crop,per){
+  if(per<MKT_FROM) return factorOld(crop,per);
+  const s=mktCache[crop.id]||(mktCache[crop.id]=[factorOld(crop,MKT_FROM-1)]);   // s[k] = 구간 MKT_FROM-1+k
+  while(s.length<=per-MKT_FROM+1) s.push(mktStep(crop,MKT_FROM-1+s.length,s[s.length-1]));
+  return s[per-MKT_FROM+1];
 }
 const priceAt=(crop,per)=>Math.max(1,Math.round(crop.base*factorAt(crop,per)));
 const today=()=>periodIdx(now());   // 지금 시세 구간 번호
@@ -1962,7 +1977,7 @@ const ARC_RULES={
   catch:'떨어지는 포로 간식을 받아 먹어요! 화면을 누른 채 좌우로 움직이세요. 간식 1점, 황금 간식 3점, 뾰족한 얼음에 맞으면 하트 1개와 점수 5점이 깎여요! 30초 동안 모은 점수 × 4골드를 드려요.',
   shell:'',
   slot:'골드를 걸고 레버를 당겨요! 같은 그림 2개면 건 돈의 1.35배, 3개면 당근 3배 · 감자 5배 · 토마토 8배 · 호박 12배 · 딸기 25배 · 인삼 50배!',
-  memory:'뒤집힌 카드 16장에서 같은 작물 짝을 찾아요. 틀릴 때마다 1초씩 줄어요! 40초 안에 모두 찾으면 80골드 + 남은 시간 1초당 6골드를 드려요.'
+  memory:'뒤집힌 카드 16장에서 같은 작물 짝을 찾아요. 30초 안에 모두 찾으면 80골드 + 남은 시간 1초당 6골드를 드려요.'
 };
 function arcIntro(){
   cancelAnimationFrame(arc.raf);arc.phase='intro';const id=arc.id,g=ARC_BY[id];
@@ -2090,7 +2105,7 @@ function slotDraw(){
 function memStart(){
   const ids=CROPS.slice(0,7).map(c=>c.id).concat(['snack']),deck=[...ids,...ids];
   for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
-  arc.phase='play';arc.g={cards:deck.map(id=>({id,open:false,done:false})),sel:[],dur:40,t0:performance.now(),lock:0,found:0,pen:0,pops:[]};
+  arc.phase='play';arc.g={cards:deck.map(id=>({id,open:false,done:false})),sel:[],dur:30,t0:performance.now(),lock:0,found:0,pen:0,miss:0,pops:[]};   // 틀려도 시간은 안 줄어듦 (30초)
   arcSet('카드를 눌러 뒤집어요. 같은 그림 두 장을 찾아요!',[arcBtn('그만하기',()=>arcEnd(0,'중간에 그만뒀어요.'))]);
   const loop=ts=>{if(arc.phase!=='play'||arc.id!=='memory')return;const g=arc.g,left=g.dur-g.pen-(ts-g.t0)/1000;
     if(left<=0){memDraw(0);arcEnd(0,`시간 끝! ${g.found}/8쌍 찾았어요.`);return}
@@ -2104,8 +2119,8 @@ function memTap(px,py){
   const c=g.cards[cy*4+cx];if(c.open||c.done) return;c.open=true;g.sel.push(c);
   if(g.sel.length===2){const [a,b]=g.sel;
     if(a.id===b.id){a.done=b.done=true;g.sel=[];g.found++;
-      if(g.found===8){const left=Math.max(0,Math.ceil(g.dur-g.pen-(performance.now()-g.t0)/1000));memDraw(left);if(g.pen===0)announce('memPerfect',String(left));arcEnd(80+left*6,`전부 찾았어요! 남은 시간 ${left}초`)}}
-    else{g.lock=1;g.pen+=1;g.pops.push({t:performance.now()});setTimeout(()=>{a.open=b.open=false;g.sel=[];g.lock=0},650)}}
+      if(g.found===8){const left=Math.max(0,Math.ceil(g.dur-g.pen-(performance.now()-g.t0)/1000));memDraw(left);if(g.miss===0)announce('memPerfect',String(left));arcEnd(80+left*6,`전부 찾았어요! 남은 시간 ${left}초`)}}
+    else{g.lock=1;g.miss++;setTimeout(()=>{a.open=b.open=false;g.sel=[];g.lock=0},650)}}
 }
 function memDraw(left){
   const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;
@@ -2599,6 +2614,7 @@ function fishIntro(){
   if((state.bait|0)<=0){arcSet('미끼가 없어요. 바다 오두막의 한람춘에게 사 오세요!',[arcBtn('닫기',closeArcade)]);return}
   arcSet(`낚싯대 Lv${state.rodLv} · 미끼 ${state.bait}개 · 던지면 미끼를 하나 써요.\n찌가 쑥 들어가면 바로 화면을 눌러요!`,[arcBtn('던지기!',fishCast,'btn on'),arcBtn('그만하기',closeArcade)]);
 }
+const FISH_IDLE_MOVE=2000,FISH_IDLE_MAX=6000;   // 끌어올리는 중 안 누르면: 2초마다 초록 칸 이동, 6초면 도망
 function fishCast(){
   if(!state.rod||(state.bait|0)<=0){fishIntro();return}
   state.bait--;save();refresh();
@@ -2615,14 +2631,16 @@ function fishStep(ts){
     arcSet(`${'★'.repeat(Math.max(1,g.fish.t))} ${g.fish.t>=4?'엄청 큰 게 물었어요!!':g.fish.t>=3?'묵직한데요?!':'입질이 왔어요!'} 지금 눌러요!`,[])}
   else if(g.phase==='bite'&&ts>g.biteEnd){fishEnd(false,'놓쳤어요... 미끼만 먹고 도망갔어요')}
   else if(g.phase==='reel'){const R=g.reel,dt=Math.min(.05,(ts-R.last)/1000);R.last=ts;R.pos+=R.dir*R.spd*dt;if(R.pos>1){R.pos=1;R.dir=-1}if(R.pos<0){R.pos=0;R.dir=1}
-    if(R.drift){R.zc+=R.zd*R.drift*dt;if(R.zc>1-R.zw/2||R.zc<R.zw/2)R.zd*=-1}}
+    if(R.drift){R.zc+=R.zd*R.drift*dt;if(R.zc>1-R.zw/2){R.zc=1-R.zw/2;R.zd=-1}if(R.zc<R.zw/2){R.zc=R.zw/2;R.zd=1}}
+    if(ts-R.moved>FISH_IDLE_MOVE){R.zc=R.zw/2+Math.random()*(1-R.zw);R.moved=ts}   // 안 누르고 기다리면 초록 칸이 자리를 옮김
+    if(ts-R.act>FISH_IDLE_MAX){fishEnd(false,`너무 오래 기다려서 ${FTIER[g.fish.t].name} 물고기가 도망갔어요...`)}}
 }
 function fishTap(){
   const g=arc.g;if(arc.id!=='fish'||!g||arc.phase!=='play')return;const ts=performance.now();
   if(g.phase==='wait'){g.pops.push({t:ts,s:'아직이에요!'});return}
-  if(g.phase==='bite'){const T=FTIER[g.fish.t];g.phase='reel';g.reel={pos:0,dir:1,spd:T.spd,zw:Math.min(.6,T.zone*ROD_LV[(state.rodLv||1)-1].zone*(1+gearVal('earmuffs')*EAR_ZONE)),zc:.3+Math.random()*.4,zd:Math.random()<.5?1:-1,hits:0,miss:0,need:T.need,allow:T.miss,drift:T.drift,last:ts};
-    arcSet(`끌어올려요! 표시가 초록 칸에 왔을 때 누르기 (${T.need}번 성공 · 한 번이라도 빗나가면 끝!)`,[]);return}
-  if(g.phase==='reel'){const R=g.reel,inZone=Math.abs(R.pos-R.zc)<=R.zw/2;
+  if(g.phase==='bite'){const T=FTIER[g.fish.t];g.phase='reel';g.reel={pos:0,dir:1,spd:T.spd,zw:Math.min(.6,T.zone*ROD_LV[(state.rodLv||1)-1].zone*(1+gearVal('earmuffs')*EAR_ZONE)),zc:.3+Math.random()*.4,zd:Math.random()<.5?1:-1,hits:0,miss:0,need:T.need,allow:T.miss,drift:T.drift,last:ts,act:ts,moved:ts};
+    arcSet(`끌어올려요! 표시가 초록 칸에 왔을 때 누르기 (${T.need}번 성공 · 한 번이라도 빗나가면 끝! · ${FISH_IDLE_MAX/1000}초 동안 안 누르면 도망가요)`,[]);return}
+  if(g.phase==='reel'){const R=g.reel,inZone=Math.abs(R.pos-R.zc)<=R.zw/2;R.act=ts;R.moved=ts;
     if(inZone){R.hits++;g.pops.push({t:ts,s:'좋아요!'});if(R.hits>=R.need){fishEnd(true);return}R.zc=R.zw/2+Math.random()*(1-R.zw);R.spd*=1.08}
     else{R.miss++;g.pops.push({t:ts,s:'빗나갔어요!'});if(R.miss>R.allow)fishEnd(false,`${FTIER[g.fish.t].name} 물고기가 줄을 끊고 도망갔어요...`)}}
 }
@@ -3715,7 +3733,7 @@ function spark(canvas,vals,up){   // 시세 차트: 격자 + 영역 채우기 + 
   const dpr=window.devicePixelRatio||1,cw=canvas.clientWidth||300,ch=canvas.clientHeight||96;
   canvas.width=Math.round(cw*dpr);canvas.height=Math.round(ch*dpr);
   const c2=canvas.getContext('2d');c2.setTransform(dpr,0,0,dpr,0,0);c2.clearRect(0,0,cw,ch);
-  const L=8,R=8,T=14,B=18,w=cw-L-R,h=ch-T-B,col=up?'#ff6b5e':'#5f9bff';
+  const L=8,R=8,T=16,B=20,w=cw-L-R,h=ch-T-B,col=up?'#ff6b5e':'#5f9bff';
   const mn=Math.min(...vals),mx=Math.max(...vals),span=mx-mn||1;
   const X=i=>L+i*w/(vals.length-1),Y=v=>T+(mx===mn?h/2:h-(v-mn)/span*h);
   c2.strokeStyle='rgba(255,255,255,.08)';c2.lineWidth=1;
@@ -3726,25 +3744,28 @@ function spark(canvas,vals,up){   // 시세 차트: 격자 + 영역 채우기 + 
   vals.forEach((v,i)=>{const last=i===vals.length-1;c2.fillStyle=last?'#ffffff':col;c2.beginPath();c2.arc(X(i),Y(v),last?4.5:2.5,0,7);c2.fill();if(last){c2.strokeStyle=col;c2.lineWidth=2;c2.stroke()}});
   c2.font='600 10px sans-serif';c2.fillStyle='rgba(255,255,255,.55)';c2.textBaseline='alphabetic';
   const labs=['24시간 전','','','12시간 전','','','지금'];labs.forEach((s,i)=>{if(!s)return;c2.textAlign=i===0?'left':i===labs.length-1?'right':'center';c2.fillText(s,X(i),ch-4)});
-  const iMax=vals.indexOf(mx),iMin=vals.indexOf(mn);c2.fillStyle='rgba(255,255,255,.75)';
-  if(mx!==mn){c2.textAlign=iMax<1?'left':iMax>=vals.length-1?'right':'center';c2.fillText(`최고 ${won(mx)}`,X(iMax),Y(mx)-7);}
+  c2.font='600 9px sans-serif';   // 모든 지점 가격 표시 (위로 꺾인 점은 위에, 아래로 꺾인 점은 아래에)
+  vals.forEach((v,i)=>{const pv=vals[i-1],nv=vals[i+1],low=(pv!==undefined&&v<pv)||(pv===undefined&&nv!==undefined&&v<nv);
+    c2.textAlign=i===0?'left':i===vals.length-1?'right':'center';c2.fillStyle=v===mx?'#ffd88a':v===mn?'#9cc4ff':'rgba(255,255,255,.8)';
+    let y=i===vals.length-1?Y(v)-9:low?Y(v)+12:Y(v)-6;y=Math.max(9,Math.min(T+h+2,y));c2.fillText(won(v),X(i),y)});
 }
 function renderMarket(){
   const root=$('tab-market');root.replaceChildren();
   const d=today();
   cdEl=el('div',{class:'mkcd'});
   root.append(cdEl);
-  const box=el('div',{class:'box'},el('h2',{text:'오늘의 농작물 시세'}),el('div',{class:'small',style:'margin-bottom:6px',text:'한국시간 00·04·08·12·16·20시, 4시간마다 가격이 바뀌어요.'}));
+  const box=el('div',{class:'box'},el('h2',{text:'오늘의 농작물 시세'}),el('div',{class:'small',style:'margin-bottom:6px',text:'한국시간 00·04·08·12·16·20시, 4시간마다 가격이 바뀌어요. 한 번에 바뀌는 최대 폭은 작물마다 달라요.'}));
   const charts=[];
   for(const c of CROPS){
     const p=priceAt(c,d),diff=(factorAt(c,d)/factorAt(c,d-1)-1)*100,up=diff>=0;
     const vals=[];for(let k=6;k>=0;k--) vals.push(priceAt(c,d-k));
+    const info=`한 번에 최대 ±${Math.round(c.vol*100)}%`;
     const cvs=el('canvas',{class:'mkchart'});
     const card=el('div',{class:'mkcard'},
       el('div',{class:'mkhead'},iconEl(CROP_ART[c.id],2),el('div',{class:'mkname',text:c.name}),
         el('div',{class:'mkprice'},el('b',{text:won(p)}),el('span',{class:'small',text:' 골드'})),
         el('span',{class:'mkbadge '+(up?'up':'down'),text:Math.round(diff)===0?'― 0%':`${up?'▲':'▼'} ${Math.abs(Math.round(diff))}%`})),
-      cvs);
+      el('div',{class:'small',style:'margin-top:2px',text:info}),cvs);
     box.append(card);charts.push([cvs,vals,up]);
   }
   root.append(box);
@@ -4019,6 +4040,7 @@ function pushOnline(force){
 async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저장 문서를, 골드·이름·색이 그대로면 순위 문서를 건너뜀
   clearTimeout(online.pushT);
   if(online.status!=='ready'||!online.user) return;
+  if(!online.api) return;
   if(!online.cloudChecked||!state.created) return;   // 서버 기록을 확인하기 전이거나 캐릭터를 만들기 전에는 절대 올리지 않음 (다른 기기 기록 덮어쓰기 방지)
   online.lastPush=Date.now();
   const {db,F}=online.api,u=online.user;
@@ -4613,6 +4635,7 @@ function mailPending(){const t=srvNowMail();return mailList.filter(m=>!state.mai
 function srvNowMail(){return Date.now()}
 function mailWatch(){   // 내 번호·전체 우편을 실시간으로 받아 봄 (구글 로그인 안 해도 됨)
   if(online.status!=='ready'||!state.created) return;
+  if(!online.api) return;
   const key=state.uid;if(mailUnsub&&mailFor===key) return;
   if(mailUnsub){mailUnsub();mailUnsub=null}
   const {db,F}=online.api;mailFor=key;
