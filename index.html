@@ -2614,7 +2614,7 @@ function fishIntro(){
   if((state.bait|0)<=0){arcSet('미끼가 없어요. 바다 오두막의 한람춘에게 사 오세요!',[arcBtn('닫기',closeArcade)]);return}
   arcSet(`낚싯대 Lv${state.rodLv} · 미끼 ${state.bait}개 · 던지면 미끼를 하나 써요.\n찌가 쑥 들어가면 바로 화면을 눌러요!`,[arcBtn('던지기!',fishCast,'btn on'),arcBtn('그만하기',closeArcade)]);
 }
-const FISH_IDLE_MOVE=2000,FISH_IDLE_MAX=6000;   // 끌어올리는 중 안 누르면: 2초마다 초록 칸 이동, 6초면 도망
+const FISH_IDLE_MOVE=1500,FISH_IDLE_SPD=.22,FISH_IDLE_MAX=6000;   // 끌어올리는 중 1.5초 안 누르면 초록 칸이 천천히 움직이기 시작, 6초면 도망
 function fishCast(){
   if(!state.rod||(state.bait|0)<=0){fishIntro();return}
   state.bait--;save();refresh();
@@ -2632,13 +2632,13 @@ function fishStep(ts){
   else if(g.phase==='bite'&&ts>g.biteEnd){fishEnd(false,'놓쳤어요... 미끼만 먹고 도망갔어요')}
   else if(g.phase==='reel'){const R=g.reel,dt=Math.min(.05,(ts-R.last)/1000);R.last=ts;R.pos+=R.dir*R.spd*dt;if(R.pos>1){R.pos=1;R.dir=-1}if(R.pos<0){R.pos=0;R.dir=1}
     if(R.drift){R.zc+=R.zd*R.drift*dt;if(R.zc>1-R.zw/2){R.zc=1-R.zw/2;R.zd=-1}if(R.zc<R.zw/2){R.zc=R.zw/2;R.zd=1}}
-    if(ts-R.moved>FISH_IDLE_MOVE){R.zc=R.zw/2+Math.random()*(1-R.zw);R.moved=ts}   // 안 누르고 기다리면 초록 칸이 자리를 옮김
+    if(ts-R.act>FISH_IDLE_MOVE){R.zc+=R.zi*FISH_IDLE_SPD*dt;if(R.zc>1-R.zw/2){R.zc=1-R.zw/2;R.zi=-1}if(R.zc<R.zw/2){R.zc=R.zw/2;R.zi=1}}   // 안 누르고 기다리면 초록 칸이 천천히 미끄러짐 (순간이동 없음)
     if(ts-R.act>FISH_IDLE_MAX){fishEnd(false,`너무 오래 기다려서 ${FTIER[g.fish.t].name} 물고기가 도망갔어요...`)}}
 }
 function fishTap(){
   const g=arc.g;if(arc.id!=='fish'||!g||arc.phase!=='play')return;const ts=performance.now();
   if(g.phase==='wait'){g.pops.push({t:ts,s:'아직이에요!'});return}
-  if(g.phase==='bite'){const T=FTIER[g.fish.t];g.phase='reel';g.reel={pos:0,dir:1,spd:T.spd,zw:Math.min(.6,T.zone*ROD_LV[(state.rodLv||1)-1].zone*(1+gearVal('earmuffs')*EAR_ZONE)),zc:.3+Math.random()*.4,zd:Math.random()<.5?1:-1,hits:0,miss:0,need:T.need,allow:T.miss,drift:T.drift,last:ts,act:ts,moved:ts};
+  if(g.phase==='bite'){const T=FTIER[g.fish.t];g.phase='reel';g.reel={pos:0,dir:1,spd:T.spd,zw:Math.min(.6,T.zone*ROD_LV[(state.rodLv||1)-1].zone*(1+gearVal('earmuffs')*EAR_ZONE)),zc:.3+Math.random()*.4,zd:Math.random()<.5?1:-1,hits:0,miss:0,need:T.need,allow:T.miss,drift:T.drift,last:ts,act:ts,moved:ts,zi:Math.random()<.5?1:-1};
     arcSet(`끌어올려요! 표시가 초록 칸에 왔을 때 누르기 (${T.need}번 성공 · 한 번이라도 빗나가면 끝! · ${FISH_IDLE_MAX/1000}초 동안 안 누르면 도망가요)`,[]);return}
   if(g.phase==='reel'){const R=g.reel,inZone=Math.abs(R.pos-R.zc)<=R.zw/2;R.act=ts;R.moved=ts;
     if(inZone){R.hits++;g.pops.push({t:ts,s:'좋아요!'});if(R.hits>=R.need){fishEnd(true);return}R.zc=R.zw/2+Math.random()*(1-R.zw);R.spd*=1.08}
