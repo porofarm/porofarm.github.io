@@ -77,6 +77,7 @@ section.panel.on{display:block}
 .row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:2px dashed #c9b98f;flex-wrap:wrap}
 .row:last-child{border-bottom:0}
 .row .grow{flex:1;min-width:130px}
+.xferrow{display:flex;gap:8px;align-items:center;margin-top:10px}.xferrow .sysin{flex:1;min-width:0;text-transform:uppercase}.xfercode{font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;padding:10px;background:rgba(255,216,77,.15);border:2px dashed #c9a24a;margin:8px 0;user-select:all;-webkit-user-select:all}
 .dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}.dexc{display:flex;align-items:center;justify-content:center;padding:4px;background:rgba(255,255,255,.06);border-radius:4px}.dexc.no canvas{filter:brightness(0) opacity(.35)}
 .price{font-size:18px}
 .up{color:#d9544d}.down{color:#3b6fd4}
@@ -269,6 +270,7 @@ summary{color:var(--sub)}
       <button class="btn" id="introLogin" type="button">구글로 로그인</button>
     </div>
     <div class="small" id="introMsg" style="margin-top:10px">구글로 로그인하면 기록이 서버에 저장되고, 로그인 선물로 100골드를 드려요!</div>
+    <div class="xferrow"><input class="sysin" id="introCode" type="text" maxlength="9" placeholder="옮기기 코드" autocomplete="off"><button class="btn" id="introCodeGo" type="button">코드로 불러오기</button></div>
   </div>
   <div class="box" id="introCreate" hidden>
     <h2>포로수용소 농장에 어서 오세요!</h2>
@@ -3596,7 +3598,7 @@ async function initOnline(){
     online.api={auth,db,U,F};online.status='ready';
     U.onAuthStateChanged(auth,async u=>{
       online.user=u;
-      if(u){await pullCloudSave();afterLogin();pushOnline(true);watchNews();if(cur.id==='village')mpJoin()}else{mpLeave();if(online.unsubSave){online.unsubSave();online.unsubSave=null}online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
+      if(u){await pullCloudSave();afterLogin();pushOnline(true);watchNews();if(cur.id==='village')mpJoin()}else{online.cloudChecked=false;clearTimeout(online.pullT);mpLeave();if(online.unsubSave){online.unsubSave();online.unsubSave=null}online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
       renderAccount();
     });
   }catch(e){online.status='error';console.error(e)}
@@ -3629,25 +3631,76 @@ async function googleLogout(){if(online.api){await online.api.U.signOut(online.a
 async function pullCloudSave(){
   const {db,F}=online.api,u=online.user;
   online.cloudChecked=false;
-  try{
-    const snap=await F.getDoc(F.doc(db,'saves',u.uid));
-    online.cloudChecked=true;   // 서버 확인이 끝났을 때만 로그인 선물을 줄 수 있음
-    if(snap.exists()){
-      const cloud=snap.data();
-      let cloudBonus=false;try{cloudBonus=!!JSON.parse(cloud.json||'{}').loginBonus}catch(_){}
-      if(cloudBonus) state.loginBonus=true;   // 이 계정이 서버에서 이미 받았으면 이 기기 기록에도 '받음' 표시
-      let cs=null;try{cs=JSON.parse(cloud.json||'null')}catch(_){}
-      // 규칙: 구글 계정 기록이 기준. 이 기기 기록이 '같은 캐릭터'이면서 더 최근일 때만(아직 못 올린 진행) 이 기기 것을 이어 씀
-      if(cs&&cloud.json&&cs.created){
-        const sameChar=state.created&&state.uid===cs.uid,othersWrote=(cloud.savedAt||0)>(state.lastSync||0);
-        if(!sameChar||othersWrote) adoptCloud(cloud.json,'구글 계정의 기록을 불러왔어요',cloud.savedAt||0);
-      }else if(state.created&&state.owner&&state.owner!==u.uid){   // 다른 구글 계정의 캐릭터는 가져가지 않고 새로 시작
-        state=freshState();state.created=true;state.name='농부';redrawCritters();refresh();toast('이 계정에는 기록이 없어서 새 캐릭터로 시작해요');
-      }
+  let snap=null;
+  for(let k=0;k<3&&!snap;k++){   // 휴대폰에서 첫 연결이 늦으면 '오프라인' 오류가 날 수 있어서 몇 번 다시 시도
+    try{snap=await F.getDoc(F.doc(db,'saves',u.uid))}catch(e){console.error(e);await new Promise(r=>setTimeout(r,1500*(k+1)))}
+  }
+  if(!snap){   // 서버 기록을 못 읽었으면 절대 이 기기 기록을 서버에 올리지 않음 (덮어쓰기 방지) → 잠시 뒤 다시 확인
+    toast('서버 기록을 아직 못 불러왔어요. 잠시 뒤 다시 확인할게요');
+    clearTimeout(online.pullT);online.pullT=setTimeout(()=>{if(online.user&&online.user.uid===u.uid&&!online.cloudChecked)pullCloudSave().then(()=>{if(online.cloudChecked){afterLogin();pushOnline(true)}})},8000);
+    return;
+  }
+  online.cloudChecked=true;   // 서버 확인이 끝났을 때만 저장·로그인 선물 가능
+  if(snap.exists()){
+    const cloud=snap.data();
+    let cs=null;try{cs=JSON.parse(cloud.json||'null')}catch(_){}
+    if(cs&&cs.loginBonus) state.loginBonus=true;   // 이 계정이 서버에서 이미 받았으면 이 기기 기록에도 '받음' 표시
+    if(cs&&cloud.json&&cs.created){
+      if(state.created&&state.uid===cs.uid){   // 같은 캐릭터: 다른 기기가 더 나중에 저장했으면 그걸로
+        if((cloud.savedAt||0)>(state.lastSync||0)) adoptCloud(cloud.json,'구글 계정의 기록을 불러왔어요',cloud.savedAt||0);
+      }else if(!state.created||keepCloudChar(cs)) adoptCloud(cloud.json,'구글 계정의 기록을 불러왔어요',cloud.savedAt||0);
+      else toast('이 기기에 있던 원래 캐릭터를 지켰어요');   // 서버에 나중에 만든 캐릭터가 덮어써 있던 경우 → 먼저 만든 캐릭터를 살림
+    }else if(state.created&&state.owner&&state.owner!==u.uid){   // 다른 구글 계정의 캐릭터는 가져가지 않고 새로 시작
+      state=freshState();state.created=true;state.name='농부';redrawCritters();refresh();toast('이 계정에는 기록이 없어서 새 캐릭터로 시작해요');
     }
-  }catch(e){console.error(e)}
-  if(online.cloudChecked&&(state.owner!==u.uid||!state.acctRule)){state.owner=u.uid;state.acctRule=1;save()}
-  if(online.cloudChecked) watchMySave();
+  }
+  if(state.owner!==u.uid||!state.acctRule){state.owner=u.uid;state.acctRule=1;save()}
+  watchMySave();
+}
+// 한 계정에 캐릭터가 둘이 된 경우: 먼저 만든 캐릭터(since가 더 이른 쪽)를 계정 캐릭터로 씀
+function keepCloudChar(cs){return !state.created||(Number(cs.since)||0)<=(Number(state.since)||Infinity)}
+/* ===== 다른 기기로 옮기기 코드 =====
+   서버(transfers/{코드})에 지금 기록을 30분 동안 맡겨 두고, 다른 기기에서 코드를 넣으면 한 번만 불러올 수 있음 (불러오면 바로 지워짐) */
+const XFER_ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',XFER_MS=30*60000;
+const xferNorm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/[IO01]/g,'');
+const xferShow=c=>c.slice(0,4)+'-'+c.slice(4);
+async function makeXferCode(){
+  if(!state.created){toast('캐릭터를 만든 뒤에 쓸 수 있어요');return null}
+  if(online.status!=='ready'){toast('서버에 연결된 뒤에 다시 해 주세요');return null}
+  const {db,F}=online.api,b=new Uint8Array(8);crypto.getRandomValues(b);
+  const code=[...b].map(x=>XFER_ABC[x%32]).join('');
+  try{await F.setDoc(F.doc(db,'transfers',code),{json:JSON.stringify(state),exp:Date.now()+XFER_MS});return code}
+  catch(e){console.error(e);toast('코드를 만들지 못했어요. 잠시 후 다시 해 주세요');return null}
+}
+async function useXferCode(raw){
+  const code=xferNorm(raw);if(code.length!==8){toast('코드는 8글자예요 (예: ABCD-1234)');return false}
+  if(online.status==='loading'){toast('서버에 연결하는 중이에요. 잠시 후 다시 눌러 주세요');return false}
+  if(online.status!=='ready'){toast('서버에 연결할 수 없어서 코드를 확인하지 못했어요');return false}
+  const {db,F}=online.api,ref=F.doc(db,'transfers',code);
+  let snap;try{snap=await F.getDoc(ref)}catch(e){console.error(e);toast('코드를 확인하지 못했어요. 잠시 후 다시 해 주세요');return false}
+  if(!snap.exists()){toast('없는 코드이거나 이미 쓴 코드예요');return false}
+  const d=snap.data();let cs=null;try{cs=JSON.parse(d.json)}catch(_){}
+  if(!cs||!cs.created){toast('코드에 캐릭터 기록이 없어요');return false}
+  if(!(d.exp>Date.now())){try{await F.deleteDoc(ref)}catch(_){}toast('시간이 지난 코드예요 (30분). 원래 기기에서 새로 만들어 주세요');return false}
+  try{await F.deleteDoc(ref)}catch(e){console.error(e);toast('코드를 쓰지 못했어요. 잠시 후 다시 해 주세요');return false}   // 한 번만 쓸 수 있게 먼저 지움
+  clearTimeout(online.pushT);
+  localStorage.setItem(SAVE_KEY,d.json);state=load();state.lastSync=0;
+  if(online.user){state.owner=online.user.uid;state.acctRule=1}
+  save();applyTestGear();seasonCheck(true);redrawCritters();refresh();if(typeof renderAccount==='function')renderAccount();
+  if(online.user&&online.cloudChecked){online.lastJson='';pushOnline(true)}
+  if(!$('intro').hidden){$('intro').hidden=true;refresh()}
+  toast(`${state.name.trim()||'농부'}님의 기록을 불러왔어요!`);return true;
+}
+function openXferDlg(){
+  closeMenu();
+  openDlg('일요일',SUN_IMG(),'다른 폰·PC로 농장을 옮길 때 쓰는 코드를 만들어 줄게요! 코드는 30분 동안, 한 번만 쓸 수 있어요. 다른 기기의 처음 화면(또는 메뉴 > 시스템)에서 코드를 넣으면 지금 기록이 그대로 옮겨져요. 코드는 다른 사람에게 알려 주지 마세요!',[
+    ['코드 만들기',async()=>{const c=await makeXferCode();if(!c)return;
+      closeDlg();const box=$('dlg');openDlg('일요일',SUN_IMG(),`옮기기 코드예요! 다른 기기에서 ${new Date(Date.now()+XFER_MS).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}까지 넣어 주세요. (한 번만 쓸 수 있어요)`,[
+        ['코드 복사하기',()=>{try{navigator.clipboard.writeText(xferShow(c)).then(()=>toast('코드를 복사했어요'),()=>toast('복사가 안 되면 코드를 직접 적어 주세요'))}catch(_){toast('복사가 안 되면 코드를 직접 적어 주세요')}}],
+        ['닫기',()=>closeDlg()]]);
+      box.querySelector('.dlghead').after(el('div',{class:'xfercode',text:xferShow(c)}));}],
+    ['그만둘래',()=>closeDlg()]
+  ]);
 }
 // 계정 기록을 이 기기에 적용
 function adoptCloud(json,msg,at){
@@ -3666,6 +3719,9 @@ function watchMySave(){
     if(!snap.exists()) return;const d=snap.data();
     if(!d||!d.json||d.sess===online.sess) return;            // 내가 올린 저장은 무시
     if((d.savedAt||0)<=(online.myPushAt||0)) return;           // 내 마지막 저장보다 오래된 것은 무시
+    let cs=null;try{cs=JSON.parse(d.json)}catch(_){}
+    if(!cs||!cs.created) return;                               // 만들다 만 빈 캐릭터는 받지 않음
+    if(state.created&&cs.uid!==state.uid&&!keepCloudChar(cs)){pushSoon();return}   // 나중에 만든 다른 캐릭터면 무시하고 내 것을 다시 올림
     adoptCloud(d.json,'다른 기기에서 플레이한 기록으로 맞췄어요',d.savedAt||0);
   },e=>console.error(e));
 }
@@ -3683,6 +3739,7 @@ function pushOnline(force){
 async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저장 문서를, 골드·이름·색이 그대로면 순위 문서를 건너뜀
   clearTimeout(online.pushT);
   if(online.status!=='ready'||!online.user) return;
+  if(!online.cloudChecked||!state.created) return;   // 서버 기록을 확인하기 전이거나 캐릭터를 만들기 전에는 절대 올리지 않음 (다른 기기 기록 덮어쓰기 방지)
   online.lastPush=Date.now();
   const {db,F}=online.api,u=online.user;
   try{
@@ -4128,6 +4185,10 @@ function buildSys(){
   const root=$('tab-sys');
   sysAccEl=el('div');
   const acc=el('div',{class:'box'},el('h2',{text:'내 계정'}),sysAccEl);
+  const xin=el('input',{class:'sysin',type:'text',maxlength:'9',placeholder:'옮기기 코드 (예: ABCD-1234)',autocomplete:'off'}),xgo=el('button',{class:'btn',type:'button',text:'불러오기'}),xmk=el('button',{class:'btn on',type:'button',text:'다른 기기로 옮기기 코드 만들기'});
+  xmk.addEventListener('click',openXferDlg);
+  let xbusy=false;xgo.addEventListener('click',async()=>{if(xbusy)return;xbusy=true;xgo.disabled=true;if(await useXferCode(xin.value)){xin.value='';closeMenu()}xbusy=false;xgo.disabled=false});
+  const xbox=el('div',{class:'box'},el('h2',{text:'다른 기기로 옮기기'}),el('div',{class:'small',text:'구글 로그인이 잘 안 될 때 쓰세요. 코드를 만들면 30분 동안 한 번만 쓸 수 있어요. 다른 기기에서 코드를 넣으면 그 기기의 기록은 이 코드의 기록으로 바뀌어요.'}),xmk,el('div',{class:'xferrow'},xin,xgo));
   const inp=el('input',{class:'sysin',type:'text',maxlength:'20',placeholder:'쿠폰 번호 입력',autocomplete:'off'});
   const go=el('button',{class:'btn',type:'button',text:'등록'});
   const used=el('div',{class:'small',style:'margin-top:8px'});
@@ -4142,7 +4203,7 @@ function buildSys(){
   go.addEventListener('click',submit);inp.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
   showUsed();
   const cbox=el('div',{class:'box'},el('h2',{text:'쿠폰 등록'}),el('div',{style:'display:flex;gap:8px;align-items:center'},inp,go),used);
-  root.append(acc,cbox);
+  root.append(acc,xbox,cbox);
   if(!TEST_MODE){renderAccount();return}
   const dev=el('div',{class:'box'});
   const det=el('details');det.append(el('summary',{text:'테스트 도구 (나중에 지울 부분)'}));
@@ -4284,6 +4345,8 @@ if(!state.created){
   buildEditor($('introEditor'));
   $('intro').hidden=false;
   $('introNew').addEventListener('click',()=>{$('introWelcome').hidden=true;$('introCreate').hidden=false});
+  {let busy=false;$('introCodeGo').addEventListener('click',async()=>{if(busy)return;busy=true;$('introCodeGo').disabled=true;await useXferCode($('introCode').value);busy=false;$('introCodeGo').disabled=false});
+   $('introCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('introCodeGo').click()})}
   $('introLogin').addEventListener('click',()=>{
     const m=$('introMsg');
     if(online.status==='loading'){m.textContent='서버에 연결하는 중이에요. 잠시 후 다시 눌러 주세요.';return}
