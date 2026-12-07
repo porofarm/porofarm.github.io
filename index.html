@@ -420,8 +420,9 @@ const MAYO=[
 const MAYO_BY=Object.fromEntries(MAYO.map(m=>[m.id,m]));
 const SNACK_PRICE=10,SNACK_MAX=10,SNACK_STEP=.001,SNACK_CAP=.3;   // 간식 1개 = 그 마요 1등 확률 +0.1%p (마요마다 최대 +30%p)
 const zeroSn=()=>Object.fromEntries(MAYO.map(m=>[m.id,0]));
+function cleanTradeCrops(o){const r={};if(o&&typeof o==='object')for(const k in o){const n=o[k]|0;if(n>0)r[k]=n}return r}
 function freshState(){
-  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,
+  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,tradeHold:null,
     colors:{...DEFAULT_COLORS},
     owned:Object.fromEntries(GEAR.map(g=>[g.id,false])),glv:Object.fromEntries(GEAR.map(g=>[g.id,1])),worn:Object.fromEntries(GEAR.map(g=>[g.id,false])),
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
@@ -450,7 +451,7 @@ function load(){
     if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
     if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
     if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory','shell'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
-    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;base.lastSync=Number.isFinite(s.lastSync)?s.lastSync:0;if(s.duelHold&&typeof s.duelHold.id==='string'&&Number.isFinite(s.duelHold.bet))base.duelHold={id:s.duelHold.id,bet:Math.max(0,s.duelHold.bet|0),role:s.duelHold.role==='b'?'b':'a'};   // 0이면 계정 연동 규칙 전에 만든 기록
+    base.loginBonus=!!s.loginBonus;base.hideChat=!!s.hideChat;base.owner=typeof s.owner==='string'?s.owner:'';base.acctRule=s.acctRule?1:0;base.lastSync=Number.isFinite(s.lastSync)?s.lastSync:0;if(s.duelHold&&typeof s.duelHold.id==='string'&&Number.isFinite(s.duelHold.bet))base.duelHold={id:s.duelHold.id,bet:Math.max(0,s.duelHold.bet|0),role:s.duelHold.role==='b'?'b':'a'};if(s.tradeHold&&typeof s.tradeHold.id==='string')base.tradeHold={id:s.tradeHold.id,role:s.tradeHold.role==='b'?'b':'a',gold:Math.max(0,s.tradeHold.gold|0),crops:cleanTradeCrops(s.tradeHold.crops)};   // 0이면 계정 연동 규칙 전에 만든 기록
     if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
     if(Number.isFinite(s.gold)) base.gold=s.gold;
     if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;
@@ -3960,7 +3961,7 @@ function seasonCheck(silent){
   if(state.season===sid) return false;
   const first=!Number.isFinite(state.season);
   // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
-  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,timeShift:state.timeShift,fishDex:state.fishDex,dexPaid:state.dexPaid};
+  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,tradeHold:state.tradeHold,timeShift:state.timeShift,fishDex:state.fishDex,dexPaid:state.dexPaid};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
   if(!first&&!silent){redrawCritters();refresh();toast('새 시즌이 시작됐어요! 모두 처음부터 다시 시작해요')}
@@ -4195,6 +4196,7 @@ function followDuel(id,role){
         else{if(state.gold<d.bet){D.update(R('duels/'+id),{status:'cancel'});return}state.gold-=d.bet;me.escrow=d.bet;state.duelHold={id,bet:d.bet,role};save();refresh()}}
       openDuelUI();
     }
+    if(d.type==='trade'&&tradeFollow(id,d,me)) return;
     if(d.status==='cancel'&&!d.winner){if(me.escrow&&!me.applied){state.gold+=me.escrow;me.applied=true;state.duelHold=null;save();refresh()}toast('대결이 취소돼서 건 골드를 돌려받았어요');closeDuelUI();endDuelLocal();return}
     if(d.winner&&d.type!=='trade'&&!me.applied&&me.escrow!==undefined){applyResult(d.winner);return}   // 화면을 닫았어도 결과는 꼭 정산
     updateDuelUI();
@@ -4348,18 +4350,82 @@ function renderTrade(){
   if(yo.gold>0){any=true;yourBox.append(el('div',{class:'row'},iconEl(ICONS.buy,2),el('div',{class:'grow',text:`골드 ${won(yo.gold|0)}`})))}
   if(!any) yourBox.append(el('div',{class:'small',text:'아직 고른 게 없어요'}));
   const ok=el('button',{class:'btn',type:'button',text:myReady?'확정함':'확정'});ok.disabled=myReady;
-  ok.addEventListener('click',()=>online.rt.D.update(R('duels/'+me.id),{['ready'+meKey()]:true}));
+  ok.addEventListener('click',()=>tradeConfirm(me,mo));
   box.replaceChildren(mineBox,yourBox,el('div',{class:'btnrow'},ok));
-  if(myReady&&yourReady&&!me.applied){   // 둘 다 확정 → 각자 자기 쪽만 반영
-    me.applied=true;
-    let okPay=state.gold>=(mo.gold|0);for(const c of CROPS) if(state.crops[c.id]<((mo.crops||{})[c.id]|0)) okPay=false;
-    if(!okPay){toast('줄 물건이 모자라서 교환이 취소됐어요');online.rt.D.update(R('duels/'+me.id),{status:'cancel'});return}
-    state.gold+=(yo.gold|0)-(mo.gold|0);
-    for(const c of CROPS) state.crops[c.id]+=((yo.crops||{})[c.id]|0)-((mo.crops||{})[c.id]|0);
-    save();refresh();toast('교환 완료!');
-    $('duelClose').hidden=false;box.querySelectorAll('button').forEach(b=>b.disabled=true);
-    if(me.role==='a') setTimeout(()=>online.rt.D.update(R('duels/'+me.id),{status:'done'}),800);
+  if(me.applied){$('duelMsg').textContent='교환 완료!';$('duelClose').hidden=false;box.querySelectorAll('button').forEach(b=>b.disabled=true)}
+  else if(myReady&&yourReady) $('duelMsg').textContent='교환하는 중...';
+}
+/* 교환 안전장치: [확정]을 누르면 내가 줄 것을 먼저 맡겨 두고(tradeHold), 서버에서 '완료(done)'가 한 번만 확정된 뒤에만 정산.
+   취소되거나 상대가 내용을 바꾸면 맡긴 것을 돌려받음. 창을 닫거나 새로고침해도 5초마다 확인해서 정산/환불. */
+function tradeTake(o){   // 내가 줄 것을 가방에서 빼서 맡김 (모자라면 false)
+  const g=o.gold|0,cr=cleanTradeCrops(o.crops);
+  if(state.gold<g) return false;for(const k in cr) if((state.crops[k]|0)<cr[k]) return false;
+  state.gold-=g;for(const k in cr) state.crops[k]-=cr[k];return {gold:g,crops:cr};
+}
+function tradeRefund(msg){
+  const h=state.tradeHold;if(!h) return;
+  state.gold+=h.gold|0;for(const k in h.crops||{}) state.crops[k]=(state.crops[k]|0)+(h.crops[k]|0);
+  state.tradeHold=null;save();refresh();if(msg) toast(msg);
+}
+function tradeSettle(d){   // 서버에 확정된 거래 내용(deal) 기준으로 정산: 맡긴 것과 실제 거래 내용이 다르면 차이만큼 맞춤
+  const h=state.tradeHold;if(!h||h.id===undefined) return;
+  const mk=h.role==='a'?'A':'B',yk=h.role==='a'?'B':'A',deal=d.deal||{A:d.offerA,B:d.offerB};
+  const mine=deal[mk]||{},yours=deal[yk]||{},mc=cleanTradeCrops(mine.crops),yc=cleanTradeCrops(yours.crops);
+  state.gold=Math.max(0,state.gold+(h.gold|0)-(mine.gold|0)+(yours.gold|0));
+  const ks=new Set([...Object.keys(h.crops||{}),...Object.keys(mc),...Object.keys(yc)]);
+  for(const k of ks) if(k in state.crops) state.crops[k]=Math.max(0,(state.crops[k]|0)+((h.crops||{})[k]|0)-(mc[k]|0)+(yc[k]|0));
+  state.tradeHold=null;save();refresh();
+}
+function tradeConfirm(me,mo){
+  if(!me||me.applied||!rtReady()) return;
+  if(state.tradeHold&&state.tradeHold.id!==me.id){toast('이전 교환을 정리하는 중이에요. 잠시 뒤 다시 눌러 주세요');resolveTradeHold();return}
+  if(!state.tradeHold){const t=tradeTake(mo);if(!t){toast('줄 물건이나 골드가 모자라요');return}state.tradeHold={id:me.id,role:me.role,...t};save();refresh()}
+  online.rt.D.update(R('duels/'+me.id),{['ready'+meKey()]:true});
+}
+function tradeCommit(id){   // 둘 다 확정된 상태일 때만 서버에서 딱 한 번 '완료'로 바꿈 (동시에 눌러도 한쪽만 성공)
+  const {D}=online.rt;if(!D.runTransaction) return;
+  D.runTransaction(R('duels/'+id),cur=>{
+    if(!cur) return cur;
+    if(cur.status!=='accepted'||!cur.readyA||!cur.readyB) return;   // 조건이 안 맞으면 아무것도 안 바꿈
+    cur.status='done';cur.deal={A:cur.offerA||{gold:0},B:cur.offerB||{gold:0}};return cur;
+  },{applyLocally:false}).catch(e=>console.error(e));
+}
+function tradeCancel(id){   // 아직 완료되지 않았을 때만 취소 (이미 완료된 교환은 덮어쓰지 않음)
+  const {D}=online.rt;
+  if(!D.runTransaction){D.update(R('duels/'+id),{status:'cancel'});return}
+  D.runTransaction(R('duels/'+id),cur=>{
+    if(!cur) return cur;
+    if(cur.status!=='accepted'&&cur.status!=='pending') return;
+    cur.status='cancel';return cur;
+  },{applyLocally:false}).catch(e=>console.error(e));
+}
+function tradeFollow(id,d,me){   // followDuel에서 교환 상태 변화 처리 (화면과 상관없이). true면 더 처리하지 않음
+  const h=state.tradeHold&&state.tradeHold.id===id?state.tradeHold:null;
+  if(d.status==='done'){
+    if(!me.applied){me.applied=true;if(h){tradeSettle(d);toast('교환 완료!')}}
+    updateDuelUI();return true;
   }
+  if(d.status==='cancel'){
+    if(h) tradeRefund();
+    if(!me.applied){me.applied=true;toast('교환이 취소됐어요. 맡겨 둔 것은 그대로 돌려받았어요')}
+    closeDuelUI();$('duelTrade').replaceChildren();endDuelLocal();return true;
+  }
+  if(d.status==='accepted'){
+    if(h&&!d['ready'+(me.role==='a'?'A':'B')]) tradeRefund();   // 상대가 내용을 바꿔서 확정이 풀림 → 맡긴 것 돌려받기
+    if(d.readyA&&d.readyB) tradeCommit(id);
+  }
+  return false;
+}
+let tradeBusy=false;
+setInterval(()=>{if(state.tradeHold)resolveTradeHold()},5000);
+function resolveTradeHold(){   // 창을 닫았거나 새로고침해서 남은 '맡긴 것' 정리
+  const h=state.tradeHold;if(!h||!rtReady()||tradeBusy||(mp.duel&&mp.duel.id===h.id)) return;tradeBusy=true;setTimeout(()=>{tradeBusy=false},15000);
+  const off=online.rt.D.onValue(R('duels/'+h.id),snap=>{
+    off();const d=snap.val();tradeBusy=false;if(!state.tradeHold||state.tradeHold.id!==h.id) return;
+    if(d&&d.status==='done'){tradeSettle(d);toast('끊겼던 교환이 완료돼서 정산했어요')}
+    else if(!d||d.status==='cancel'||d.status==='declined'||d.status==='expired'||d.status==='busy') tradeRefund('끊겼던 교환이 취소돼서 맡겨 둔 것을 돌려받았어요');
+    else tradeCancel(h.id);   // 아직 진행 중인데 내가 나갔음 → 취소 요청 (이미 완료됐으면 다음 확인 때 정산)
+  });
 }
 function quitDuel(){
   const me=mp.duel;
@@ -4367,7 +4433,7 @@ function quitDuel(){
     if(srvNow()>=(me.d.startAt||0)-500){toast('대결이 끝날 때까지 기다려 주세요 (결과가 나오면 닫을 수 있어요)');return}
     online.rt.D.update(R('duels/'+me.id),{status:'cancel'});
   }
-  if(me&&!me.applied&&me.d&&me.d.type==='trade'&&me.d.status==='accepted') online.rt.D.update(R('duels/'+me.id),{status:'cancel'});
+  if(me&&!me.applied&&me.d&&me.d.type==='trade'&&me.d.status==='accepted'){tradeCancel(me.id);if(state.tradeHold&&state.tradeHold.id===me.id){$('duelMsg').textContent='취소하는 중...';return}}
   clearInterval(duelTimer);closeDuelUI();
   $('duelBtn').hidden=false;$('duelRps').hidden=true;$('duelClose').hidden=true;$('duelTrade').replaceChildren();
   if(me&&me.applied) endDuelLocal();
