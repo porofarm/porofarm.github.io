@@ -2114,7 +2114,7 @@ function shellDraw(){
   x.fillText(g.phase==='show'?'공이 어디 있는지 잘 봐요!':g.phase==='mix'?'섞는 중...':g.phase==='pick'?'공이 든 컵을 눌러요!':'',AW/2,AH-10);
 }
 
-/* ===== 마을 채팅·감정표현: 머리 위 말풍선 (presence/{uid}/say) ===== */
+/* ===== 채팅·감정표현: 머리 위 말풍선 (presence/{장소}/{uid}/say) — 같은 장소에 있는 사람끼리만 ===== */
 const EMOTES=[['👋','안녕!'],['😂','ㅋㅋㅋ'],['❤️','좋아!'],['👍','굿!'],['😮','헉!'],['😢','흑흑'],['🎉','축하해!'],['🙏','고마워!']];
 const CHAT_MAX=40,CHAT_GAP=1500,BUBBLE_MS=5000;
 const BAD_WORDS=['씨발','시발','씨바','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','개새끼','새끼','좆','존나','지랄','닥쳐','꺼져','느금','니애미','엠창'];
@@ -2124,15 +2124,15 @@ function chatLog(name,text){chat.log.push({name,text,t:Date.now()});if(chat.log.
 function renderChatLog(){
   const box=$('chatLog'),nowT=Date.now(),items=chat.log.filter(m=>nowT-m.t<12000);
   box.replaceChildren(...items.map(m=>el('div',{},el('b',{text:m.name+' '}),el('span',{text:m.text}))));
-  box.hidden=!items.length||cur.id!=='village';
+  box.hidden=!items.length||!mpRoom();
 }
 function chatSay(text,emote){
-  if(!mp.joined||!rtReady()){toast('구글 로그인하고 마을에 있을 때 쓸 수 있어요');return false}
+  if(!mp.joined||!rtReady()){toast('구글 로그인하고 마을·바닷가·경마장·가게 안에 있을 때 쓸 수 있어요');return false}
   const t=Date.now();if(t-chat.last<CHAT_GAP){toast('조금 천천히 말해요~');return false}
   text=emote?text:cleanChat(text);if(!text) return false;
   chat.last=t;chat.n++;
   chat.me={text,until:t+BUBBLE_MS};
-  online.rt.D.update(R('presence/'+online.user.uid),{say:{t:text,n:chat.n,ts:online.rt.D.serverTimestamp()}});
+  online.rt.D.update(myPres(),{say:{t:text,n:chat.n,ts:online.rt.D.serverTimestamp()}});
   chatLog(state.name.trim()||'농부',text);
   return true;
 }
@@ -2166,11 +2166,11 @@ function drawBubbles(cx,cy){
   ctx.textBaseline='alphabetic';
 }
 function openChat(){
-  if(cur.id!=='village'){toast('채팅은 마을에서 할 수 있어요');return}
+  if(!mpRoom()){toast('채팅은 마을·바닷가·경마장·가게 안에서 할 수 있어요 (같은 곳에 있는 사람끼리)');return}
   const bar=$('chatBar');bar.hidden=false;$('chatHide').textContent=state.hideChat?'남의 채팅 보기':'남의 채팅 숨기기';
 }
 function closeChat(){$('chatBar').hidden=true;const i=$('chatIn');i.blur()}
-function syncChatUI(){const on=cur.id==='village'&&state.created;$('chatBtn').hidden=!on;if(!on){$('chatBar').hidden=true;$('chatLog').hidden=true}}
+function syncChatUI(){const on=!!mpRoom()&&state.created;$('chatBtn').hidden=!on;if(!on){$('chatBar').hidden=true;$('chatLog').hidden=true}}
 
 /* ===== 시스템 축하 소식: 드문 일이 생기면 모두에게 (news/last 하나만 덮어씀) ===== */
 const NEWS_TPL={
@@ -2872,7 +2872,7 @@ function goScene(id,spawnKey=id){
     if(id==='arcadeIn'&&!SCENES.arcadeIn) SCENES.arcadeIn=buildArcadeInterior();
     if(!SCENES[id]&&SCENE_BUILD[id]) SCENES[id]=SCENE_BUILD[id]();
     cur=SCENES[id];const sp=SPAWN[spawnKey];Object.assign(player,{x:sp.x,y:sp.y,fx:sp.fx,fy:sp.fy});
-    if(id==='village'){mpJoin();if(!rtReady())setTimeout(()=>toast(online.user?'아직 다른 사람과 만나는 기능이 꺼져 있어요':'로그인하면 마을에서 다른 사람을 만날 수 있어요'),1200)}else mpLeave();
+    if(MP_ROOMS.has(id)){mpJoin();if(id==='village'&&!rtReady())setTimeout(()=>toast(online.user?'아직 다른 사람과 만나는 기능이 꺼져 있어요':'로그인하면 마을에서 다른 사람을 만날 수 있어요'),1200)}else mpLeave();
     if(sp.msg) toast(sp.msg);
     syncChatUI();renderChatLog();
     setTimeout(()=>{f.classList.remove('on');traveling=false},120);
@@ -2937,6 +2937,7 @@ const FLAKES=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),s:Math
 function getTarget(){
   const pxp=player.x+player.fx*10,pyp=player.y-6+player.fy*10;
   const tx=Math.floor(pxp/TILE),ty=Math.floor(pyp/TILE),ch=tileAt(tx,ty);
+  if(mpRoom()){const peer=peerAt();if(peer) return {type:'peer',uid:peer}}
   if(cur.id==='farm'&&ch==='F'){
     const i=(ty-PLOT_Y0)*PLOT_COLS+(tx-PLOT_X0);
     if(i<state.plotsOwned) return {type:'plot',i,tx,ty};
@@ -2981,7 +2982,6 @@ function getTarget(){
     return null;
   }
   if(cur.id==='village'){
-    const peer=peerAt();if(peer) return {type:'peer',uid:peer};
     if(ch==='Q') return {type:'npc3',tx,ty};
     if(ch==='U') return {type:'npc4',tx,ty};
     if(ch==='V') return {type:'rank',tx,ty};
@@ -3112,7 +3112,7 @@ function draw(){
     ctx.globalAlpha=1;
   }
   const actors=[{y:player.y,draw:drawPlayer}];   // 나와 다른 사람들을 앞뒤 순서대로
-  if(cur.id==='village') for(const o of Object.values(mp.others)) actors.push({y:o.y,draw:()=>drawPeer(ctx,o)});
+  if(mpRoom()&&mp.joined&&mp.room===cur.id) for(const o of Object.values(mp.others)) actors.push({y:o.y,draw:()=>drawPeer(ctx,o)});
   actors.sort((a,b)=>a.y-b.y);let ai=0;
   for(const o of cur.objects){
     if(!o.always&&(o.base>cy+vh+60||o.base<cy-10||o.x>cx+vw+80||o.x<cx-90)) continue;
@@ -3175,7 +3175,7 @@ window.addEventListener('keydown',e=>{
   if(['arrowleft','arrowright','arrowup','arrowdown',' ','enter'].includes(k)) e.preventDefault();
   if(k===' '||k==='e'||k==='enter'){if(!e.repeat)doAction();return}
   if(k==='m'){openMenu();return}
-  if(k==='t'&&cur.id==='village'){e.preventDefault();openChat();setTimeout(()=>$('chatIn').focus(),0);return}
+  if(k==='t'&&mpRoom()){e.preventDefault();openChat();setTimeout(()=>$('chatIn').focus(),0);return}
   keys.add(k);
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -3598,7 +3598,7 @@ async function initOnline(){
     online.api={auth,db,U,F};online.status='ready';
     U.onAuthStateChanged(auth,async u=>{
       online.user=u;
-      if(u){await pullCloudSave();afterLogin();pushOnline(true);watchNews();if(cur.id==='village')mpJoin()}else{online.cloudChecked=false;clearTimeout(online.pullT);mpLeave();if(online.unsubSave){online.unsubSave();online.unsubSave=null}online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
+      if(u){await pullCloudSave();afterLogin();pushOnline(true);watchNews();if(mpRoom())mpJoin()}else{online.cloudChecked=false;clearTimeout(online.pullT);mpLeave();if(online.unsubSave){online.unsubSave();online.unsubSave=null}online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
       renderAccount();
     });
   }catch(e){online.status='error';console.error(e)}
@@ -3848,7 +3848,7 @@ function talkSunday(text){
 
 
 /* ===== 마을 멀티플레이 (Firebase Realtime Database) =====
-   presence/{uid}: 마을에 있는 사람의 위치·모습 / duels/{id}: 교환·대결 신청과 진행 상황
+   presence/{장소}/{uid}: 그 장소에 있는 사람의 위치·모습 / duels/{id}: 교환·대결 신청과 진행 상황
    RTDB_URL 이 비어 있으면 마을에서 다른 사람이 보이지 않는다. */
 const RTDB_URL='https://poro-farm-default-rtdb.asia-southeast1.firebasedatabase.app';   // ← Realtime Database 주소 (https://....firebasedatabase.app 또는 ....firebaseio.com)
 const BET_MAX=1000;
@@ -3864,21 +3864,27 @@ async function initRT(A_app){
   }catch(e){console.error(e)}
 }
 const rtReady=()=>mp.on&&online.user&&online.rt;
+// 다른 사람이 보이는 곳: 장소마다 따로(presence/{장소}/{uid}). 내 농장·내 집은 혼자만
+const MP_ROOMS=new Set(['village','beach','track','shopIn','smithIn','arcadeIn','fishIn']);
+const mpRoom=()=>cur&&MP_ROOMS.has(cur.id)?cur.id:null;
+const myPres=()=>R('presence/'+mp.room+'/'+online.user.uid);
 const R=p=>online.rt.D.ref(online.rt.db,p);
 function myLook(){return {name:(state.name.trim()||'농부').slice(0,12),colors:state.colors,gear:wornFlags()}}
 function mpJoin(){
-  if(!rtReady()||mp.joined) return;
-  const {D}=online.rt,uid=online.user.uid,me=R('presence/'+uid);
+  const room=mpRoom();if(!rtReady()||!room) return;
+  if(mp.joined&&mp.room===room) return;if(mp.joined) mpLeave();
+  mp.room=room;
+  const {D}=online.rt,uid=online.user.uid,me=myPres();
   mp.joined=true;
   const full=()=>{D.onDisconnect(me).remove();mp.lookKey=JSON.stringify(myLook());mp.posKey='';mp.lastBeat=Date.now();
     D.set(me,{...myLook(),x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy,mv:false,ts:D.serverTimestamp()})};
   full();
   mp.unsubC=D.onValue(R('.info/connected'),s=>{if(s.val()===true&&mp.joined)full()});   // 끊겼다 다시 연결되면 이름·모습까지 다시 올림
-  mp.unsubP=D.onValue(R('presence'),snap=>{
+  mp.unsubP=D.onValue(R('presence/'+room),snap=>{
     const v=snap.val()||{},seen={};
     for(const [id,p] of Object.entries(v)){
       if(id===uid||!p||typeof p.x!=='number') continue;
-      seen[id]=1;const o=mp.others[id]||(mp.others[id]={x:p.x,y:p.y});
+      seen[id]=1;const o=mp.others[id]||(mp.others[id]={x:p.x,y:p.y,sayN:p.say&&typeof p.say.t==='string'?p.say.n:null});   // 처음 볼 때 남아 있던 예전 말은 안 띄우고, 그다음 말부터 띄움
       Object.assign(o,{tx:p.x,ty:p.y,fx:p.fx|0,fy:p.fy|0,mv:!!p.mv,ts:p.ts||0,name:p.name?String(p.name).slice(0,12):(o.name||'농부'),colors:p.colors||o.colors,gear:p.gear||o.gear||{}});
       onPeerSay(o,p);
     }
@@ -3890,16 +3896,16 @@ function mpJoin(){
 function mpLeave(){
   if(!mp.joined) return;
   mp.joined=false;if(mp.unsubP){mp.unsubP();mp.unsubP=null}if(mp.unsubC){mp.unsubC();mp.unsubC=null}mp.others={};
-  if(rtReady()) online.rt.D.remove(R('presence/'+online.user.uid));
+  if(rtReady()&&mp.room){const r=myPres();online.rt.D.onDisconnect(r).cancel();online.rt.D.remove(r)}mp.room=null;
 }
 function mpTick(){   // 위치는 바뀔 때만 0.3초마다, 모습(이름·색·장비)은 바뀔 때만, 가만히 있으면 30초마다 생존 신호
   if(!mp.joined||!rtReady()) return;
   const t=Date.now(),pos={x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy,mv:player.moving},pk=JSON.stringify(pos);
   const look=myLook(),lk=JSON.stringify(look),D=online.rt.D;
-  if(lk!==mp.lookKey){mp.lookKey=lk;D.update(R('presence/'+online.user.uid),look)}
+  if(lk!==mp.lookKey){mp.lookKey=lk;D.update(myPres(),look)}
   if((pk!==mp.posKey&&t-mp.lastSend>300)||t-mp.lastSend>30000){
     mp.lastSend=t;mp.posKey=pk;
-    D.update(R('presence/'+online.user.uid),t-mp.lastBeat>30000?(mp.lastBeat=t,{...pos,...look,ts:D.serverTimestamp()}):pos);   // 30초마다 이름·모습도 같이
+    D.update(myPres(),t-mp.lastBeat>30000?(mp.lastBeat=t,{...pos,...look,ts:D.serverTimestamp()}):pos);   // 30초마다 이름·모습도 같이
   }
   for(const o of Object.values(mp.others)){o.x+=(o.tx-o.x)*0.25;o.y+=(o.ty-o.y)*0.25}
 }
