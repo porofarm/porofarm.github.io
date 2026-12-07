@@ -430,7 +430,7 @@ const hash2=(a,b)=>((Math.imul(a+101,73856093)^Math.imul(b+211,19349663))>>>0);
 
 /* ===== 시세: 한국시간 00시부터 4시간마다 모든 작물 가격이 바뀜 =====
    시간만으로 계산하므로 같은 시간대에는 누가 열어도 같은 시세가 나온다.
-   한 번 바뀔 때 작물마다 정해진 폭(vol: 당근 ±5%, 이후 작물마다 +2%p) 안에서만 오르내린다. 세 난수 평균(종 모양)이라 작은 변동이 흔하고 최대 폭은 드물다. */
+   한 번 바뀔 때 작물마다 정해진 폭(vol: 당근 ±5%, 이후 작물마다 +2%p) 안에서만 오르내린다. 어느 크기든 고르게 나오고, 약 20%는 최대 폭(±vol)으로 움직인다. */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 const seriesCache={};
@@ -438,8 +438,8 @@ function factorAt(crop,per){
   const d=Math.max(per,EPOCH_P);
   const s=seriesCache[crop.id]||(seriesCache[crop.id]=[1]);
   while(s.length<=d-EPOCH_P){
-    const prev=s[s.length-1],rng=mulberry32(hashStr(crop.id+':p'+(EPOCH_P+s.length))),b=(rng()+rng()+rng())/3*2-1;   // 종 모양: 작은 변동이 흔하고 최대 폭은 드묾
-    let u=b*crop.vol-(prev-1)*0.1;                    // 무작위 변동 + 기준가 쪽으로 당김
+    const prev=s[s.length-1],rng=mulberry32(hashStr(crop.id+':p'+(EPOCH_P+s.length))),b=Math.max(-1,Math.min(1,(2*rng()-1)*1.25));   // 고르게 + 약 20%는 최대 폭으로
+    let u=b*crop.vol-(prev-1)*0.08;                   // 무작위 변동 + 기준가 쪽으로 당김
     u=Math.max(-crop.vol,Math.min(crop.vol,u));       // 정해진 폭을 절대 넘지 않음
     u=Math.round(u*100)/100;                          // 1% 단위로 딱 떨어지게
     s.push(prev*(1+u));
