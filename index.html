@@ -2803,7 +2803,7 @@ function settleRace(){
   const apply=res=>{
     if(!state.race||state.race.h!==r.h||state.race.done) return;
     const m=MAYO_BY[r.pick],w=MAYO_BY[res.winner];
-    if(res.winner===r.pick){const pay=racePayOf(r);state.gold+=pay;toast(`🐶 ${w.name} 1등! ${won(pay)}골드를 땄어요!`);try{announce('mayo',`${w.name} ${won(pay)}`)}catch(e){}}
+    if(res.winner===r.pick){const pay=racePayOf(r);state.gold+=pay;toast(`🐶 ${w.name} 1등! ${won(pay)}골드를 땄어요!`);if((r.pick==='g'||r.pick==='b')&&pay>=5000){try{announce('mayo',`${w.name} ${won(pay)}`)}catch(e){}}}   // 초록·파랑 마요로 5,000골드 이상 땄을 때만 모두에게 공지
     else toast(`🐶 ${String(new Date(r.h*HOUR).getHours()).padStart(2,'0')}시 경주 1등은 ${w.name}... (내가 건 마요: ${m.name})`);
     state.race={...r,done:true,win:res.winner};save();refresh();
   };
@@ -2811,6 +2811,18 @@ function settleRace(){
   raceSettling=true;raceRand(r.h).then(res=>{raceSettling=false;if(res)apply(res.sim)}).catch(()=>{raceSettling=false});
 }
 setInterval(()=>{if(state.created&&state.race&&!state.race.done)settleRace()},5000);
+/* 경마 시스템 공지: 매 정각 10분 전 출발 알림, 경주가 끝나면(출발 45초 뒤) 결과 알림 — 각자 화면에서 같은 시각에 띄움 */
+let raceNewsPre=-1,raceNewsRes=-1;
+setInterval(()=>{
+  if(!state.created) return;const t=now(),h=raceNextH(),start=h*HOUR;
+  const hh=x=>String(new Date(x*HOUR).getHours()).padStart(2,'0');
+  if(t>=start-600000&&t<start-480000&&raceNewsPre!==h){raceNewsPre=h;showNews(`🐶 경마요장: ${hh(h)}시 마요 경주 10분 전! 마요맘에게 걸 수 있어요 (출발 10초 전 마감)`)}
+  const last=h-1,end=last*HOUR+RACE_SETTLE_MS;
+  if(t>=end&&t<end+600000&&raceNewsRes!==last){
+    const m=raceMem[last];if(!m){raceRand(last);return}
+    raceNewsRes=last;const o=m.sim.order.map(id=>MAYO_BY[id].name);showNews(`🏁 ${hh(last)}시 마요 경주 결과: 1등 ${o[0]}!`);
+  }
+},1000);
 setInterval(()=>{   // 간식이 없어진 경주에 예전 화면에서 사 둔 간식은 골드로 돌려줌
   const sk=state.snack;if(!state.created||!sk||sk.h<ODDS_FROM_H) return;
   const n=snackTotal(sk);state.snack=null;if(n>0){state.gold+=n*SNACK_PRICE;toast(`마요 간식이 없어져서 산 간식 ${n}개 값 ${won(n*SNACK_PRICE)}골드를 돌려드렸어요`)}save();refresh();
@@ -4641,11 +4653,18 @@ function mailWatch(){   // 내 번호·전체 우편을 실시간으로 받아 �
   const {db,F}=online.api;mailFor=key;
   try{
     mailUnsub=F.onSnapshot(F.query(F.collection(db,'mail'),F.where('to','in',[key,'*'])),snap=>{
-      mailList=snap.docs.map(d=>({id:d.id,...mailClean(d.data())})).sort((a,b)=>b.ts-a.ts);mailMark();if(mailBoxEl)renderMail();
+      mailList=snap.docs.map(d=>({id:d.id,...mailClean(d.data())})).sort((a,b)=>b.ts-a.ts);mailMark();if(mailBoxEl)renderMail();mailCleanup();
     },e=>{console.error(e);mailUnsub=null;mailFor=''});
   }catch(e){console.error(e);mailUnsub=null;mailFor=''}
 }
 setInterval(()=>{mailWatch();mailMark()},5000);
+const mailDelTried={};
+function mailCleanup(){   // 받은 개인 우편은 서버에서 지움 (구글 로그인했을 때만 가능, 실패하면 1분 뒤 다시)
+  if(!online.user||!online.api||!online.cloudChecked) return;const {db,F}=online.api,t=Date.now();
+  for(const m of mailList){if(m.to==='*'||!state.mailGot.includes(m.id))continue;if(mailDelTried[m.id]&&t-mailDelTried[m.id]<60000)continue;mailDelTried[m.id]=t;
+    F.deleteDoc(F.doc(db,'mail',m.id)).catch(()=>{})}
+}
+setInterval(()=>{if(mailList.length)mailCleanup()},15000);
 function mailMark(){
   const has=mailPending().length>0;
   $('menuBtn').classList.toggle('hasMail',has);const t=$('tabbtn-sys');if(t)t.classList.toggle('hasMail',has);
@@ -4670,11 +4689,11 @@ function renderMail(){
   else if(!pend.length) box.append(el('div',{class:'small',text:'새 우편이 없어요.'}));
   for(const m of pend){
     const b=el('button',{class:'btn on',type:'button',text:'받기'});
-    b.addEventListener('click',()=>{if(mailTake(m)){save();pushOnline(true);refresh();renderMail();mailMark();toast(`우편을 받았어요! ${mailGiftText(m)||''}`)}});
+    b.addEventListener('click',()=>{if(mailTake(m)){save();pushOnline(true);setTimeout(mailCleanup,3000);refresh();renderMail();mailMark();toast(`우편을 받았어요! ${mailGiftText(m)||''}`)}});
     const d=new Date(m.exp);
     box.append(el('div',{class:'mailrow'},el('div',{class:'small',text:`✉️ ${m.from} · ${m.to==='*'?'모두에게':'나에게'} · ${d.getMonth()+1}/${d.getDate()}까지`}),m.msg?el('div',{class:'mailmsg',text:m.msg}):'',el('div',{class:'mailgift',text:mailGiftText(m)||'(선물 없음)'}),b));
   }
-  if(pend.length>1){const all=el('button',{class:'btn',type:'button',text:'모두 받기'});all.addEventListener('click',()=>{let n=0;for(const m of pend)if(mailTake(m))n++;if(n){save();pushOnline(true);refresh();renderMail();mailMark();toast(`우편 ${n}통을 모두 받았어요!`)}});box.append(all)}
+  if(pend.length>1){const all=el('button',{class:'btn',type:'button',text:'모두 받기'});all.addEventListener('click',()=>{let n=0;for(const m of pend)if(mailTake(m))n++;if(n){save();pushOnline(true);setTimeout(mailCleanup,3000);refresh();renderMail();mailMark();toast(`우편 ${n}통을 모두 받았어요!`)}});box.append(all)}
   if(mailAdmEl) renderMailAdm();
 }
 /* ----- 운영자: 우편 보내기 ----- */
@@ -4702,7 +4721,7 @@ function renderMailAdm(){
   const who=userList&&!D.all?userList.find(x=>x.no===D.to):null;
   box.append(el('div',{},to,who?el('span',{class:'small',text:` → ${who.name}`}):''),el('label',{class:'small'},all,document.createTextNode(' 모든 플레이어에게 (지금까지 만든 캐릭터만 받아요)')),el('div',{},gold),el('div',{class:'row'},sel,qty,add),list,msg,el('div',{class:'small'},document.createTextNode('받을 수 있는 기간 '),days,document.createTextNode('일')),send);
   // 보낸 우편 (최근 20통)
-  const sent=el('div',{style:'margin-top:10px'},el('div',{class:'small',text:'보낸 우편 (최근 20통) — 지우면 아직 안 받은 사람은 못 받아요'}));
+  const sent=el('div',{style:'margin-top:10px'},el('div',{class:'small',text:'보낸 우편 (아직 안 받은 개인 우편 · 기간 남은 전체 우편) — 지우면 아직 안 받은 사람은 못 받아요. 개인 우편은 받으면 자동으로 사라져요'}));
   for(const m of mailAdmList){const del=el('button',{class:'btn',type:'button',text:'지우기'});del.addEventListener('click',async()=>{if(del.dataset.arm!=='1'){del.dataset.arm='1';del.textContent='정말 지우기';setTimeout(()=>{del.dataset.arm='';del.textContent='지우기'},3000);return}try{await online.api.F.deleteDoc(online.api.F.doc(online.api.db,'mail',m.id));toast('우편을 지웠어요')}catch(e){console.error(e);toast('지우지 못했어요 (권한 확인)')}});
     const d=new Date(m.ts);sent.append(el('div',{class:'row'},el('div',{class:'grow small',text:`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} → ${m.to==='*'?'전체':m.to} · ${mailGiftText(m)||'선물 없음'}${m.msg?` · "${m.msg.slice(0,20)}"`:''}`}),del))}
   box.append(sent);
@@ -4765,7 +4784,7 @@ function userListEl(){
 function mailAdmWatch(){
   if(mailAdmUnsub||!online.user||online.status!=='ready') return;
   const {db,F}=online.api;
-  try{mailAdmUnsub=F.onSnapshot(F.query(F.collection(db,'mail'),F.orderBy('ts','desc'),F.limit(20)),snap=>{mailAdmList=snap.docs.map(d=>({id:d.id,...mailClean(d.data())}));if(mailAdmEl){delete mailAdmEl.dataset.built;renderMailAdm()}},e=>{console.error(e);mailAdmUnsub=null})}catch(e){console.error(e)}
+  try{mailAdmUnsub=F.onSnapshot(F.query(F.collection(db,'mail'),F.orderBy('ts','desc'),F.limit(50)),snap=>{const t=Date.now(),all=snap.docs.map(d=>({id:d.id,...mailClean(d.data())}));mailAdmList=all.filter(m=>m.exp>t);for(const m of all)if(m.exp<=t)F.deleteDoc(F.doc(db,'mail',m.id)).catch(()=>{});   /* 기간 지난 우편은 목록에서 빼고 서버에서도 지움 */if(mailAdmEl){delete mailAdmEl.dataset.built;renderMailAdm()}},e=>{console.error(e);mailAdmUnsub=null})}catch(e){console.error(e)}
 }
 async function mailSend(btn){
   const D=mailDraft;
