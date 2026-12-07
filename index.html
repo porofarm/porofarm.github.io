@@ -404,6 +404,14 @@ const FTIER=[
 const ROD_PRICE=500,BAIT_PACK=10,BAIT_PACK_PRICE=50,DEX_REWARD=10000;
 // 낚싯대 강화 (대장간): zone = 초록 칸 넓이 배수, luck = 고급 이상 물고기가 물 확률 배수
 const ROD_LV=[{zone:1,luck:1},{price:2000,zone:1.15,luck:1.3},{price:6000,zone:1.3,luck:1.7},{price:15000,zone:1.5,luck:2.2}];
+const MAYO=[
+  {id:'r',name:'빨강 마요',col:'#e8394f',lt:'#ff8a96'},
+  {id:'o',name:'주황 마요',col:'#ff8a1f',lt:'#ffc07a'},
+  {id:'y',name:'노랑 마요',col:'#f2c230',lt:'#ffe68a'},
+  {id:'g',name:'초록 마요',col:'#3fa34d',lt:'#8fdc9a'},
+  {id:'b',name:'파랑 마요',col:'#3f7fd8',lt:'#9cc4ff'}
+];
+const MAYO_BY=Object.fromEntries(MAYO.map(m=>[m.id,m]));
 function freshState(){
   return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,
     colors:{...DEFAULT_COLORS},
@@ -411,7 +419,7 @@ function freshState(){
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
     crops:Object.fromEntries(CROPS.map(c=>[c.id,0])),
     can:{level:1,water:0},
-    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),fieldLv:0,rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false};
+    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),fieldLv:0,rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,race:null};
 }
 function load(){
   const base=freshState();
@@ -446,7 +454,7 @@ function load(){
     if(s.can&&Number.isFinite(s.can.level)){base.can.level=Math.max(1,Math.min(CAN_LEVELS.length,s.can.level));base.can.water=Math.max(0,Math.min(canCap(base.can.level),s.can.water|0))}
     const used=base.plots.reduce((m,p,i)=>p?i+1:m,0);
     base.fieldLv=Math.max(0,Math.min(2,s.fieldLv|0));
-    base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;base.bait=Math.max(0,Math.min(9999,s.bait|0));
+    base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick])base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};base.bait=Math.max(0,Math.min(9999,s.bait|0));
     if(s.fish&&typeof s.fish==='object')for(const k in s.fish)if(FISH_BY[k])base.fish[k]=Math.max(0,s.fish[k]|0);
     if(s.fishDex&&typeof s.fishDex==='object')for(const k in s.fishDex)if(FISH_BY[k])base.fishDex[k]=1;
     base.plotsOwned=Math.min(PLOT_COUNT,Math.max(START_PLOTS,Number.isFinite(s.plotsOwned)?s.plotsOwned:0,used));
@@ -468,7 +476,7 @@ function applyTestGear(){if(TEST_ALL_GEAR) for(const g of GEAR){if(!state.owned[
 applyTestGear();
 function save(){state.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
   if(typeof online!=='undefined'&&online){
-    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
+    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
     if(sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);
   }}
 
@@ -867,13 +875,13 @@ function buildGround(map=MAP,opts={}){
   const c=mkCanvas(WORLD_W,WORLD_H),x=c.getContext('2d'),img=x.createImageData(WORLD_W,WORLD_H),d=img.data;
   const kind=new Uint8Array(WORLD_W*WORLD_H);   // 0 풀, 1 흙길, 2 밭
   const GR={dk:'#dfe7f2',base:'#eaf0f8',lt:'#f6f9fd',rim:'#c3d0e2'},DR={dk:'#a8978a',base:'#b9aa9c',lt:'#c9bcae',rim:'#8f7f72'};   // 눈밭 / 다져진 눈길
-  const isPath=ch=>ch==='p'||ch==='G'||ch==='D'||ch==='Q'||ch==='E';
+  const isPath=ch=>ch==='p'||ch==='G'||ch==='D'||ch==='Q'||ch==='E'||ch==='Z';
   const grassy=(tx,ty)=>{const ch=tAt(tx,ty);return !isPath(ch)};
   for(let py=0;py<WORLD_H;py++)for(let px=0;px<WORLD_W;px++){
     const tx=Math.floor(px/TILE),ty=Math.floor(py/TILE),lx=px%TILE,ly=py%TILE,ch=map[ty][tx];
     const n=vnoise(px,py,9,1)*.65+vnoise(px,py,3.5,2)*.35;
     let col=n<.36?GR.dk:n<.64?GR.base:GR.lt,k=0;
-    if(ch==='p'||ch==='G'||ch==='Q'||ch==='E'){
+    if(ch==='p'||ch==='G'||ch==='Q'||ch==='E'||ch==='Z'){
       let best=99;
       const E=(dist,along,sid)=>{const e=2+(hash3(Math.floor(along/3),sid,7)<.5?0:1);best=Math.min(best,dist-e)};
       const L=grassy(tx-1,ty),R=grassy(tx+1,ty),U=grassy(tx,ty-1),Dn=grassy(tx,ty+1);
@@ -1097,10 +1105,10 @@ const VMAP=[
   "T...p.y..hh..y.p.o.T",
   "T...p333....444p...T",
   "T...p333.L..444p.y.T",
-  "T...p3c3....4d4p...T",
+  "T...p3c3.K..4d4p...T",
   "T...pppppppppppp...T",
-  "T.......B.hh...B...T",
-  "TTTTTTTTTTTTTTTTTTTT"
+  "T.......Bphh...B...T",
+  "TTTTTTTTTZTTTTTTTTTT"
 ];
 const BUILDINGS={
   shop: {name:'상점',door:'a',x:3,y:2},
@@ -1209,6 +1217,8 @@ function buildVillageScene(){
     else if(ch==='X') add(base,X,XT,X+12-16,base-XT.height+1);
     else if(ch==='G') add(base,X,VGATE,X-4,base-48);
     else if(ch==='E') add(base,X,GATE_IMG,X-4,base-48);
+    else if(ch==='Z') add(base,X,makeArch(),X-4,base-48);
+    else if(ch==='K') add(base,X,makeMayoSign(),X-11,base-36);
     else if(ch==='h'&&VMAP[ty][tx-1]!=='h') add(base,X,BENCH,X-1,base-23);
     else if(ch==='y') add(base,X,PLANTER,X+1,base-25);
     else if(ch==='o') add(base,X,SNOWMAN,X+1,base-35);
@@ -1220,7 +1230,7 @@ function buildVillageScene(){
     x.fillStyle='rgba(70,90,140,.2)';for(const b of Object.values(BUILDINGS)) x.fillRect(b.x*TILE+4,(b.y+3)*TILE,72,4);
     for(let ty=0;ty<MAP_H;ty++)for(let tx=0;tx<MAP_W;tx++){const ch=VMAP[ty][tx];if(ch==='X')shadow(tx*TILE+15,(ty+1)*TILE-3,14,4);if('yo'.includes(ch))shadow(tx*TILE+12,(ty+1)*TILE-2,9,3);if(ch==='h'&&VMAP[ty][tx-1]!=='h')shadow(tx*TILE+24,(ty+1)*TILE-2,22,3);if(ch==='L')shadow(tx*TILE+14,(ty+1)*TILE-2,5,2)}
   }});
-  return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','d','L','X','Q','V','U','h','y','o','r','w'])};
+  return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','d','L','X','Q','V','U','h','y','o','r','w','K'])};
 }
 const SCENES={farm:{id:'farm',map:MAP,ground:GROUND,objects:OBJECTS,solid:SOLID},village:null};
 cur=SCENES.farm;
@@ -1741,6 +1751,7 @@ const ARC_GAMES={
 const ARC_BY=Object.fromEntries(Object.values(ARC_GAMES).map(g=>[g.id,g]));
 ARC_BY.shell={id:'shell',name:'푸른달의 야바위',fee:300,daily:3};
 ARC_BY.fish={id:'fish',name:'바다 낚시',fee:0,daily:99999};
+ARC_BY.race={id:'race',name:'마요 경마',fee:0,daily:99999};
 function buildArcadeInterior(){
   const M=ARCADE_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
@@ -1848,6 +1859,7 @@ function arcIntro(){
   if(id==='slot'){slotIntro();return}
   if(id==='shell'){arcStart('shell');return}
   if(id==='fish'){fishIntro();return}
+  if(id==='race'){raceIntro();return}
   const left=arcLeft(id);
   arcSet(`${ARC_RULES[id]}\n오늘 남은 판: ${left}/${arcMax(id)}`,[
     left>0?arcBtn(`시작하기 (${won(g.fee)}골드)`,()=>arcStart(id),'btn on'):arcBtn('오늘은 다 했어요 (내일 00시 초기화)',()=>{},'btn'),
@@ -2161,6 +2173,7 @@ const NEWS_TPL={
   memPerfect:(n,v)=>`${n}님이 짝 맞추기를 실수 없이 ${v}초 남기고 클리어!`,
   enhMax:(n,v)=>`${n}님의 ${v} 최고 강화 성공!`,
   fish:(n,v)=>`${n}님이 바다에서 ${v}을(를) 낚았어요!`,
+  mayo:(n,v)=>`${n}님이 마요 경마에서 ${v}로 ${won(RACE_WIN)}골드를 땄어요!`,
   dexDone:(n,v)=>`${n}님이 물고기 도감 ${v}을 모두 채웠어요!`
 };
 let newsSeen=null;
@@ -2281,7 +2294,7 @@ function buildBeachScene(){
   for(let tx=0;tx<cols;tx++){if(M[7][tx]!=='k')continue;const ox=tx*TILE,oy=7*TILE;P('#5a3a24',ox,oy+2,TILE,TILE-4);for(let i=0;i<TILE;i+=6){P('#9a6a40',ox+i,oy+3,5,TILE-6);P('#b07a48',ox+i,oy+3,5,1)}P('#3a2418',ox,oy+TILE-3,TILE,2);P('#4a2e1c',ox+2,oy+TILE-1,3,4);P('#4a2e1c',ox+TILE-5,oy+TILE-1,3,4);P('#ffffff',ox+1,oy+3,4,1)}
   const objs=[],add=(base,X,im,dx,dy)=>objs.push({base,x:X,draw:cx=>cx.drawImage(im,dx,dy)});
   // 물결 반짝임 (움직임)
-  objs.push({base:-1e9,x:0,draw:cx=>{const t=performance.now()/1000;cx.fillStyle='rgba(255,255,255,.55)';for(let k=0;k<water.length;k+=3){const [a,b]=water[k];if(Math.sin(t*1.6+a*.13+b*.07)>.82)cx.fillRect(a+Math.round(Math.sin(t+b)*2),b,3,1)}}});
+  objs.push({base:-1e9,x:0,always:true,draw:cx=>{const t=performance.now()/1000;cx.fillStyle='rgba(255,255,255,.55)';for(let k=0;k<water.length;k+=3){const [a,b]=water[k];if(Math.sin(t*1.6+a*.13+b*.07)>.82)cx.fillRect(a+Math.round(Math.sin(t+b)*2),b,3,1)}}});
   const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   const hut=makeBuilding({roof:['#2f6e7a','#3f8f9a','#5fb0ba'],wall:'#c9a878',trim:'#6b4a2e',door:'#3f7f8a',awning:'#e8394f',icon:fishArt('mackerel')});
   add(4*TILE,3*TILE,hut,3*TILE-7,4*TILE-97);
@@ -2460,6 +2473,305 @@ function fishDrawSea(g,ts){
   x.font='bold 12px sans-serif';x.textAlign='center';for(const p of g.pops){const a=(ts-p.t)/700;if(a>1)continue;x.fillStyle=p.s==='좋아요!'?'#7fe8a0':'#ffd84d';x.fillText(p.s,AW/2,100-a*14)}
 }
 
+
+/* ===================== 마요 경마장 · 마요맘 ===================== */
+const RACE_BET=500,RACE_WIN=3000,RACE_CLOSE_MS=10000,RACE_MAX_S=40,RACE_SETTLE_MS=45000,HOUR=3600000;
+// 결과는 누구도 미리 알 수 없는 공개 난수(drand quicknet, 3초마다 새로 나옴)로 정해요. 경주 시각의 난수 = 모두에게 같은 결과
+const DRAND_CHAIN='52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971',DRAND_GEN=1692803367,DRAND_PERIOD=3;
+const DRAND_HOSTS=['https://api.drand.sh','https://api2.drand.sh','https://api3.drand.sh','https://drand.cloudflare.com'];
+const RACE_RAND_KEY='poro_race_rand_v1';
+const raceMem={};   // h -> {hex, sim}
+function raceRound(h){return Math.floor((h*3600-DRAND_GEN)/DRAND_PERIOD)+1}
+const raceFetching={},raceFail={};
+async function raceRand(h){
+  if(raceMem[h]) return raceMem[h];
+  try{const c=JSON.parse(localStorage.getItem(RACE_RAND_KEY)||'{}');if(typeof c[h]==='string'&&/^[0-9a-f]{64}$/.test(c[h])){raceMem[h]={hex:c[h],sim:raceSim(c[h])};return raceMem[h]}}catch(_){}
+  if(now()<h*HOUR) return null;
+  if(raceFetching[h]) return raceFetching[h];
+  if(raceFail[h]&&Date.now()-raceFail[h]<15000) return null;   // 실패하면 15초 뒤에 다시
+  raceFetching[h]=(async()=>{
+    const round=raceRound(h);
+    for(const host of DRAND_HOSTS){
+      try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),6000);
+        const r=await fetch(`${host}/${DRAND_CHAIN}/public/${round}`,{signal:ac.signal,cache:'force-cache'});clearTimeout(to);
+        if(!r.ok) continue;const j=await r.json();
+        if(j&&j.round===round&&/^[0-9a-f]{64}$/.test(j.randomness)){
+          raceMem[h]={hex:j.randomness,sim:raceSim(j.randomness)};
+          try{const c=JSON.parse(localStorage.getItem(RACE_RAND_KEY)||'{}');c[h]=j.randomness;const ks=Object.keys(c).map(Number).sort((a,b)=>b-a);for(const k of ks.slice(48))delete c[k];localStorage.setItem(RACE_RAND_KEY,JSON.stringify(c))}catch(_){}
+          return raceMem[h];
+        }
+      }catch(_){}
+    }
+    raceFail[h]=Date.now();return null;
+  })();
+  const res=await raceFetching[h];delete raceFetching[h];return res;
+}
+function raceSim(hex){   // 난수로 경주 전체를 미리 계산: 0.1초마다 다섯 마리 위치
+  let a=parseInt(hex.slice(0,8),16)>>>0,b=parseInt(hex.slice(8,16),16)>>>0,c=parseInt(hex.slice(16,24),16)>>>0,d=parseInt(hex.slice(24,32),16)>>>0;
+  const rnd=()=>{a>>>=0;b>>>=0;c>>>=0;d>>>=0;let t=(a+b)|0;a=b^(b>>>9);b=(c+(c<<3))|0;c=(c<<21)|(c>>>11);d=(d+1)|0;t=(t+d)|0;c=(c+t)|0;return (t>>>0)/4294967296};
+  for(let i=0;i<20;i++)rnd();
+  const n=MAYO.length,pos=Array(n).fill(0),spd=Array(n).fill(.04),tgt=Array(n).fill(.04),sniff=Array(n).fill(0),fin=Array(n).fill(null),frames=[];let winner=-1;
+  for(let k=0;k<=RACE_MAX_S*10;k++){
+    if(k%10===0)for(let i=0;i<n;i++){tgt[i]=.03+rnd()*.022;if(rnd()<.05)sniff[i]=10}   // 1초마다 새 속도, 가끔 냄새 맡느라 멈춤
+    const row=[];
+    for(let i=0;i<n;i++){
+      if(fin[i]===null){
+        if(sniff[i]>0){sniff[i]--;spd[i]*=.6}else spd[i]+=(tgt[i]-spd[i])*.25;
+        pos[i]+=spd[i]/10;
+        if(pos[i]>=1){fin[i]=k-(pos[i]-1)/(spd[i]/10);if(winner<0||fin[i]<fin[winner])winner=i}
+      }
+      row.push(Math.min(1.08,pos[i]),sniff[i]>0?1:0);
+    }
+    frames.push(row);
+    if(fin.every(f=>f!==null)) break;
+  }
+  if(winner<0){let best=0;for(let i=1;i<n;i++)if(pos[i]>pos[best])best=i;winner=best}
+  const order=[...Array(n).keys()].sort((x,y)=>(fin[x]??1e9)-(fin[y]??1e9)||pos[y]-pos[x]);
+  return {frames,winner:MAYO[winner].id,order:order.map(i=>MAYO[i].id)};
+}
+const raceNextH=()=>Math.floor(now()/HOUR)+1;
+function raceBetOpen(){return now()<raceNextH()*HOUR-RACE_CLOSE_MS}
+function placeRaceBet(id){
+  const h=raceNextH(),m=MAYO_BY[id];if(!m) return;
+  if(state.race&&!state.race.done&&state.race.h>=h){toast('이번 경주에는 이미 걸었어요');return}
+  if(!raceBetOpen()){toast('곧 출발이라 지금은 걸 수 없어요');return}
+  if(state.gold<RACE_BET){toast(`골드가 부족해요 (${won(RACE_BET)}골드 필요)`);return}
+  settleRace();if(state.race&&!state.race.done){toast('지난 경주 결과를 확인하는 중이에요. 잠시 뒤 다시 해 주세요');return}
+  state.gold-=RACE_BET;state.race={h,pick:id,done:false};save();refresh();
+  toast(`${m.name}에게 ${won(RACE_BET)}골드! ${String(new Date(h*HOUR).getHours()).padStart(2,'0')}시 경주에서 1등 하면 ${won(RACE_WIN)}골드!`);
+}
+function cancelRaceBet(quiet){   // 출발 10초 전까지는 취소하고 골드를 돌려받을 수 있음
+  const r=state.race,h=raceNextH();
+  if(!r||r.done||r.h!==h){if(!quiet)toast('취소할 내기가 없어요');return false}
+  if(!raceBetOpen()){toast('출발 10초 전부터는 취소할 수 없어요');return false}
+  state.gold+=RACE_BET;state.race=null;save();refresh();if(!quiet)toast(`${MAYO_BY[r.pick].name}에게 건 ${won(RACE_BET)}골드를 돌려받았어요`);return true;
+}
+let raceSettling=false;
+function settleRace(){
+  const r=state.race;if(!r||r.done||raceSettling) return;
+  if(now()<r.h*HOUR+RACE_SETTLE_MS) return;
+  const cached=raceMem[r.h];
+  const apply=res=>{
+    if(!state.race||state.race.h!==r.h||state.race.done) return;
+    const m=MAYO_BY[r.pick],w=MAYO_BY[res.winner];
+    if(res.winner===r.pick){state.gold+=RACE_WIN;toast(`🐶 ${w.name} 1등! ${won(RACE_WIN)}골드를 땄어요!`);try{announce('mayo',w.name)}catch(e){}}
+    else toast(`🐶 ${String(new Date(r.h*HOUR).getHours()).padStart(2,'0')}시 경주 1등은 ${w.name}... (내가 건 마요: ${m.name})`);
+    state.race={h:r.h,pick:r.pick,done:true,win:res.winner};save();refresh();
+  };
+  if(cached){apply(cached.sim);return}
+  raceSettling=true;raceRand(r.h).then(res=>{raceSettling=false;if(res)apply(res.sim)}).catch(()=>{raceSettling=false});
+}
+setInterval(()=>{if(state.created&&state.race&&!state.race.done)settleRace()},5000);
+
+/* ----- 마요 그림 ----- */
+function makeMayo(m,frame){
+  const c=mkCanvas(18,14),q=c.getContext('2d'),P=(col,x,y,w=1,h=1)=>{q.fillStyle=col;q.fillRect(x,y,w,h)};
+  const W='#fffaf2',S='#e8dccb',K='#2b2230';
+  P(W,3,5,10,5);P(S,3,9,10,1);                      // 몸
+  P(W,11,2,6,6);P(S,11,7,6,1);                       // 머리
+  P(m.col,11,1,2,4);P(m.col,15,1,2,3);               // 귀(색)
+  P(K,15,4);P(K,17,5);P('#ff9db4',16,6);             // 눈·코·혀
+  P(m.col,10,6,2,4);P(m.lt,10,6,1,4);                // 목도리
+  P(m.col,5,5,4,1);                                  // 등 번호판
+  P(W,1,frame?4:5,2,2);                              // 꼬리
+  if(frame){P(W,4,10,2,3);P(W,10,10,2,2);P(W,6,10,2,2);P(W,12,10,2,3)}else{P(W,3,10,2,3);P(W,8,10,2,3);P(W,11,10,2,3)}
+  return addOutline(c,.6);
+}
+const MAYO_IMG={};const mayoImg=(id,f)=>MAYO_IMG[id+f]||(MAYO_IMG[id+f]=makeMayo(MAYO_BY[id],f));
+function makeMayoMom(){
+  return strSprite([
+    "....HHHHHHHH....",
+    "...HHHHHHHHHH...",
+    "..HHFFFFFFFFHH..",
+    "..HFFeFFFFeFFH..",
+    "..HFFFFFFFFFFH..",
+    "..HFFpFmmFpFFH..",
+    "...HFFFFFFFFH...",
+    "...HHAAAAAAHH...",
+    "..AAAAAWWAAAAA..",
+    "..FAAAWDDWAAAF..",
+    "..FAAAAWWAAAAF..",
+    "...AAAAAAAAAA...",
+    "...AAAAAAAAAA...",
+    "....LL....LL....",
+    "....bb....bb...."
+  ],{H:'#6b3a2a',F:'#f6d2b0',e:'#2b2230',p:'#ff9db4',m:'#c0504a',A:'#ff9db4',W:'#ffffff',D:'#6b3a2a',L:'#5a4a6a',b:'#3a2a30'});
+}
+let _momImg=null;const MOM_IMG=()=>_momImg||(_momImg=makeMayoMom());
+function makeMayoSign(){   // 마을 → 경마요장 표지판
+  const c=mkCanvas(46,36),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  R('#5a3a24',21,16,4,20);R('#7a5434',21,16,1,20);
+  R('#c07a8a',1,2,44,17);R('#ffe6ef',2,3,42,15);R('#ff9db4',2,3,42,2);R('#ffffff',1,0,44,3);
+  x.fillStyle='#8a3048';x.font='bold 10px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('경마요장',23,12);
+  R('#8a3048',41,20,3,5);R('#8a3048',39,24,7,2);R('#8a3048',40,26,5,1);R('#8a3048',41,27,3,1);   // 아래 화살표
+  return addOutline(c,.65);
+}
+function makeArch(){
+  const c=mkCanvas(32,50),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  for(const a of [3,24]){R('#8a5a32',a,10,5,38);R('#a8713f',a,10,1,38);R('#664024',a+4,10,1,38)}
+  R('#7a4a2a',1,3,30,4);R('#ffffff',1,1,30,3);R('#a8713f',0,7,32,5);R('#cf9558',0,7,32,1);
+  R('#6b6b6b',10,12,1,3);R('#6b6b6b',21,12,1,3);R('#ffe6ef',8,15,16,10);R('#ff9db4',8,15,16,1);R('#c07a8a',8,24,16,1);
+  for(const [a,b] of [[11,17],[14,16],[17,16],[20,17]])R('#6b3a2a',a,b,2,2);R('#6b3a2a',13,20,6,3);   // 발바닥
+  return addOutline(c,.65);
+}
+
+/* ----- 경마장 지도 -----  N 마을로, Y 마요맘, C 접수대, M 경주판, u 안내판, # 울타리, L 경주로, h 벤치, y 화분, o 눈사람 */
+const TRACK_MAP=[
+  "TTTTTTTTTNTTTTTTTTTT",
+  "T...Y....p.....u...T",
+  "T..CCC...p...MM....T",
+  "T........p.........T",
+  "T##################T",
+  "TLLLLLLLLLLLLLLLLLLT",
+  "TLLLLLLLLLLLLLLLLLLT",
+  "TLLLLLLLLLLLLLLLLLLT",
+  "TLLLLLLLLLLLLLLLLLLT",
+  "TLLLLLLLLLLLLLLLLLLT",
+  "T##################T",
+  "T..hh....hh....hh..T",
+  "T..................T",
+  "T.y.....y.....y..o.T",
+  "T..................T",
+  "TTTTTTTTTTTTTTTTTTTT"
+];
+const LANE_Y0=5,LANE_X0=1*TILE+6,LANE_X1=18*TILE+4;
+function buildTrackScene(){
+  const M=TRACK_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
+  const c=mkCanvas(W,H),x=c.getContext('2d'),img=x.createImageData(W,H),d=img.data;
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){
+    const tx=Math.floor(px/TILE),ty=Math.floor(py/TILE),ch=M[ty][tx],n=vnoise(px,py,9,1)*.65+vnoise(px,py,3.5,2)*.35;let col;
+    if(ch==='L'){const ly=py-LANE_Y0*TILE;col=n<.4?'#b07a48':n<.75?'#bb8452':'#c48e5c';if(ly%TILE===0)col='#f4f8fd';if(hash3(px,py,71)<.03)col='#8f603a'}
+    else if(ch==='p'||ch==='N'){col=n<.5?'#c9bcae':'#bfb1a2'}
+    else col=n<.36?'#dfe7f2':n<.64?'#eaf0f8':'#f6f9fd';
+    const [r,g,b]=hex2rgb(col),o=(py*W+px)*4;d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=255;
+  }
+  x.putImageData(img,0,0);
+  const P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  // 출발대·결승선
+  for(let i=0;i<5;i++){const y=(LANE_Y0+i)*TILE;P('#5a6170',TILE+1,y+1,4,TILE-1);P('#8a909c',TILE+1,y+1,1,TILE-1)}
+  for(let y=LANE_Y0*TILE;y<(LANE_Y0+5)*TILE;y+=3)for(let k=0;k<2;k++)P(((y/3|0)+k)%2?'#ffffff':'#2b2230',LANE_X1+k*3,y,3,3);
+  // 울타리(흰 난간)
+  for(const ty of [4,10]){const y=ty*TILE;for(let px=TILE;px<19*TILE;px++){P('#ffffff',px,y+8,1,3);P('#ffffff',px,y+15,1,2);P('#c3d0e2',px,y+11,1,1)}for(let px=TILE+2;px<19*TILE;px+=12){P('#8a5a32',px,y+5,3,15);P('#ffffff',px,y+4,3,2)}}
+  const objs=[],add=(base,X,im,dx,dy)=>objs.push({base,x:X,draw:cx=>cx.drawImage(im,dx,dy)}),R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
+  const counter=(()=>{const CW=3*TILE+2,cv=mkCanvas(CW,30),q=cv.getContext('2d');R2(q,'#c07a8a',1,8,CW-2,20);for(let i=4;i<CW-6;i+=24)R2(q,'#e8a0b0',i,11,20,14);R2(q,'#fff3f6',0,3,CW,6);R2(q,'#ff9db4',0,3,CW,1);R2(q,'#c9a24a',1,27,CW-2,2);
+    q.drawImage(mayoImg('r',0),6,-9);q.drawImage(mayoImg('b',1),46,-9);return addOutline(cv,.6)})();
+  const board=(()=>{const cv=mkCanvas(2*TILE,40),q=cv.getContext('2d');R2(q,'#5a3a24',6,22,3,18);R2(q,'#5a3a24',2*TILE-9,22,3,18);R2(q,'#2a3040',1,1,2*TILE-2,24);R2(q,'#c9a24a',1,1,2*TILE-2,2);
+    MAYO.forEach((m,i)=>{R2(q,m.col,5,5+i*4,4,3);R2(q,'#8a909c',11,6+i*4,30*(1-i*.15),1)});R2(q,'#ffffff',0,0,2*TILE,1);return addOutline(cv,.6)})();
+  const sign=(()=>{const cv=mkCanvas(24,28),q=cv.getContext('2d');R2(q,'#5a3a24',11,12,3,15);R2(q,'#ffe6ef',1,1,22,13);R2(q,'#ff9db4',1,1,22,2);q.drawImage(mayoImg('y',0),3,1);return addOutline(cv,.6)})();
+  const BENCH=makeBench(),PLANTER=makePlanter(),SNOWMAN=makeSnowman();
+  add(3*TILE,3*TILE,counter,3*TILE-1,3*TILE-28);
+  add(3*TILE,13*TILE,board,13*TILE,3*TILE-40);
+  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],base=(ty+1)*TILE,X=tx*TILE;
+    if(ch==='T'){const tr=TREES[Math.floor(hash3(tx,ty,72)*TREES.length)];add(base,X,tr.img,X+12-tr.ax,base-tr.ay)}
+    else if(ch==='h'&&M[ty][tx-1]!=='h') add(base,X,BENCH,X-1,base-23);
+    else if(ch==='y') add(base,X,PLANTER,X+1,base-25);
+    else if(ch==='o') add(base,X,SNOWMAN,X+1,base-35);
+    else if(ch==='u') add(base,X,sign,X,base-28);
+    else if(ch==='N') add(base,X,makeArch(),X-4,base-48);
+  }
+  const mom=MOM_IMG();
+  objs.push({base:2*TILE,x:4*TILE,draw:cx=>{const bob=Math.floor(performance.now()/500)%2;cx.drawImage(mom,4*TILE+12-Math.floor(mom.width/2),2*TILE-2-mom.height-bob)}});
+  // 경주로 위의 마요들 (모두에게 같은 경주)
+  MAYO.forEach((m,i)=>{const ly=LANE_Y0+i;objs.push({base:(ly+1)*TILE-1,x:0,always:true,draw:cx=>{
+    const st=raceState(),tnow=performance.now();let p=0,sn=0,run=false;
+    if(st.mode==='race'&&st.sim){const fr=st.sim.frames[Math.min(st.sim.frames.length-1,Math.floor(st.t*10))];p=fr[i*2];sn=fr[i*2+1];run=p<1}
+    else if(st.mode==='after'&&st.sim){p=st.sim.frames[st.sim.frames.length-1][i*2]}
+    const f=run&&!sn?Math.floor(tnow/90)%2:Math.floor(tnow/600)%2*(sn?0:0),im=mayoImg(m.id,f);
+    const X=Math.round(LANE_X0+Math.min(1.04,p)*(LANE_X1-LANE_X0)-im.width/2),Y=(ly+1)*TILE-3-im.height-(run&&f?1:0);
+    cx.drawImage(im,X,Y);
+    if(sn){cx.fillStyle='#ffffff';cx.font='bold 6px sans-serif';cx.textAlign='center';cx.fillText('킁킁',X+9,Y-2)}
+    if(st.mode==='after'&&st.sim&&st.sim.winner===m.id){cx.fillStyle='#ffd84d';cx.font='bold 7px sans-serif';cx.textAlign='center';cx.fillText('1등!',X+9,Y-2)}
+  }})});
+  objs.sort((a,b)=>a.base-b.base||a.x-b.x);
+  return {id:'track',map:M,cols,rows,W,H,ground:c,objects:objs,solid:new Set(['T','Y','C','M','u','#','L','h','y','o'])};
+}
+function raceState(){   // 지금 경주 상황: before(대기) / race(달리는 중) / after(결과 발표 1분)
+  const t=now(),h=Math.floor(t/HOUR),el=(t-h*HOUR)/1000,mem=raceMem[h];
+  if(el<RACE_MAX_S+60){
+    if(!mem){raceRand(h);return {mode:'wait',h}}
+    const len=mem.sim.frames.length/10;
+    if(el<len+1) return {mode:'race',h,t:el,sim:mem.sim};
+    return {mode:'after',h,sim:mem.sim};
+  }
+  return {mode:'before',h:h+1,left:(h+1)*HOUR-t};
+}
+
+/* ----- 마요맘 ----- */
+const MOM_LINES=['마요마요마요~♡ 우리 마요들 오늘도 너무 귀엽지 않아요?? 꺄아아!','어머 손님! 혹시 마요 보러 오셨어요? 우리 마요는요~ 세상에서 제일 빨라요! 다섯 마리 다요!','빨강 마요는 간식만 보면 뛰고요, 파랑 마요는 바람 냄새 맡다가 멈추고요... 다 사랑스러워요♡','마요가 1등 하면 제가 3,000골드 드릴게요! 마요가 행복하면 저도 행복하니까요~','오늘 아침에 마요들 목욕시켰어요! 털이 보송보송~ 만져 보실래요? 아 안 돼요 경주 전이에요!'];
+function fmtHM(ms){const s=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(s/60),ss=s%60;return `${m}분 ${String(ss).padStart(2,'0')}초`}
+function talkMom(text){
+  settleRace();
+  const h=raceNextH(),hh=String(new Date(h*HOUR).getHours()).padStart(2,'0'),r=state.race,open=raceBetOpen();
+  const has=r&&!r.done&&r.h===h,pending=r&&!r.done&&r.h<h;
+  const mine=has?`(이번 ${hh}시 경주: ${MAYO_BY[r.pick].name}에게 걸었어요)`:pending?'(지난 경주 결과 확인 중)':'';
+  const opts=[];
+  if(!has&&!pending) opts.push([`마요에게 걸래 (${won(RACE_BET)}골드)`,()=>momPick(false)]);
+  if(has){opts.push(['다른 마요로 바꿀래',()=>momPick(true)]);opts.push(['건 거 취소할래 (골드 돌려받기)',()=>{if(cancelRaceBet())talkMom(`알겠어요~ ${won(RACE_BET)}골드 돌려드렸어요! 마음 바뀌면 또 와요♡`)}])}
+  opts.push(['경주 보기',()=>{closeDlg();openArcade('race')}]);
+  opts.push(['규칙이 뭐예요?',()=>talkMom(`매시 정각마다 마요 다섯 마리가 달려요! 출발 10초 전까지 저한테 ${won(RACE_BET)}골드를 걸 수 있고, 내가 고른 마요가 1등 하면 ${won(RACE_WIN)}골드! 한 경주에 한 마리만 걸 수 있는데, 출발 10초 전까지는 취소하거나 다른 마요로 바꿀 수 있어요. 결과는 아무도 미리 모르는 공개 난수로 정해져요~ 마요들은 그날 기분대로 달리거든요♡`)]);
+  opts.push(['다음에 올게요',()=>{closeDlg();toast('마요맘: 마요 보러 또 와요~♡ 마요마요!')}]);
+  openDlg('마요맘',MOM_IMG(),text||`${MOM_LINES[Math.floor(Math.random()*MOM_LINES.length)]} ${mine}`,opts);
+}
+function momPick(change){
+  const h=raceNextH(),hh=String(new Date(h*HOUR).getHours()).padStart(2,'0');
+  if(!raceBetOpen()){talkMom('앗, 곧 출발이에요! 출발 10초 전부터는 걸 수 없어요~ 다음 경주에 걸어 주세요!');return}
+  const cur0=state.race&&!state.race.done&&state.race.h===h?state.race.pick:null;
+  const opts=MAYO.filter(m=>m.id!==cur0).map(m=>[m.name,()=>{
+    if(change&&cur0){if(!cancelRaceBet(true))return}
+    placeRaceBet(m.id);
+    if(state.race&&!state.race.done&&state.race.pick===m.id) talkMom(`꺄아! ${m.name}를 골라 주셨군요! ${m.name} 최고예요♡ ${hh}시에 응원해 주세요!`);
+    else talkMom();
+  }]);
+  opts.push(['그만둘래',()=>talkMom()]);
+  openDlg('마요맘',MOM_IMG(),`${hh}시 경주! 어느 마요가 1등 할 것 같아요? ${change?`(지금은 ${MAYO_BY[cur0].name}. 바꾸면 그 골드는 돌려드리고 새로 걸어요)`:`${won(RACE_BET)}골드를 걸고, 맞히면 ${won(RACE_WIN)}골드!`}`,opts);
+}
+
+/* ----- 경주 화면 (게임장 창을 같이 씀) ----- */
+function raceIntro(){
+  arc.phase='play';settleRace();
+  const loop=()=>{if(arc.id!=='race')return;raceDraw();raceButtons();arc.raf=requestAnimationFrame(loop)};
+  clearInterval(arc.raceTick);arc.raceTick=setInterval(()=>{if(arc.id!=='race'){clearInterval(arc.raceTick);return}raceButtons()},500);
+  arc.raf=requestAnimationFrame(loop);arc.btnKey='';raceButtons();
+}
+function raceButtons(){   // 경주 보기 화면: 걸기는 마요맘에게만
+  const h=raceNextH(),r=state.race,open=raceBetOpen(),has=r&&!r.done&&r.h>=h,pending=r&&!r.done&&r.h<h;
+  const key=[h,open,has,has&&r.pick,pending].join();if(arc.btnKey===key)return;arc.btnKey=key;
+  const hh=String(new Date(h*HOUR).getHours()).padStart(2,'0');
+  const info=has?`${hh}시 경주에 ${MAYO_BY[r.pick].name}에게 ${won(RACE_BET)}골드를 걸었어요. 1등 하면 ${won(RACE_WIN)}골드!${open?' (취소·변경은 마요맘에게)':''}`
+    :pending?'지난 경주 결과를 확인하는 중이에요...'
+    :open?`${hh}시 경주! 걸고 싶으면 마요맘에게 말을 걸어요 (출발 10초 전까지)`:`${hh}시 경주는 곧 출발해요!`;
+  arcSet(info,[arcBtn('닫기',closeArcade)]);
+}
+function raceDraw(){
+  const x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;const st=raceState(),tp=performance.now();
+  x.fillStyle='#eaf0f8';x.fillRect(0,0,AW,AH);
+  x.fillStyle='#2b2230';x.font='bold 13px sans-serif';x.textAlign='center';x.fillText('🐶 마요 경마 🐶',AW/2,16);
+  const ly0=44,lh=28,x0=40,x1=AW-14;
+  for(let i=0;i<5;i++){x.fillStyle=i%2?'#bb8452':'#b07a48';x.fillRect(4,ly0+i*lh,AW-8,lh);x.fillStyle='#f4f8fd';x.fillRect(4,ly0+i*lh,AW-8,1)}
+  for(let y=ly0;y<ly0+5*lh;y+=3)for(let k=0;k<2;k++){x.fillStyle=((y/3|0)+k)%2?'#ffffff':'#2b2230';x.fillRect(x1+k*3,y,3,3)}
+  const r=state.race;
+  MAYO.forEach((m,i)=>{
+    let p=0,sn=0,run=false;
+    if(st.mode==='race'){const fr=st.sim.frames[Math.min(st.sim.frames.length-1,Math.floor(st.t*10))];p=fr[i*2];sn=fr[i*2+1];run=p<1}
+    else if(st.mode==='after')p=st.sim.frames[st.sim.frames.length-1][i*2];
+    const f=run&&!sn?Math.floor(tp/90)%2:0,im=mayoImg(m.id,f),w=im.width*2,hh=im.height*2,X=Math.round(x0+Math.min(1.04,p)*(x1-x0)-w),Y=ly0+i*lh+lh-2-hh;
+    x.drawImage(im,X,Y-(run&&f?1:0),w,hh);
+    if(r&&!r.done&&r.pick===m.id&&(st.mode!=='before'?r.h===st.h:r.h===st.h)){x.fillStyle='#ffd84d';x.fillRect(4,ly0+i*lh+2,3,lh-4)}
+    if(sn){x.fillStyle='#ffffff';x.font='bold 9px sans-serif';x.textAlign='center';x.fillText('킁킁',X+18,Y+6)}
+  });
+  x.textAlign='center';x.font='bold 12px sans-serif';
+  if(st.mode==='before'){x.fillStyle='#2b2230';x.fillText(`다음 경주까지 ${fmtHM(st.left)}`,AW/2,36)}
+  else if(st.mode==='wait'){x.fillStyle='#c0392b';x.fillText('출발! 결과 받아오는 중...',AW/2,36)}
+  else if(st.mode==='race'){x.fillStyle='#c0392b';x.fillText(`달린다 달려! ${st.t.toFixed(1)}초`,AW/2,36)}
+  else{const w=MAYO_BY[st.sim.winner];x.fillStyle=w.col;x.fillText(`1등: ${w.name}!`,AW/2,36)}
+  // 지난 결과·순위
+  x.font='11px sans-serif';x.fillStyle='#2b2230';
+  if(st.mode==='after'){x.fillText('순위  '+st.sim.order.map((id,k)=>`${k+1}.${MAYO_BY[id].name.split(' ')[0]}`).join(' '),AW/2,ly0+5*lh+18)}
+  const lastH=Math.floor(now()/HOUR)-(st.mode==='before'?0:1),lm=raceMem[lastH];if(!lm)raceRand(lastH);
+  if(st.mode==='before'&&lm){x.fillText(`지난 경주 1등: ${MAYO_BY[lm.sim.winner].name}`,AW/2,ly0+5*lh+18)}
+  if(r&&r.done&&r.win){x.fillStyle=r.win===r.pick?'#3fa34d':'#8a909c';x.fillText(`내 지난 내기: ${MAYO_BY[r.pick].name} → ${r.win===r.pick?`적중! +${won(RACE_WIN)}`:'꽝'}`,AW/2,ly0+5*lh+34)}
+}
+
 const SPAWN={
   village:{x:1*TILE+16,y:7*TILE+20,fx:1,fy:0,msg:'포로 마을에 왔어요!'},
   farm:{x:18*TILE+8,y:9*TILE+20,fx:-1,fy:0,msg:'내 농장으로 돌아왔어요'},
@@ -2474,10 +2786,12 @@ const SPAWN={
   beach:{x:1*TILE+16,y:7*TILE+20,fx:1,fy:0,msg:'바닷가에 왔어요! 오두막의 한람춘에게 낚싯대와 미끼를 살 수 있어요'},
   fromBeach:{x:18*TILE+8,y:7*TILE+20,fx:-1,fy:0,msg:'포로 마을로 돌아왔어요'},
   fishIn:{x:4*TILE+12,y:5*TILE+18,fx:0,fy:-1,msg:''},
-  fromFishHut:{x:4*TILE+12,y:4*TILE+20,fx:0,fy:1,msg:''}
+  fromFishHut:{x:4*TILE+12,y:4*TILE+20,fx:0,fy:1,msg:''},
+  track:{x:9*TILE+12,y:1*TILE+20,fx:0,fy:1,msg:'마요 경마장에 왔어요! 매시 정각에 마요들이 달려요'},
+  fromTrack:{x:9*TILE+12,y:14*TILE+12,fx:0,fy:-1,msg:''}
 };
 let traveling=false;
-const SCENE_BUILD={village:()=>buildVillageScene(),shopIn:()=>buildShopInterior(),smithIn:()=>buildSmithInterior(),houseIn:()=>buildHouseInterior(),arcadeIn:()=>buildArcadeInterior(),beach:()=>buildBeachScene(),fishIn:()=>buildFishHut()};
+const SCENE_BUILD={village:()=>buildVillageScene(),shopIn:()=>buildShopInterior(),smithIn:()=>buildSmithInterior(),houseIn:()=>buildHouseInterior(),arcadeIn:()=>buildArcadeInterior(),beach:()=>buildBeachScene(),fishIn:()=>buildFishHut(),track:()=>buildTrackScene()};
 function saveLoc(){if(!state.created||traveling||!cur||!cur.id)return;try{localStorage.setItem(LOC_KEY,JSON.stringify({s:cur.id,x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy}))}catch(_){}}
 function restoreLoc(){
   try{const L=JSON.parse(localStorage.getItem(LOC_KEY)||'null');if(!state.created||!L||!(L.s==='farm'||SCENE_BUILD[L.s]))return;
@@ -2550,6 +2864,8 @@ function update(dt){
     else if(cur.id==='farm'&&ft==='D') goScene('houseIn');
     else if(cur.id==='houseIn'&&ft==='D') goScene('farm','fromHouse');
     else if(cur.id==='village'&&ft==='E') goScene('beach');
+    else if(cur.id==='village'&&ft==='Z') goScene('track');
+    else if(cur.id==='track'&&ft==='N') goScene('village','fromTrack');
     else if(cur.id==='beach'&&ft==='W') goScene('village','fromBeach');
     else if(cur.id==='beach'&&ft==='h') goScene('fishIn');
     else if(cur.id==='fishIn'&&ft==='D') goScene('beach','fromFishHut');
@@ -2583,6 +2899,13 @@ function getTarget(){
     if(ch==='N'||ch==='C') return {type:'npc6',tx,ty};
     return null;
   }
+  if(cur.id==='track'){
+    if(ch==='Y'||ch==='C') return {type:'npc7',tx,ty};
+    if(ch==='M') return {type:'raceboard',tx,ty};
+    if(ch==='u') return {type:'tsign',tx,ty};
+    if(ch==='#'||ch==='L') return {type:'raceboard',tx,ty};
+    return null;
+  }
   if(cur.id==='beach'){
     if(ch==='~') return {type:'fishing',tx,ty};
     if(ch==='u') return {type:'bsign',tx,ty};
@@ -2602,6 +2925,7 @@ function getTarget(){
     if(ch==='Q') return {type:'npc3',tx,ty};
     if(ch==='U') return {type:'npc4',tx,ty};
     if(ch==='V') return {type:'rank',tx,ty};
+    if(ch==='K') return {type:'tsign',tx,ty};
     if(DOOR_BLD[ch]&&ch!=='a'&&ch!=='b'&&ch!=='c') return {type:'bld',id:DOOR_BLD[ch],tx,ty};
     return null;
   }
@@ -2621,6 +2945,9 @@ function promptText(tg){
   if(tg.type==='npc4') return '일요일과 대화하기 (안내)';
   if(tg.type==='npc6') return '한람춘과 대화하기 (낚싯대·미끼·물고기 팔기)';
   if(tg.type==='bsign') return '안내판 읽기';
+  if(tg.type==='npc7') return '마요맘과 대화하기 (마요에게 걸기)';
+  if(tg.type==='tsign') return '안내판 읽기';
+  if(tg.type==='raceboard'){const st=raceState();return st.mode==='race'||st.mode==='wait'?'경주 보기 (달리는 중!)':st.mode==='after'?'경주 결과 보기':`경주판 보기 (다음 경주 ${fmtHM(st.left)} 뒤)`}
   if(tg.type==='fishing') return !state.rod?'낚싯대가 없어요 (오두막 한람춘)':(state.bait|0)<=0?'미끼가 없어요 (오두막 한람춘)':`낚시하기 (미끼 ${state.bait}개)`;
   if(tg.type==='rank') return '골드 순위 보기';
   if(tg.type==='npc3') return attendReady()?'드월과 대화하기 (출석 체크 가능!)':'드월과 대화하기';
@@ -2658,6 +2985,9 @@ function doAction(){
   else if(tg.type==='npc6') talkRam();
   else if(tg.type==='bsign') toast('포로 바닷가 · 오두막 한람춘: 낚싯대·미끼 판매, 물고기 매입');
   else if(tg.type==='fishing') openArcade('fish');
+  else if(tg.type==='npc7') talkMom();
+  else if(tg.type==='raceboard') openArcade('race');
+  else if(tg.type==='tsign') toast(`마요 경마장 · 매시 정각 출발 · ${won(RACE_BET)}골드 걸고 1등 맞히면 ${won(RACE_WIN)}골드`);
   else if(tg.type==='peer') openPeerMenu(tg.uid);
   else if(tg.type==='rank'){openWin('골드 순위판',[['rank','이번 주 순위']],'rank','rank');refreshRanks()}
   else if(tg.type==='wardrobe'){openWin('옷장',[['ward','옷장']],'ward','ward');if(paidUI)paidUI.rebuild()}
@@ -2725,7 +3055,7 @@ function draw(){
   if(cur.id==='village') for(const o of Object.values(mp.others)) actors.push({y:o.y,draw:()=>drawPeer(ctx,o)});
   actors.sort((a,b)=>a.y-b.y);let ai=0;
   for(const o of cur.objects){
-    if(o.base>cy+vh+60||o.base<cy-10||o.x>cx+vw+80||o.x<cx-90) continue;
+    if(!o.always&&(o.base>cy+vh+60||o.base<cy-10||o.x>cx+vw+80||o.x<cx-90)) continue;
     while(ai<actors.length&&actors[ai].y<o.base) actors[ai++].draw();
     o.draw(ctx);
   }
@@ -2739,7 +3069,7 @@ function draw(){
   let kind='none';
   if(curTarget){
     if(curTarget.type==='plot'){const p=state.plots[curTarget.i];kind=!p?'plant':p.at===null?'water':(now()-p.at)>=growOf(p)*1000?'harvest':'grow'}
-    else kind=curTarget.type==='bld'?'door':curTarget.type==='npc'||curTarget.type==='npc2'||curTarget.type==='npc3'||curTarget.type==='npc4'||curTarget.type==='npc5'||curTarget.type==='npc6'||curTarget.type==='peer'?'talk':curTarget.type==='rank'||curTarget.type==='arc'||curTarget.type==='fishing'?'buy':curTarget.type==='bsign'?'sign':curTarget.type==='wardrobe'||curTarget.type==='chest'?'door':curTarget.type==='knit'?'harvest':curTarget.type==='hearth'||curTarget.type==='bed'?'sign':curTarget.type==='board'?'grow':curTarget.type;
+    else kind=curTarget.type==='bld'?'door':curTarget.type==='npc'||curTarget.type==='npc2'||curTarget.type==='npc3'||curTarget.type==='npc4'||curTarget.type==='npc5'||curTarget.type==='npc6'||curTarget.type==='npc7'||curTarget.type==='peer'?'talk':curTarget.type==='rank'||curTarget.type==='arc'||curTarget.type==='fishing'||curTarget.type==='raceboard'?'buy':curTarget.type==='bsign'||curTarget.type==='tsign'?'sign':curTarget.type==='wardrobe'||curTarget.type==='chest'?'door':curTarget.type==='knit'?'harvest':curTarget.type==='hearth'||curTarget.type==='bed'?'sign':curTarget.type==='board'?'grow':curTarget.type;
   }
   setActIcon(kind);
   const tip=$('prompt'),txt=promptText(curTarget);
@@ -3757,6 +4087,8 @@ function buildSys(){
   const row=el('div',{class:'btnrow'});
   const shift=(label,ms)=>{const b=el('button',{class:'btn',type:'button',text:label});b.addEventListener('click',()=>{state.timeShift+=ms;save();refresh()});row.append(b)};
   shift('+1분',60000);shift('+10분',600000);shift('+1시간',3600000);shift('+1일',DAY_MS);shift('시간 되돌리기',-state.timeShift);
+  const rt=el('button',{class:'btn',type:'button',text:'경마 테스트: 1분 30초 뒤 출발'});rt.addEventListener('click',()=>{   // 지난 정각으로 돌려야 그 시각의 공개 난수가 있음
+    const H=HOUR;state.timeShift=Math.floor(Date.now()/H)*H-90000-Date.now();if(state.race&&!state.race.done)state.race=null;save();refresh();toast('게임 시간을 정각 1분 30초 전으로 돌렸어요. 1분 안에 마요맘에게 걸어 보세요!')});row.append(rt);
   const gold=el('button',{class:'btn',type:'button',text:'골드 +1000'});gold.addEventListener('click',()=>{state.gold+=1000;save();refresh()});row.append(gold);
   const gold2=el('button',{class:'btn',type:'button',text:'골드 +100,000'});gold2.addEventListener('click',()=>{state.gold+=100000;save();refresh()});row.append(gold2);
   const st=el('button',{class:'btn',type:'button',text:'강화석 +10'});st.addEventListener('click',()=>{state.stones+=10;save();refresh()});row.append(st);
