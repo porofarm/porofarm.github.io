@@ -258,6 +258,7 @@ summary{color:var(--sub)}
     <section class="panel" id="tab-rank"></section>
     <section class="panel" id="tab-soon"></section>
     <section class="panel" id="tab-fish"></section>
+    <section class="panel" id="tab-furn"></section>
   </div>
 </div>
 
@@ -352,9 +353,11 @@ const GEAR=[
   {id:'boots',   part:'feet', name:'부츠',  price:500, vals:[.05,.10,.20,.40],costs:[1000,5000,20000], fx:v=>`이동 속도 +${Math.round(v*100)}%`},
   {id:'gloves',  part:'hands',name:'장갑',  price:2000,vals:[.02,.05,.10,.20],costs:[3000,10000,50000],fx:v=>`작물 팔 때 +${Math.round(v*100)}% 더 받기`},
   {id:'scarf',   part:'scarf',name:'목도리',price:1000,vals:[.05,.10,.20,.30],costs:[1000,5000,20000], fx:v=>`씨앗 ${Math.round(v*100)}% 싸게 사기`},
-  {id:'earmuffs',part:'ears', name:'귀마개',price:1000,vals:[0],costs:[],fx:()=>'효과 준비 중'}
+  {id:'earmuffs',part:'ears', name:'귀마개',price:1000,vals:[.05,.08,.12,.15],costs:[1000,5000,20000],fx:v=>`물고기 팔 때 +${Math.round(v*100)}% 더 받기 · 낚시 초록 칸 +${Math.round(v*EAR_ZONE*100)}%`}
 ];
+const EAR_ZONE=2/3;   // 귀마개: 초록 칸은 물고기 값 보너스의 2/3만큼 (Lv4 +10%)
 const GBY=Object.fromEntries(GEAR.map(g=>[g.id,g]));
+const fishPrice=f=>Math.round(f.p*(1+gearVal('earmuffs')));
 const TEST_MODE=false;   // true = 주인님 시험용(장비 최대·테스트 도구·시간 조작), false = 공개용
 const TEST_ALL_GEAR=TEST_MODE;
 const RELEASE=1;   // 공개 버전 번호: 이 값이 다른 예전(테스트) 저장은 이름·색만 남기고 처음부터
@@ -424,7 +427,7 @@ function freshState(){
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
     crops:Object.fromEntries(CROPS.map(c=>[c.id,0])),
     can:{level:1,water:0},
-    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,race:null,snack:null};
+    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,race:null,snack:null,furn:{stand:false,desk:false,pc:false},deskPend:0};
 }
 function load(){
   const base=freshState();
@@ -460,7 +463,7 @@ function load(){
     const used=base.plots.reduce((m,p,i)=>p?i+1:m,0);
     if(Array.isArray(s.plotLv)) for(let i=0;i<PLOT_COUNT;i++) base.plotLv[i]=Math.max(0,Math.min(FIELD_UP.length,s.plotLv[i]|0));
     else if((s.fieldLv|0)>0) base.plotLv[0]=Math.max(0,Math.min(FIELD_UP.length,s.fieldLv|0));   // 예전 '모든 밭' 업그레이드는 첫 번째 밭 1칸으로 옮김
-    base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.snack&&Number.isFinite(s.snack.h)){const n=zeroSn();for(const m of MAYO)n[m.id]=Math.max(0,Math.min(SNACK_MAX,(s.snack.n||{})[m.id]|0));base.snack={h:s.snack.h|0,n}}if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick])base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};base.bait=Math.max(0,Math.min(9999,s.bait|0));
+    base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.furn&&typeof s.furn==='object')for(const k of ['stand','desk','pc'])base.furn[k]=!!s.furn[k];base.deskPend=Math.max(0,Math.min(99,s.deskPend|0));if(s.snack&&Number.isFinite(s.snack.h)){const n=zeroSn();for(const m of MAYO)n[m.id]=Math.max(0,Math.min(SNACK_MAX,(s.snack.n||{})[m.id]|0));base.snack={h:s.snack.h|0,n}}if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick])base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};base.bait=Math.max(0,Math.min(9999,s.bait|0));
     if(s.fish&&typeof s.fish==='object')for(const k in s.fish)if(FISH_BY[k])base.fish[k]=Math.max(0,s.fish[k]|0);
     if(s.fishDex&&typeof s.fishDex==='object')for(const k in s.fishDex)if(FISH_BY[k])base.fishDex[k]=1;
     base.plotsOwned=Math.min(PLOT_COUNT,Math.max(START_PLOTS,Number.isFinite(s.plotsOwned)?s.plotsOwned:0,used));
@@ -482,7 +485,7 @@ function applyTestGear(){if(TEST_ALL_GEAR) for(const g of GEAR){if(!state.owned[
 applyTestGear();
 function save(){state.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
   if(typeof online!=='undefined'&&online){
-    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
+    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
     if(sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);
   }}
 
@@ -870,7 +873,10 @@ const MAP=[
   "TTTTTTTTTTTTTTTTTTTT"
 ];
 const MAP_W=20,MAP_H=16,WORLD_W=MAP_W*TILE,WORLD_H=MAP_H*TILE;
-const SOLID=new Set(['T','B','H','#','S','W']);
+const SOLID=new Set(['T','B','H','#','S','W','V']);
+// 판매대(V)는 샀을 때만 지도에 생김: 집 문 오른쪽 (5,4)
+const STAND_TX=5,STAND_TY=4;
+function farmMap(){return state&&state.furn&&state.furn.stand?MAP.map((r,y)=>y===STAND_TY?r.slice(0,STAND_TX)+'V'+r.slice(STAND_TX+1):r):MAP}
 const PLOT_X0=4,PLOT_Y0=6,PLOT_COLS=4;
 let cur={map:MAP,solid:SOLID};   // 지금 있는 장면 (농장/마을)
 const tileAt=(tx,ty)=>(tx<0||ty<0||tx>=(cur.cols||MAP_W)||ty>=(cur.rows||MAP_H))?(cur.edge||'T'):cur.map[ty][tx];
@@ -1237,9 +1243,88 @@ function buildVillageScene(){
     x.fillStyle='rgba(70,90,140,.2)';for(const b of Object.values(BUILDINGS)) x.fillRect(b.x*TILE+4,(b.y+3)*TILE,72,4);
     for(let ty=0;ty<MAP_H;ty++)for(let tx=0;tx<MAP_W;tx++){const ch=VMAP[ty][tx];if(ch==='X')shadow(tx*TILE+15,(ty+1)*TILE-3,14,4);if('yo'.includes(ch))shadow(tx*TILE+12,(ty+1)*TILE-2,9,3);if(ch==='h'&&VMAP[ty][tx-1]!=='h')shadow(tx*TILE+24,(ty+1)*TILE-2,22,3);if(ch==='L')shadow(tx*TILE+14,(ty+1)*TILE-2,5,2)}
   }});
-  return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','d','L','X','Q','V','U','h','y','o','r','w','K'])};
+  return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','L','X','Q','V','U','h','y','o','r','w','K'])};
 }
+/* ===== 가구 그림 ===== */
+const FURN_IMG=(()=>{const memo={},mk=(k,f)=>()=>memo[k]||(memo[k]=f());const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
+  return {
+  stand:mk('stand',()=>{const cv=mkCanvas(32,40),q=cv.getContext('2d');   // 판매대: 줄무늬 차양 + 나무 매대 + 채소 상자
+    R2(q,'#6b4428',3,12,3,28);R2(q,'#6b4428',26,12,3,28);
+    for(let i=0;i<8;i++)R2(q,i%2?'#ffffff':'#e8394f',i*4,4,4,8);R2(q,'#c02a3c',0,11,32,2);for(let i=0;i<8;i++)R2(q,i%2?'#ffffff':'#e8394f',i*4+1,13,2,2);
+    R2(q,'#8a5a34',1,24,30,12);R2(q,'#a8713f',1,24,30,2);R2(q,'#5a3a20',1,35,30,2);for(let i=4;i<30;i+=7)R2(q,'#6b4428',i,27,1,8);
+    R2(q,'#a8713f',4,18,10,6);R2(q,'#a8713f',18,18,10,6);
+    for(const [a,b,c] of [[5,16,'#ff8a1f'],[8,15,'#ff8a1f'],[11,16,'#3fa34d'],[19,16,'#e8394f'],[22,15,'#e8394f'],[25,16,'#c9a24a']])R2(q,c,a,b,3,3);
+    R2(q,'#fff3d6',10,28,12,6);R2(q,'#3a2418',12,30,8,1);R2(q,'#3a2418',12,32,6,1);   // 가격표
+    return addOutline(cv,.6)}),
+  desk:mk('desk',()=>{const W=2*TILE+2,cv=mkCanvas(W,36),q=cv.getContext('2d');   // 책상 + 스탠드 + 책 + 의자
+    R2(q,'#5a3220',3,14,3,20);R2(q,'#5a3220',W-6,14,3,20);R2(q,'#7f4a2c',1,10,W-2,5);R2(q,'#a0643a',1,10,W-2,1);R2(q,'#4a2a18',6,15,W-12,6);R2(q,'#c9a24a',W/2-2,17,4,1);
+    R2(q,'#3a2418',6,2,2,8);R2(q,'#3a2418',6,2,7,1);R2(q,'#ffd84d',10,2,6,3);R2(q,'rgba(255,230,140,.35)',7,5,14,5);   // 스탠드
+    R2(q,'#f4efe4',22,6,12,4);R2(q,'#d9d0bd',28,6,1,4);R2(q,'#3f7fd8',36,4,3,6);R2(q,'#e8394f',39,5,3,5);R2(q,'#3fa34d',42,3,3,7);
+    R2(q,'#8a5a34',W/2-6,24,12,3);R2(q,'#6b4428',W/2-6,27,2,8);R2(q,'#6b4428',W/2+4,27,2,8);R2(q,'#a0643a',W/2-6,24,12,1);   // 의자
+    return addOutline(cv,.6)}),
+  shelf:mk('shelf',()=>{const cv=mkCanvas(TILE+2,56),q=cv.getContext('2d');   // 책장
+    R2(q,'#4a2a18',1,0,TILE,56);R2(q,'#6b3a22',3,2,TILE-4,52);
+    const cols=['#e8394f','#3f7fd8','#3fa34d','#ffd84d','#c08aff','#ff8a1f','#f4efe4'];
+    for(let sh=0;sh<4;sh++){const y=3+sh*13;R2(q,'#3a2010',3,y+11,TILE-4,2);for(let i=0;i<6;i++){const h=7+((i*3+sh)%4);R2(q,cols[(i+sh*2)%cols.length],4+i*3,y+11-h,2,h)}}
+    R2(q,'#c9a24a',1,0,TILE,1);return addOutline(cv,.6)}),
+  pc:mk('pc',()=>{const cv=mkCanvas(TILE+2,40),q=cv.getContext('2d');   // 컴퓨터: 책상 + 모니터(시세 그래프)
+    R2(q,'#5a3220',2,22,3,18);R2(q,'#5a3220',TILE-3,22,3,18);R2(q,'#7f4a2c',0,19,TILE+2,4);R2(q,'#a0643a',0,19,TILE+2,1);
+    R2(q,'#d8d4c8',2,2,TILE-2,15);R2(q,'#1a2430',4,4,TILE-6,11);R2(q,'#b8b2a4',9,16,6,3);R2(q,'#d8d4c8',6,18,12,1);
+    const pts=[12,10,11,8,9,6,7,5];for(let i=0;i<pts.length-1;i++){R2(q,'#3fbf6a',5+i*2,pts[i],2,1)}R2(q,'#e8394f',19,5,1,1);
+    R2(q,'#5a5a5a',4,20,9,1);return addOutline(cv,.6)}),
+  };})();
+const FURN=[
+  {id:'stand',name:'판매대',price:20000,img:'stand',desc:'집 앞(문 오른쪽)에 판매대를 세워요. 농장에서 바로 작물을 팔 수 있어요. (파는 것만 돼요)'},
+  {id:'desk',name:'책장·책상 세트',price:5000,img:'desk',desc:'집 안에 책상과 책장을 놓아요. 책상에 앉아 있으면 가끔씩 1골드가 들어와요. 10분에 약 100골드예요. (게임 화면을 켜 두고 있을 때만)'},
+  {id:'pc',name:'컴퓨터',price:5000,img:'pc',desc:'집 안에 컴퓨터를 놓아요. 컴퓨터 앞에서 바로 농작물 시세를 볼 수 있어요.'}
+];
+let furnKey='';
+function applyFurn(){   // 가구가 바뀌면 농장·집 지도를 다시 만듦
+  const k=JSON.stringify(state.furn||{});if(k===furnKey) return;furnKey=k;
+  SCENES.farm.map=farmMap();
+  SCENES.houseIn=null;if(cur&&cur.id==='houseIn'){cur=SCENES.houseIn=buildHouseInterior()}
+}
+function buyFurn(id){
+  const f=FURN.find(x=>x.id===id);if(!f||state.furn[id]) return;
+  if(state.gold<f.price){toast(`골드가 부족해요 (${won(f.price)}골드 필요)`);return}
+  state.gold-=f.price;state.furn[id]=true;save();applyFurn();refresh();
+  toast(`${f.name}${eulrul(f.name)} 샀어요! ${id==='stand'?'집 앞에':'집 안에'} 놓아 뒀어요`);
+}
+function renderFurn(){
+  const root=$('tab-furn');root.replaceChildren();
+  const box=el('div',{class:'box'},el('h2',{text:'가구'}),el('div',{class:'small',text:'산 가구는 내 집에 자동으로 놓여요. (자리는 바꿀 수 없어요)'}));
+  for(const f of FURN){
+    const have=state.furn[f.id],b=el('button',{class:'btn'+(have?'':' on'),type:'button',text:have?'샀어요':`사기 (${won(f.price)})`});
+    b.disabled=!!have;if(!have)b.addEventListener('click',()=>buyFurn(f.id));
+    const ic=FURN_IMG[f.img]();
+    box.append(el('div',{class:'row'},iconEl(ic,1),el('div',{class:'grow'},el('div',{},el('b',{text:f.name}),el('span',{class:'small',text:`  ${won(f.price)}골드`})),el('div',{class:'small',text:f.desc})),b));
+  }
+  root.append(box);
+}
+
+/* ===== 책상: 앉아 있으면 3초마다 1골드 (5분에 100골드). 모은 골드는 100이 되거나 일어날 때 한꺼번에 받음 ===== */
+const DESK_MIN=3000,DESK_MAX=9000,DESK_PAY=100;   // 3~9초 사이 무작위로 1골드 → 평균 6초 = 10분에 약 100골드
+const deskNext=()=>DESK_MIN+Math.random()*(DESK_MAX-DESK_MIN);
+const desk={on:false,acc:0,last:0,pops:[]};
+function deskSit(){if(!state.furn.desk)return;desk.on=true;desk.acc=0;desk.need=deskNext();desk.last=performance.now();toast('책상에 앉았어요. 화면을 켜 두면 가끔씩 1골드가 들어와요 (10분에 약 100골드)');}
+function deskPay(){const n=state.deskPend|0;if(n<=0)return;state.deskPend=0;state.gold+=n;save();refresh();toast(`책상에서 모은 ${won(n)}골드를 받았어요!`)}
+function deskStand(){if(!desk.on)return;desk.on=false;deskPay()}
+setInterval(()=>{
+  if(!desk.on) return;const t=performance.now();
+  if(document.hidden||cur.id!=='houseIn'){desk.last=t;if(cur.id!=='houseIn')deskStand();return}   // 화면이 꺼져 있으면 멈춤
+  desk.acc+=Math.min(2000,t-desk.last);desk.last=t;
+  while(desk.acc>=desk.need){desk.acc-=desk.need;desk.need=deskNext();state.deskPend=(state.deskPend|0)+1;desk.pops.push(t);
+    if(state.deskPend>=DESK_PAY) deskPay();else{try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(_){}}}
+},500);
+function drawDeskFx(ctx){
+  const t=performance.now(),px=Math.round(player.x),py=Math.round(player.y);
+  desk.pops=desk.pops.filter(p=>t-p<1200);ctx.font='bold 7px sans-serif';ctx.textAlign='center';
+  for(const p of desk.pops){const a=(t-p)/1200;ctx.fillStyle=`rgba(255,216,77,${1-a})`;ctx.fillText('+1',px+6,py-34-a*10)}
+  ctx.fillStyle='rgba(20,24,34,.75)';const txt=`📖 ${state.deskPend|0}/${DESK_PAY}`,w=Math.ceil(ctx.measureText(txt).width)+6;ctx.fillRect(px-w/2,py-46,w,9);ctx.fillStyle='#fff8e6';ctx.fillText(txt,px,py-39);
+}
+OBJECTS.push({base:(STAND_TY+1)*TILE,x:STAND_TX*TILE,draw:cx=>{if(state.furn&&state.furn.stand)cx.drawImage(FURN_IMG.stand(),STAND_TX*TILE-4,(STAND_TY+1)*TILE-40)}});OBJECTS.sort((a,b)=>a.base-b.base||a.x-b.x);
 const SCENES={farm:{id:'farm',map:MAP,ground:GROUND,objects:OBJECTS,solid:SOLID},village:null};
+SCENES.farm.map=farmMap();furnKey=JSON.stringify(state.furn||{});
 cur=SCENES.farm;
 const LOC_KEY='poro_farm_loc_v1';   // 새로고침해도 있던 자리에서 시작 (집 앞 순간이동 방지)
 
@@ -1496,15 +1581,17 @@ const HOUSE_MAP=[
   "wwwwwwwwwww",
   "wFFnnOOnKKw",
   "w.........w",
-  "w...YY....w",
+  "wC..YY....w",
   "w.........w",
   "wBB......pw",
-  "wBB.......w",
+  "wBB....QQSw",
   "w.........w",
   "wwwwwDwwwww"
 ];
+// 산 가구만 지도에 나타남 (C 컴퓨터, Q 책상, S 책장)
+function houseMap(){const f=state.furn||{};return HOUSE_MAP.map(r=>r.replace(/C/g,f.pc?'C':'.').replace(/[QS]/g,ch=>f.desk?ch:'.'))}
 function buildHouseInterior(){
-  const M=HOUSE_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
+  const M=houseMap(),cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
   // 바닥: 꿀색 헤링본 마루
   for(let py=0;py<H;py++)for(let px=0;px<W;px++){
@@ -1597,8 +1684,10 @@ function buildHouseInterior(){
   const plant=(()=>{const cv=mkCanvas(18,28),q=cv.getContext('2d');R2(q,'#c9a24a',4,17,10,9);R2(q,'#e0bf5a',4,17,3,9);R2(q,'#a8823a',3,16,12,2);R2(q,'#a8823a',5,25,8,2);
     [[9,8,6],[5,12,4],[13,12,4]].forEach(([a,b,r])=>{for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r){q.fillStyle=(i+j)<-2?'#5cb84a':'#3e8a3a';q.fillRect(a+i,b+j,1,1)}});return addOutline(cv,.6)})();
   add(6*TILE,9*TILE,plant,9*TILE+3,6*TILE-27);
+  if(state.furn&&state.furn.pc) add(4*TILE,TILE,FURN_IMG.pc(),TILE-1,4*TILE-40);
+  if(state.furn&&state.furn.desk){add(7*TILE,7*TILE,FURN_IMG.desk(),7*TILE-1,7*TILE-34);add(7*TILE,9*TILE,FURN_IMG.shelf(),9*TILE-1,7*TILE-56)}
   objs.sort((a,b)=>a.base-b.base||a.x-b.x);
-  return {id:'houseIn',indoor:true,map:M,cols,rows,W,H,ground:c,objects:objs,solid:new Set(['w','F','n','O','K','Y','B','p'])};
+  return {id:'houseIn',indoor:true,map:M,cols,rows,W,H,ground:c,objects:objs,solid:new Set(['w','F','n','O','K','Y','B','p','C','Q','S'])};
 }
 
 /* ===== 창고 ===== */
@@ -1723,14 +1812,14 @@ function openDlg(name,portrait,text,options){
 }
 function closeDlg(){dlgOpen=false;$('dlg').hidden=true}
 function talkTirul(text){
-  const greet=['크하하하핳!! 어서 와~ 엄 줴줴이야~ 티룰공의 가게에 온 걸 환영해!','티원~!! 크하하핳 오늘도 왔네? 뭐 필요해~?','으하하하하! 눈 엄청 오지? 씨앗은 내가 따뜻하게 품고 있었다구~ 엄 줴줴이야~','크핳핳핳! 티원 티원~ 오늘도 농사 화이팅이야!'];
+  const greet=['크하하하핳!! 어서 와~ 엄 줴줴이야~ 티룰공의 가게에 온 걸 환영해!','티~원~!! 크하하핳 오늘도 왔네? 뭐 필요해~?','으하하하하! 눈 엄청 오지? 씨앗은 내가 따뜻하게 품고 있었다구~ 엄 줴줴이야~','크핳핳핳! 티~원 티~원~ 오늘도 농사 화이팅이야!'];
   openDlg('티룰공',SCENES.shopIn.npc,text||greet[Math.floor(Math.random()*greet.length)],[
     ['씨앗 살래',()=>{closeDlg();openWin('티룰공의 가게',[['buy','씨앗 사기'],['sell','수확물 팔기']],'buy','trade')}],
     ['수확물 팔래',()=>{closeDlg();openWin('티룰공의 가게',[['buy','씨앗 사기'],['sell','수확물 팔기']],'sell','trade')}],
     ['요즘 시세는 어때?',()=>{
       const d=today(),best=CROPS.map(c=>({c,r:priceAt(c,d)/c.base})).sort((a,b)=>b.r-a.r);
       const hi=best[0],lo=best[best.length-1];
-      talkTirul(`크하하핳! 지금은 ${hi.c.name} 값이 엄청 좋아~ 티원! 대신 ${lo.c.name}${(lo.c.name.charCodeAt(lo.c.name.length-1)-0xAC00)%28?'은':'는'} 좀 싸다구~ 엄 줴줴이야~ 자세한 건 입구 옆 시세판 봐봐!`);
+      talkTirul(`크하하핳! 지금은 ${hi.c.name} 값이 엄청 좋아~ 티~원~ 대신 ${lo.c.name}${(lo.c.name.charCodeAt(lo.c.name.length-1)-0xAC00)%28?'은':'는'} 좀 싸다구~ 엄 줴줴이야~ 자세한 건 입구 옆 시세판 봐봐!`);
     }],
     ['다음에 올게~',()=>{closeDlg();toast('티룰공: 크하하핳! 또 와~ 티원!')}]
   ]);
@@ -2351,6 +2440,77 @@ const FHUT_MAP=[
   "wb.....xw",
   "wwwwDwwww"
 ];
+/* ===== 가구점 안 · 럴뷰 (감자처럼 생긴 오들오들 떠는 아이, 머리에 별 두 개) ===== */
+function makeRulview(){
+  return strSprite([
+    "....Y......Y....",
+    "...YYY....YYY...",
+    "....Y......Y....",
+    ".....k....k.....",
+    "......k..k......",
+    ".....PPPPPP.....",
+    "...PPPPPPPPPP...",
+    "..PPpPPPPPPPpP..",
+    "..PPPewPPPewPP..",
+    ".PPPPeePPPeePPP.",
+    ".PPrPPPPPPPPrPP.",
+    ".PPPPPPmmPPPPpP.",
+    ".PpPPPPPPPPPPPP.",
+    "..PPPPPPPPpPPP..",
+    "..PPPPPPPPPPPP..",
+    "...PPPPPPPPPP...",
+    ".....PPPPPP.....",
+    "....bb....bb...."
+  ],{Y:'#ffd84d',k:'#8a6a3a',P:'#c9a06a',p:'#9a7646',e:'#2b2230',w:'#ffffff',r:'#ff9db4',m:'#6b4a2e',b:'#6b4a2e'});
+}
+let _rvImg=null;const RV_IMG=()=>_rvImg||(_rvImg=makeRulview());
+const FURNI_MAP=[
+  "wwwwwwwww",
+  "wsssssssw",
+  "w...N...w",
+  "wq.CCC.zw",
+  "w.......w",
+  "wa....bbw",
+  "wwwwDwwww"
+];
+function buildFurnShop(){
+  const M=FURNI_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
+  const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const k=(Math.floor(px/12)+Math.floor(py/12))%2,v=hash3(Math.floor(px/12),Math.floor(py/12),81);let col=k?(v<.5?'#d8b88a':'#d2b080'):(v<.5?'#c9a272':'#c49c6c');if(px%12===0||py%12===0)col='#a8825a';P(col,px,py)}
+  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
+    if(ch==='w'){P('#4a3424',ox,oy,TILE,TILE);if(ty===0){P('#6b4a30',ox,oy+TILE-6,TILE,3);P('#ffd84d',ox,oy+TILE-6,TILE,1)}}
+    if(ch==='s'){for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++)P(((ox+i)>>2)%2?'#f2d8c8':'#ead0c0',ox+i,oy+j);   // 줄무늬 벽지
+      P('#8a5a34',ox,oy+TILE-7,TILE,7);P('#ffd84d',ox,oy+TILE-8,TILE,1);
+      if(tx%2){P('#c9a24a',ox+10,oy+4,4,2);P('#fff3b0',ox+9,oy+6,6,4);P('rgba(255,240,170,.35)',ox+5,oy+10,14,6)}   // 벽등
+      else{P('#6b4428',ox+3,oy+4,18,12);P('#9fd0f5',ox+5,oy+6,14,8);P('#ffffff',ox+6,oy+7,4,2)}}   // 작은 액자
+    if(ch==='D'){P('#1a120c',ox+2,oy,TILE-4,TILE);P('#ff8a1f',ox+3,oy+2,TILE-6,TILE-4);P('#ffd84d',ox+TILE-7,oy+11,2,2)}
+  }
+  // 동그란 러그
+  for(let j=-18;j<=18;j++)for(let i=-30;i<=30;i++){if(i*i/900+j*j/324<=1){const r=i*i/900+j*j/324;P(r>.82?'#c9a24a':r>.5?'#8e2a3a':'#a8384a',4*TILE+12+i,4*TILE+14+j)}}
+  const objs=[],add=(base,X,im,dx,dy)=>objs.push({base,x:X,draw:cx=>cx.drawImage(im,dx,dy)}),R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
+  const counter=(()=>{const CW=3*TILE+2,T=10,cv=mkCanvas(CW,30+T),q=cv.getContext('2d');R2(q,'#8a5a34',1,8+T,CW-2,20);for(let i=4;i<CW-6;i+=24)R2(q,'#a0643a',i,11+T,20,14);R2(q,'#f4e4c8',0,3+T,CW,6);R2(q,'#ffd84d',0,3+T,CW,1);R2(q,'#c9a24a',1,27+T,CW-2,2);
+    R2(q,'#ffffff',8,T-4,10,7);R2(q,'#c9a24a',8,T+2,10,1);R2(q,'#e8394f',CW-18,T-6,8,9);R2(q,'#3fa34d',CW-16,T-9,4,3);   // 장부·화분
+    q.fillStyle='#8a3048';q.font='bold 6px sans-serif';q.textAlign='center';q.fillText('가구',CW/2,T+1);return addOutline(cv,.6)})();
+  add(4*TILE,3*TILE,counter,3*TILE-1,4*TILE-40);
+  add(4*TILE,TILE,FURN_IMG.shelf(),TILE-1,4*TILE-56);
+  add(4*TILE,7*TILE,FURN_IMG.pc(),7*TILE-1,4*TILE-40);
+  add(6*TILE,TILE,FURN_IMG.stand(),TILE-4,6*TILE-40);
+  add(6*TILE,6*TILE,FURN_IMG.desk(),6*TILE-1,6*TILE-34);
+  const rv=RV_IMG();
+  objs.push({base:3*TILE,x:4*TILE,draw:cx=>{const t=performance.now(),j=Math.floor(t/45)%4,sx=[0,1,0,-1][j];   // 오들오들
+    const X=4*TILE+12-Math.floor(rv.width/2)+sx,Y=3*TILE-4-rv.height;cx.drawImage(rv,X,Y);
+    cx.fillStyle='rgba(120,180,255,.8)';const k=Math.floor(t/300)%2;cx.fillRect(X-3-k,Y+8,1,3);cx.fillRect(X-5-k,Y+10,1,3);cx.fillRect(X+rv.width+2+k,Y+8,1,3);cx.fillRect(X+rv.width+4+k,Y+10,1,3)}});
+  objs.sort((a,b)=>a.base-b.base||a.x-b.x);
+  return {id:'furnIn',indoor:true,map:M,cols,rows,W,H,ground:c,objects:objs,solid:new Set(['w','s','N','C','q','z','a','b'])};
+}
+const RV_LINES=['어, 어서 와... 오, 오늘은... 안 쫓겨나겠지...?','가, 가구 보러 왔어...? 마, 많이 사 주면... 나, 나 여기 계속 있을 수 있을지도...','벼, 별 두 개는... 머, 멋 내려고 단 거야... 쫓, 쫓아내지만 말아 줘... 덜덜...','이, 이 책상 좋아... 아, 앉아 있으면 골드도 생기고... 사, 사 줄 거지...?'];
+function talkRulview(text){
+  openDlg('럴뷰',RV_IMG(),text||RV_LINES[Math.floor(Math.random()*RV_LINES.length)],[
+    ['가구 볼래',()=>{closeDlg();openWin('럴뷰의 가구점',[['furn','가구']],'furn','furn')}],
+    ['왜 그렇게 떨어?',()=>talkRulview('어, 언제 내보내질지 몰라서... 나, 난 그냥 감자라... 가, 가구를 못 팔면 바로 쫓겨날지도 몰라... 그, 그러니까... 하, 하나만 사 줄래...?')],
+    ['다음에 올게',()=>{closeDlg();toast('럴뷰: 자, 잘 가... 내, 내일도 나 여기 있었으면 좋겠다... 덜덜')}]
+  ]);
+}
 function buildFishHut(){
   const M=FHUT_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
@@ -2393,10 +2553,10 @@ function renderFishMarket(){
   const have=FISH.filter(f=>(state.fish[f.id]|0)>0);
   if(!have.length) box.append(el('p',{class:'idesc',text:'아직 팔 물고기가 없어요. 바다에서 낚시를 해 보세요!'}));
   let total=0;
-  for(const f of have){const n=state.fish[f.id],t=FTIER[f.t];total+=n*f.p;
+  for(const f of have){const n=state.fish[f.id],t=FTIER[f.t];total+=n*fishPrice(f);
     const one=el('button',{class:'btn',type:'button',text:'1개'}),all=el('button',{class:'btn on',type:'button',text:'전부'});
     one.addEventListener('click',()=>sellFish(f.id,1));all.addEventListener('click',()=>sellFish(f.id,n));
-    box.append(el('div',{class:'row'},iconEl(fishArt(f.id),2),el('span',{class:'grow'},el('div',{},el('b',{text:f.name}),el('span',{class:'small',style:`color:${t.col}`,text:` ${t.name}`})),el('div',{class:'small',text:`${won(f.p)}골드 · ${n}마리 (전부 ${won(n*f.p)})`})),el('div',{style:'display:flex;gap:6px'},one,all)));}
+    box.append(el('div',{class:'row'},iconEl(fishArt(f.id),2),el('span',{class:'grow'},el('div',{},el('b',{text:f.name}),el('span',{class:'small',style:`color:${t.col}`,text:` ${t.name}`})),el('div',{class:'small',text:`${won(fishPrice(f))}골드${gearVal('earmuffs')?` (귀마개 +${Math.round(gearVal('earmuffs')*100)}%)`:''} · ${n}마리 (전부 ${won(n*fishPrice(f))})`})),el('div',{style:'display:flex;gap:6px'},one,all)));}
   if(have.length>1){const b=el('button',{class:'btn on',type:'button',text:`모두 팔기 (+${won(total)}골드)`});b.addEventListener('click',()=>{for(const f of have)sellFish(f.id,state.fish[f.id],true);toast(`물고기를 모두 팔았어요! +${won(total)}골드`)});box.append(b)}
   // 도감
   const dex=el('div',{class:'dex'});
@@ -2404,7 +2564,7 @@ function renderFishMarket(){
   root.append(box,el('div',{class:'box'},el('h2',{text:`물고기 도감 ${dexN}/${FISH.length}`}),el('div',{class:'small',style:'margin-bottom:6px',text:state.dexPaid?`도감 완성 보상 ${won(DEX_REWARD)}골드를 받았어요!`:`${FISH.length}종을 모두 채우면 한람춘이 ${won(DEX_REWARD)}골드를 줘요! (한 번만)`}),dex));
 }
 function sellFish(id,n,quiet){
-  n=Math.min(n,state.fish[id]|0);if(n<=0)return;const f=FISH_BY[id],gain=n*f.p;
+  n=Math.min(n,state.fish[id]|0);if(n<=0)return;const f=FISH_BY[id],gain=n*fishPrice(f);
   state.fish[id]-=n;state.gold+=gain;save();refresh();if(!quiet)toast(`${f.name} ${n}마리 판매: +${won(gain)}골드`);
 }
 
@@ -2440,7 +2600,7 @@ function fishStep(ts){
 function fishTap(){
   const g=arc.g;if(arc.id!=='fish'||!g||arc.phase!=='play')return;const ts=performance.now();
   if(g.phase==='wait'){g.pops.push({t:ts,s:'아직이에요!'});return}
-  if(g.phase==='bite'){const T=FTIER[g.fish.t];g.phase='reel';g.reel={pos:0,dir:1,spd:T.spd,zw:Math.min(.6,T.zone*ROD_LV[(state.rodLv||1)-1].zone),zc:.3+Math.random()*.4,zd:Math.random()<.5?1:-1,hits:0,miss:0,need:T.need,allow:T.miss,drift:T.drift,last:ts};
+  if(g.phase==='bite'){const T=FTIER[g.fish.t];g.phase='reel';g.reel={pos:0,dir:1,spd:T.spd,zw:Math.min(.6,T.zone*ROD_LV[(state.rodLv||1)-1].zone*(1+gearVal('earmuffs')*EAR_ZONE)),zc:.3+Math.random()*.4,zd:Math.random()<.5?1:-1,hits:0,miss:0,need:T.need,allow:T.miss,drift:T.drift,last:ts};
     arcSet(`끌어올려요! 표시가 초록 칸에 왔을 때 누르기 (${T.need}번 성공 · 한 번이라도 빗나가면 끝!)`,[]);return}
   if(g.phase==='reel'){const R=g.reel,inZone=Math.abs(R.pos-R.zc)<=R.zw/2;
     if(inZone){R.hits++;g.pops.push({t:ts,s:'좋아요!'});if(R.hits>=R.need){fishEnd(true);return}R.zc=R.zw/2+Math.random()*(1-R.zw);R.spd*=1.08}
@@ -2847,11 +3007,13 @@ const SPAWN={
   fromBeach:{x:18*TILE+8,y:7*TILE+20,fx:-1,fy:0,msg:'포로 마을로 돌아왔어요'},
   fishIn:{x:4*TILE+12,y:5*TILE+18,fx:0,fy:-1,msg:''},
   fromFishHut:{x:4*TILE+12,y:4*TILE+20,fx:0,fy:1,msg:''},
+  furnIn:{x:4*TILE+12,y:5*TILE+18,fx:0,fy:-1,msg:''},
+  fromFurn:{x:13*TILE+12,y:13*TILE+20,fx:0,fy:1,msg:''},
   track:{x:9*TILE+12,y:1*TILE+20,fx:0,fy:1,msg:'마요 경마장에 왔어요! 매시 정각에 마요들이 달려요'},
   fromTrack:{x:9*TILE+12,y:14*TILE+12,fx:0,fy:-1,msg:''}
 };
 let traveling=false;
-const SCENE_BUILD={village:()=>buildVillageScene(),shopIn:()=>buildShopInterior(),smithIn:()=>buildSmithInterior(),houseIn:()=>buildHouseInterior(),arcadeIn:()=>buildArcadeInterior(),beach:()=>buildBeachScene(),fishIn:()=>buildFishHut(),track:()=>buildTrackScene()};
+const SCENE_BUILD={village:()=>buildVillageScene(),shopIn:()=>buildShopInterior(),smithIn:()=>buildSmithInterior(),houseIn:()=>buildHouseInterior(),arcadeIn:()=>buildArcadeInterior(),beach:()=>buildBeachScene(),fishIn:()=>buildFishHut(),track:()=>buildTrackScene(),furnIn:()=>buildFurnShop()};
 function saveLoc(){if(!state.created||traveling||!cur||!cur.id)return;try{localStorage.setItem(LOC_KEY,JSON.stringify({s:cur.id,x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy}))}catch(_){}}
 function restoreLoc(){
   try{const L=JSON.parse(localStorage.getItem(LOC_KEY)||'null');if(!state.created||!L||!(L.s==='farm'||SCENE_BUILD[L.s]))return;
@@ -2904,6 +3066,7 @@ function update(dt){
       if(keys.has('arrowdown')||keys.has('s')) vy+=1;
     }
     const len=Math.hypot(vx,vy);if(len>1){vx/=len;vy/=len}
+    if(desk.on&&(vx||vy)) deskStand();   // 움직이면 책상에서 일어남
   }
   player.moving=vx!==0||vy!==0;
   if(player.moving){
@@ -2916,6 +3079,8 @@ function update(dt){
     if(cur.id==='farm'&&ft==='G') goScene('village');
     else if(cur.id==='village'&&ft==='G') goScene('farm');
     else if(cur.id==='village'&&ft==='a') goScene('shopIn');
+    else if(cur.id==='village'&&ft==='d') goScene('furnIn');
+    else if(cur.id==='furnIn'&&ft==='D') goScene('village','fromFurn');
     else if(cur.id==='shopIn'&&ft==='D') goScene('village','fromShop');
     else if(cur.id==='village'&&ft==='b') goScene('smithIn');
     else if(cur.id==='smithIn'&&ft==='D') goScene('village','fromSmith');
@@ -2949,6 +3114,8 @@ function getTarget(){
     if(ch==='Y') return {type:'knit',tx,ty};
     if(ch==='F') return {type:'hearth',tx,ty};
     if(ch==='B') return {type:'bed',tx,ty};
+    if(ch==='Q'||ch==='S') return {type:'desk',tx,ty};
+    if(ch==='C') return {type:'pc',tx,ty};
     return null;
   }
   if(cur.id==='arcadeIn'){
@@ -2958,6 +3125,10 @@ function getTarget(){
   }
   if(cur.id==='fishIn'){
     if(ch==='N'||ch==='C') return {type:'npc6',tx,ty};
+    return null;
+  }
+  if(cur.id==='furnIn'){
+    if(ch==='N'||ch==='C') return {type:'npc8',tx,ty};
     return null;
   }
   if(cur.id==='track'){
@@ -2986,9 +3157,10 @@ function getTarget(){
     if(ch==='U') return {type:'npc4',tx,ty};
     if(ch==='V') return {type:'rank',tx,ty};
     if(ch==='K') return {type:'tsign',tx,ty};
-    if(DOOR_BLD[ch]&&ch!=='a'&&ch!=='b'&&ch!=='c') return {type:'bld',id:DOOR_BLD[ch],tx,ty};
+    if(DOOR_BLD[ch]&&ch!=='a'&&ch!=='b'&&ch!=='c'&&ch!=='d') return {type:'bld',id:DOOR_BLD[ch],tx,ty};
     return null;
   }
+  if(ch==='V') return {type:'stand',tx,ty};
   if(ch==='W') return {type:'well',tx,ty};
   if(ch==='S') return {type:'sign',tx,ty};
   return null;
@@ -3005,6 +3177,7 @@ function promptText(tg){
   if(tg.type==='npc4') return '일요일과 대화하기 (안내)';
   if(tg.type==='npc6') return '한람춘과 대화하기 (낚싯대·미끼·물고기 팔기)';
   if(tg.type==='bsign') return '안내판 읽기';
+  if(tg.type==='npc8') return '럴뷰와 대화하기 (가구 사기)';
   if(tg.type==='npc7') return '마요맘과 대화하기 (마요에게 걸기)';
   if(tg.type==='tsign') return '안내판 읽기';
   if(tg.type==='raceboard'){const st=raceState();return st.mode==='race'||st.mode==='wait'?'경주 보기 (달리는 중!)':st.mode==='after'?'경주 결과 보기':`경주판 보기 (다음 경주 ${fmtHM(st.left)} 뒤)`}
@@ -3017,6 +3190,9 @@ function promptText(tg){
   if(tg.type==='hearth') return '벽난로 쬐기';
   if(tg.type==='arc'){const g=ARC_BY[tg.id];return g.id==='slot'?`${g.name} 돌리기`:`${g.name} 플레이 (오늘 ${arcLeft(g.id)}판 남음)`}
   if(tg.type==='bed') return '침대 보기';
+  if(tg.type==='desk') return desk.on?`일어나기 (모은 골드 ${state.deskPend|0} 받기)`:'책상에 앉기 (10분에 약 100골드)';
+  if(tg.type==='pc') return '컴퓨터로 농작물 시세 보기';
+  if(tg.type==='stand') return '판매대에서 작물 팔기';
   if(tg.type==='board') return '시세판 보기';
   if(tg.type==='well') return state.can.water>=canCap(state.can.level)?`물이 가득해요 (${state.can.water}/${canCap(state.can.level)})`:`물 뜨기 (물뿌리개 ${state.can.water}/${canCap(state.can.level)})`;
   if(tg.type==='buy') return `밭 늘리기 (${won(plotPrice(state.plotsOwned))}골드)`;
@@ -3046,6 +3222,7 @@ function doAction(){
   else if(tg.type==='bsign') toast('포로 바닷가 · 오두막 한람춘: 낚싯대·미끼 판매, 물고기 매입');
   else if(tg.type==='fishing') openArcade('fish');
   else if(tg.type==='npc7') talkMom();
+  else if(tg.type==='npc8') talkRulview();
   else if(tg.type==='raceboard') openArcade('race');
   else if(tg.type==='tsign') toast(`마요 경마장 · 매시 정각 출발 · ${won(RACE_BET)}골드 걸고 1등 맞히면 ${won(RACE_WIN)}골드`);
   else if(tg.type==='peer') openPeerMenu(tg.uid);
@@ -3056,6 +3233,9 @@ function doAction(){
   else if(tg.type==='arc') openArcade(tg.id);
   else if(tg.type==='hearth') toast('타닥타닥... 따뜻하다~');
   else if(tg.type==='bed') toast('포근한 침대예요. (잠자기 기능은 나중에)');
+  else if(tg.type==='desk'){if(desk.on)deskStand();else deskSit()}
+  else if(tg.type==='pc') openWin('내 컴퓨터',[['market','농작물 시세']],'market','pc');
+  else if(tg.type==='stand') openWin('내 판매대',[['sell','작물 팔기']],'sell','stand');
   else if(tg.type==='board') openWin('시세판',[['market','오늘의 시세']],'market','board');
   else toast('→ 이 길을 따라 오른쪽 문으로 가면 포로 마을이에요');
 }
@@ -3120,6 +3300,7 @@ function draw(){
     o.draw(ctx);
   }
   while(ai<actors.length) actors[ai++].draw();
+  if(desk.on&&cur.id==='houseIn') drawDeskFx(ctx);
   ctx.fillStyle='#8fd0ff';for(const d of SPLASH) ctx.fillRect(Math.round(d.x),Math.round(d.y),1,2);
   // 내리는 눈 (화면 기준)
   ctx.setTransform(SC,0,0,SC,0,0);ctx.fillStyle='rgba(255,255,255,.85)';
@@ -3129,7 +3310,7 @@ function draw(){
   let kind='none';
   if(curTarget){
     if(curTarget.type==='plot'){const p=state.plots[curTarget.i];kind=!p?'plant':p.at===null?'water':(now()-p.at)>=growOf(p)*1000?'harvest':'grow'}
-    else kind=curTarget.type==='bld'?'door':curTarget.type==='npc'||curTarget.type==='npc2'||curTarget.type==='npc3'||curTarget.type==='npc4'||curTarget.type==='npc5'||curTarget.type==='npc6'||curTarget.type==='npc7'||curTarget.type==='peer'?'talk':curTarget.type==='rank'||curTarget.type==='arc'||curTarget.type==='fishing'||curTarget.type==='raceboard'?'buy':curTarget.type==='bsign'||curTarget.type==='tsign'?'sign':curTarget.type==='wardrobe'||curTarget.type==='chest'?'door':curTarget.type==='knit'?'harvest':curTarget.type==='hearth'||curTarget.type==='bed'?'sign':curTarget.type==='board'?'grow':curTarget.type;
+    else kind=curTarget.type==='bld'?'door':curTarget.type==='npc'||curTarget.type==='npc2'||curTarget.type==='npc3'||curTarget.type==='npc4'||curTarget.type==='npc5'||curTarget.type==='npc6'||curTarget.type==='npc7'||curTarget.type==='npc8'||curTarget.type==='peer'?'talk':curTarget.type==='rank'||curTarget.type==='arc'||curTarget.type==='fishing'||curTarget.type==='raceboard'?'buy':curTarget.type==='bsign'||curTarget.type==='tsign'?'sign':curTarget.type==='wardrobe'||curTarget.type==='chest'?'door':curTarget.type==='knit'?'harvest':curTarget.type==='hearth'||curTarget.type==='bed'?'sign':curTarget.type==='board'?'grow':curTarget.type;
   }
   setActIcon(kind);
   const tip=$('prompt'),txt=promptText(curTarget);
@@ -3865,7 +4046,7 @@ async function initRT(A_app){
 }
 const rtReady=()=>mp.on&&online.user&&online.rt;
 // 다른 사람이 보이는 곳: 장소마다 따로(presence/{장소}/{uid}). 내 농장·내 집은 혼자만
-const MP_ROOMS=new Set(['village','beach','track','shopIn','smithIn','arcadeIn','fishIn']);
+const MP_ROOMS=new Set(['village','beach','track','shopIn','smithIn','arcadeIn','fishIn','furnIn']);
 const mpRoom=()=>cur&&MP_ROOMS.has(cur.id)?cur.id:null;
 const myPres=()=>R('presence/'+mp.room+'/'+online.user.uid);
 const R=p=>online.rt.D.ref(online.rt.db,p);
@@ -4237,11 +4418,11 @@ function buildSys(){
 
 /* ===== 메뉴 / 화면 갱신 ===== */
 const TABS=[['me','내 캐릭터'],['bag','가방'],['sys','시스템']];
-const STAB_ALL=['buy','sell','market','gear','enh','tool','ward','store','rank','soon','fish'];
-const BLD_TABS={smith:[['smith','대장간']],game:[['soon','게임장']],furn:[['soon','가구점']]};
-const SOON_TEXT={game:'골드를 써서 미니게임을 할 수 있는 곳이에요. 곧 문을 열어요!',furn:'집 안에 놓을 가구를 파는 곳이에요. 가구를 놓으면 여러 효과를 받을 수 있게 될 거예요. 곧 문을 열어요!'};
+const STAB_ALL=['buy','sell','market','gear','enh','tool','ward','store','rank','soon','fish','furn'];
+const BLD_TABS={smith:[['smith','대장간']],game:[['soon','게임장']],furn:[['furn','가구']]};
+const SOON_TEXT={game:'골드를 써서 미니게임을 할 수 있는 곳이에요. 곧 문을 열어요!'};
 let curBld='shop';
-function showSTab(id){STAB_ALL.forEach(k=>$('tab-'+k).classList.toggle('on',k===id));document.querySelectorAll('#stabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.k===id));if(id==='buy'||id==='sell')renderShop();if(id==='market')renderMarket();if(id==='gear'||id==='enh'||id==='tool')renderSmith();if(id==='store')renderStore();if(id==='rank')renderRank();if(id==='fish')renderFishMarket()}
+function showSTab(id){STAB_ALL.forEach(k=>$('tab-'+k).classList.toggle('on',k===id));document.querySelectorAll('#stabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.k===id));if(id==='buy'||id==='sell')renderShop();if(id==='market')renderMarket();if(id==='gear'||id==='enh'||id==='tool')renderSmith();if(id==='store')renderStore();if(id==='rank')renderRank();if(id==='fish')renderFishMarket();if(id==='furn')renderFurn()}
 function openWin(title,tabs,first,kind){
   curBld=kind;$('shopTitle').textContent=title;
   const nav=$('stabs');nav.replaceChildren();
@@ -4272,8 +4453,8 @@ function renderClock(){
   $('clock').textContent=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(now()));
 }
 function refresh(){
-  renderHeader();renderClock();
-  if(menuOpen){renderBag();if(shopOpen){if(curBld==='trade')renderShop();if(curBld==='board')renderMarket();if(curBld==='smith')renderSmith();if(curBld==='store')renderStore();if(curBld==='rank')renderRank();if(curBld==='fishmk')renderFishMarket()}syncEditors();renderMeInfo()}
+  applyFurn();renderHeader();renderClock();
+  if(menuOpen){renderBag();if(shopOpen){if(curBld==='trade'||curBld==='stand')renderShop();if(curBld==='board'||curBld==='pc')renderMarket();if(curBld==='furn')renderFurn();if(curBld==='smith')renderSmith();if(curBld==='store')renderStore();if(curBld==='rank')renderRank();if(curBld==='fishmk')renderFishMarket()}syncEditors();renderMeInfo()}
 }
 let lastDay=today();
 function tick(){
