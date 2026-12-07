@@ -441,6 +441,7 @@ function factorAt(crop,per){
     const prev=s[s.length-1],rng=mulberry32(hashStr(crop.id+':p'+(EPOCH_P+s.length))),b=(rng()+rng()+rng())/3*2-1;   // 종 모양: 작은 변동이 흔하고 최대 폭은 드묾
     let u=b*crop.vol-(prev-1)*0.1;                    // 무작위 변동 + 기준가 쪽으로 당김
     u=Math.max(-crop.vol,Math.min(crop.vol,u));       // 정해진 폭을 절대 넘지 않음
+    u=Math.round(u*100)/100;                          // 1% 단위로 딱 떨어지게
     s.push(prev*(1+u));
   }
   return s[d-EPOCH_P];
@@ -1155,6 +1156,7 @@ function buildVillageScene(){
 }
 const SCENES={farm:{id:'farm',map:MAP,ground:GROUND,objects:OBJECTS,solid:SOLID},village:null};
 cur=SCENES.farm;
+const LOC_KEY='poro_farm_loc_v1';   // 새로고침해도 있던 자리에서 시작 (집 앞 순간이동 방지)
 
 /* ===== 건물 안: 상점 (티룰공의 가게) =====
    w 벽, s 진열 선반, M 시세판(입구 쪽 세움 간판), N 티룰공, C 계산대, b 통, p 화분, x 상자, D 나가는 문 */
@@ -1850,17 +1852,27 @@ function slotSpin(bet){
   if(arc.phase==='spin') return;
   if(state.gold<bet){toast(`골드가 부족해요 (${won(bet)}골드 필요)`);return}
   state.gold-=bet;save();renderHeader();arc.phase='spin';
-  const g=arc.g,res=[slotPick(),slotPick(),slotPick()],t0=performance.now(),stops=[900,1400,1900];g.bet=bet;
+  const g=arc.g,res=[slotPick(),slotPick(),slotPick()],t0=performance.now(),stops=[900,1400,1900];g.bet=bet;g.win=0;
   arcSet(`${won(bet)}골드를 걸었어요... 두근두근`,[]);
-  const loop=ts=>{if(arc.id!=='slot')return;const e=ts-t0;
-    for(let i=0;i<3;i++){if(e<stops[i]){g.spin[i]=1;g.reels[i]=SLOT_SYM[Math.floor(e/70+i*2)%SLOT_SYM.length]}else{g.spin[i]=0;g.reels[i]=res[i]}}
-    slotDraw();if(e<stops[2]+50){arc.raf=requestAnimationFrame(loop);return}
-    const [a,b,c]=res;let win=0,line;
-    if(a.id===b.id&&b.id===c.id){win=bet*a.m;line=`${CBY[a.id].name} 3개! 대박! ×${a.m}`;announce('slot3',CBY[a.id].name)}
-    else if(a.id===b.id||b.id===c.id||a.id===c.id){win=Math.round(bet*1.35);line='같은 그림 2개! ×1.35'}
-    else line='꽝! 다시 도전해 볼까요?';
-    if(win>0){state.gold+=win;renderHeader()}save();arc.phase='intro';g.win=win;slotDraw();
-    arcSet(`${line}${win>0?`  +${won(win)}골드`:''}`,[...SLOT_BETS.map(b2=>arcBtn(`${won(b2)}골드 걸기`,()=>slotSpin(b2),'btn on')),arcBtn('나가기',closeArcade)]);
+  let done=false;
+  const finish=()=>{   // 화면이 멈추거나 앱을 내려도 정산은 꼭 함
+    if(done) return;done=true;cancelAnimationFrame(arc.raf);
+    try{
+      g.spin=[0,0,0];g.reels=res.slice();
+      const [a,b,c]=res;let win=0,line;
+      if(a.id===b.id&&b.id===c.id){win=bet*a.m;line=`${CBY[a.id].name} 3개! 대박! ×${a.m}`}
+      else if(a.id===b.id||b.id===c.id||a.id===c.id){win=Math.round(bet*1.35);line='같은 그림 2개! ×1.35'}
+      else line='꽝! 다시 도전해 볼까요?';
+      if(win>0){state.gold+=win;renderHeader()}save();g.win=win;
+      arc.phase='intro';
+      if(arc.id==='slot'){slotDraw();arcSet(`${line}${win>0?`  +${won(win)}골드`:''}`,[...SLOT_BETS.map(b2=>arcBtn(`${won(b2)}골드 걸기`,()=>slotSpin(b2),'btn on')),arcBtn('나가기',closeArcade)])}
+      if(a.id===b.id&&b.id===c.id){try{announce('slot3',CBY[a.id].name)}catch(e){console.error(e)}}
+    }catch(e){console.error(e);arc.phase='intro';if(arc.id==='slot')slotIntro()}
+  };
+  setTimeout(finish,stops[2]+80);
+  const loop=ts=>{if(done||arc.id!=='slot')return;const e=ts-t0;
+    try{for(let i=0;i<3;i++){if(e<stops[i]){g.spin[i]=1;g.reels[i]=SLOT_SYM[Math.floor(e/70+i*2)%SLOT_SYM.length]}else{g.spin[i]=0;g.reels[i]=res[i]}}slotDraw()}catch(err){console.error(err)}
+    if(e<stops[2]+50) arc.raf=requestAnimationFrame(loop);else finish();
   };
   arc.raf=requestAnimationFrame(loop);
 }
@@ -2108,6 +2120,16 @@ const SPAWN={
   fromHouse:{x:3*TILE+12,y:5*TILE+20,fx:0,fy:1,msg:''}
 };
 let traveling=false;
+const SCENE_BUILD={village:()=>buildVillageScene(),shopIn:()=>buildShopInterior(),smithIn:()=>buildSmithInterior(),houseIn:()=>buildHouseInterior(),arcadeIn:()=>buildArcadeInterior()};
+function saveLoc(){if(!state.created||traveling||!cur||!cur.id)return;try{localStorage.setItem(LOC_KEY,JSON.stringify({s:cur.id,x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy}))}catch(_){}}
+function restoreLoc(){
+  try{const L=JSON.parse(localStorage.getItem(LOC_KEY)||'null');if(!state.created||!L||!(L.s==='farm'||SCENE_BUILD[L.s]))return;
+    if(L.s!=='farm'&&!SCENES[L.s]) SCENES[L.s]=SCENE_BUILD[L.s]();
+    const prev=cur;cur=SCENES[L.s];Object.assign(player,{x:+L.x||player.x,y:+L.y||player.y,fx:L.fx|0,fy:L.fy|0});
+    if(!(player.x>0&&player.y>0&&player.x<cur.map[0].length*TILE&&player.y<cur.map.length*TILE)||blocked(player.x,player.y)){cur=prev;Object.assign(player,{x:3*TILE+12,y:6*TILE+20,fx:0,fy:1})}
+  }catch(_){}
+}
+setInterval(saveLoc,1000);window.addEventListener('pagehide',saveLoc);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveLoc()});
 function goScene(id,spawnKey=id){
   if(traveling) return;traveling=true;
   const f=$('fade');f.classList.add('on');resetJoy();keys.clear();
@@ -2685,7 +2707,7 @@ function renderMarket(){
     const card=el('div',{class:'mkcard'},
       el('div',{class:'mkhead'},iconEl(CROP_ART[c.id],2),el('div',{class:'mkname',text:c.name}),
         el('div',{class:'mkprice'},el('b',{text:won(p)}),el('span',{class:'small',text:' 골드'})),
-        el('span',{class:'mkbadge '+(up?'up':'down'),text:`${up?'▲':'▼'} ${Math.abs(diff).toFixed(1)}%`})),
+        el('span',{class:'mkbadge '+(up?'up':'down'),text:Math.round(diff)===0?'― 0%':`${up?'▲':'▼'} ${Math.abs(Math.round(diff))}%`})),
       cvs);
     box.append(card);charts.push([cvs,vals,up]);
   }
@@ -3397,7 +3419,7 @@ $('menu').addEventListener('pointerdown',e=>{if(!e.target.closest('.slot'))hideT
 $('menu').addEventListener('scroll',hideTip);
 $('picker').addEventListener('pointerdown',e=>{if(e.target.id==='picker')closePicker()});
 critterViews.push({canvas:$('avatar'),scale:3});
-buildMe();buildSys();seasonCheck(true);save();initOnline();
+buildMe();buildSys();seasonCheck(true);save();restoreLoc();syncChatUI();initOnline();
 if(importedOld) setTimeout(()=>toast('예전 주소에서 하던 기록을 그대로 가져왔어요!'),800);
 if(!state.created){
   buildEditor($('introEditor'));
