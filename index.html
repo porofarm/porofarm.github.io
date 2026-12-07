@@ -2363,6 +2363,7 @@ function talkRam(text){
   opts.push([`미끼 ${BAIT_PACK}개 살래 (${won(BAIT_PACK_PRICE)}골드)`,()=>{if(state.gold<BAIT_PACK_PRICE){talkRam(`${RAM} 미끼 살 돈도 없으면 어떡해!`);return}state.gold-=BAIT_PACK_PRICE;state.bait=(state.bait|0)+BAIT_PACK;save();refresh();talkRam(`${RAM} 미끼 ${BAIT_PACK}개! 지금 ${state.bait}개 있어!`)}]);
   opts.push(['물고기 팔래',()=>{closeDlg();openWin('한람춘의 생선 가게',[['fish','물고기 팔기']],'fish','fishmk')}]);
   opts.push(['낚시는 어떻게 해?',()=>talkRam(`${RAM} 낚싯대랑 미끼를 들고 바다를 보고 서서 [낚시하기]! 찌가 쑥 들어가면 바로 눌러! 그다음엔 움직이는 표시가 초록 칸에 올 때 눌러서 끌어올려! 한 번이라도 빗나가면 놓쳐! 좋은 고기일수록 칸이 좁고 빨라! 전설 고기는 나도 평생 몇 번 못 봤어! 미끼는 던질 때마다 하나씩 써!`)]);
+  opts.push(['다음에 올게',()=>{closeDlg();toast(`한람춘: ${RAM} 바다는 언제나 여기 있어!`)}]);
   openDlg('한람춘',RAM_IMG(),text||`${RAM} 바다는 정직해! 하는 만큼 잡히는 거야! (낚싯대 ${state.rod?`Lv${state.rodLv}`:'없음'} · 미끼 ${state.bait|0}개) 도감 ${FISH.length}종을 다 채우면 ${won(DEX_REWARD)}골드 줄게! 낚싯대 강화는 대장간 마이새한테 가 봐!`,opts);
 }
 function renderFishMarket(){
