@@ -39,7 +39,8 @@ h2{margin:0 0 8px;font-size:18px}
 .gold{text-align:right;font-size:14px;white-space:nowrap}
 .gold b{font-size:18px}
 #menuBtn{width:54px;height:54px;margin:3px;flex:none;background:rgba(255,226,168,.72)}
-#menuBtn{position:relative}#menuBtn.hasMail::after,.tab.hasMail::after{content:'';position:absolute;top:2px;right:2px;width:14px;height:14px;background:#ff3b4e;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #2b2230}
+#menuBtn{position:relative}
+#enhFx{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.8);opacity:0;z-index:9000;pointer-events:none;background:#2b2230;border:3px solid #fff;border-radius:14px;padding:14px 22px;text-align:center;color:#fff;transition:opacity .25s,transform .25s;box-shadow:0 6px 0 rgba(0,0,0,.35);min-width:220px}#enhFx.on{opacity:1;transform:translate(-50%,-50%) scale(1)}#enhFx.ok{border-color:#7fe08a}#enhFx.max{border-color:#ffd84d;background:#3a2c14}#enhFx.fail{border-color:#ff6b6b}#enhFx .efT{font-size:22px;white-space:nowrap;font-weight:800;margin-bottom:4px}#enhFx .efN{font-size:16px;margin-bottom:4px}#enhFx .efS{font-size:12px;opacity:.85}#menuBtn.hasMail::after,.tab.hasMail::after{content:'';position:absolute;top:2px;right:2px;width:14px;height:14px;background:#ff3b4e;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #2b2230}
 .tab{position:relative}
 .mailrow{border-top:2px dashed rgba(0,0,0,.15);padding:8px 0}.mailrow:first-of-type{border-top:0}.mailmsg{white-space:pre-wrap;margin:2px 0 4px}.mailgift{font-size:.9em;opacity:.85;margin-bottom:6px}.mailadm select,.mailadm input,.mailadm textarea{font:inherit;padding:4px;margin:2px 0;max-width:100%}.mailadm textarea{width:100%;box-sizing:border-box}
 .chip{font:inherit;font-size:13px;background:rgba(246,236,210,.93);border:3px solid var(--line);padding:4px 8px;cursor:pointer;color:var(--ink);white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -1579,6 +1580,13 @@ const ENH_RATE=[0.8,0.5,0.25];     // Lv1→2, Lv2→3, Lv3→4 성공 확률
 const ENH_STONES=[1,3,5];          // 필요한 강화석 개수
 const STONE_PRICE=300;             // 마이새에게 사는 강화석 1개 가격
 const STONE_IC=strSprite(["...SSS...","..SsSSS..",".SsSSSSS.","SSSSSSBSS","SSSSSBBSS",".SSSBBBS.","..SSSSS..","...SSS..."],{S:'#7aa0c8',s:'#d4ecff',B:'#4f7fa8'});
+function showEnhFx(ok,title,sub,maxed){   // 강화 결과를 화면 가운데 크게 보여 줌
+  let b=$('enhFx');if(!b){b=el('div',{id:'enhFx'});document.body.append(b)}
+  b.replaceChildren(el('div',{class:'efT',text:ok?(maxed?'🎉 최고 강화 성공!':'✨ 강화 성공!'):'💥 강화 실패...'}),el('div',{class:'efN',text:title}),el('div',{class:'efS',text:sub}));
+  b.className=ok?(maxed?'max':'ok'):'fail';b.hidden=false;void b.offsetWidth;b.classList.add('on');
+  clearTimeout(showEnhFx.t);showEnhFx.t=setTimeout(()=>{b.classList.remove('on');setTimeout(()=>{b.hidden=true},300)},maxed?3500:2200);
+  toast(ok?`강화 성공! ${title}`:`강화 실패... ${title}`);
+}
 function tryEnhance(id){
   const g=GBY[id],lv=state.glv[id],cost=g.costs[lv-1],need=ENH_STONES[lv-1],rate=ENH_RATE[lv-1];
   if(cost===undefined) return;
@@ -1588,7 +1596,9 @@ function tryEnhance(id){
   const ok=Math.random()<rate;
   if(ok) state.glv[id]++;
   save();refresh();
-  if(ok&&state.glv[id]>=g.vals.length) announce('enhMax',g.name);
+  const maxed=ok&&state.glv[id]>=g.vals.length;
+  showEnhFx(ok,ok?`${g.name} Lv${state.glv[id]}${maxed?' (최고 강화!)':''}`:`${g.name} Lv${lv} 그대로`,`강화석 ${need}개 · ${won(cost)}골드 사용 · 남은 강화석 ${state.stones}개`,maxed);
+  if(maxed) announce('enhMax',g.name);
   const line=ok?`크하! 성공이다! ${g.name} Lv${state.glv[id]}. ${g.fx(g.vals[state.glv[id]-1])}. 서우한테 자랑해야겠군.`
                :`...쯧, 실패다. ${g.name}은(는) 그대로 Lv${lv}. 쇠는 거짓말 안 한다, 다시 두드려 보자고.`.replace('은(는)',(g.name.charCodeAt(g.name.length-1)-0xAC00)%28?'은':'는');
   closeShop();talkMaise(line);
@@ -1596,6 +1606,7 @@ function tryEnhance(id){
 let dlgOpenSmith=false;
 function talkMaise(text){
   const greet=['...왔나. 아, 잠깐. 우리 서우가 어제 장난감 망치를 들었다. 벌써 대장장이 감이야. 크흠, 뭘 원하지.','흥. 장비가 필요하면 말해라. ...서우 그림 봤나? 저기 붙여놨다. 천재다.','강화는 운이다. 우리 서우 같은 행운이 따르길 빈다.','망치 들 힘은 남아 있나? 우리 서우는 오늘 혼자 신발 신었다. 크흠, 용건만 말해라.'];
+  if(!SCENES.smithIn) SCENES.smithIn=buildSmithInterior();
   openDlg('마이새',SCENES.smithIn.npc,text||greet[Math.floor(Math.random()*greet.length)],[
     ['장비 보여줘',()=>{closeDlg();openWin('마이새의 대장간',SMITH_TABS,'gear','smith')}],
     ['강화하고 싶어',()=>{closeDlg();openWin('마이새의 대장간',SMITH_TABS,'enh','smith')}],
@@ -2299,7 +2310,7 @@ const NEWS_TPL={
   shell:(n,v)=>`${n}님이 푸른달의 야바위에서 ${v}을(를) 땄어요!`,
   catchHi:(n,v)=>`${n}님이 간식 받기에서 ${v}점 달성!`,
   memPerfect:(n,v)=>`${n}님이 짝 맞추기를 실수 없이 ${v}초 남기고 클리어!`,
-  enhMax:(n,v)=>`${n}님의 ${v} 최고 강화 성공!`,
+  enhMax:(n,v)=>`🎉 ${n}님이 ${v} 최고 강화에 성공했어요! 모두 축하해 주세요!`,
   fish:(n,v)=>`${n}님이 바다에서 ${v}을(를) 낚았어요!`,
   mayo:(n,v)=>{const m=String(v).match(/^(.*\S)\s+([\d,]+)$/);return m?`${n}님이 마요 경마에서 ${m[1]}로 ${m[2]}골드를 땄어요!`:`${n}님이 마요 경마에서 ${v}로 골드를 땄어요!`},
   dexDone:(n,v)=>`${n}님이 물고기 도감 ${v}을 모두 채웠어요!`
@@ -3935,7 +3946,8 @@ async function pullCloudSave(){
     const cloud=snap.data();
     let cs=null;try{cs=JSON.parse(cloud.json||'null')}catch(_){}
     if(cs&&cs.loginBonus) state.loginBonus=true;   // 이 계정이 서버에서 이미 받았으면 이 기기 기록에도 '받음' 표시
-    if(cs&&cloud.json&&cs.created){
+    if(online.xferUsed&&state.created){online.lastJson=''}   // 코드로 옮겨 온 기록을 서버에 올림
+    else if(cs&&cloud.json&&cs.created){
       if(state.created&&state.uid===cs.uid){   // 같은 캐릭터: 다른 기기가 더 나중에 저장했으면 그걸로
         if(cloudMod(cloud,cs)>(state.modAt||0)) adoptCloud(cloud.json,'구글 계정의 기록을 불러왔어요',cloud.savedAt||0,cloudMod(cloud,cs));   // 서버 기록이 더 나중에 바뀐 것일 때만
         else if(cloudMod(cloud,cs)<(state.modAt||0)) online.lastJson='';   // 이 기기가 더 최신 → 곧바로 서버에 올림
@@ -3964,25 +3976,26 @@ async function makeXferCode(){
   if(online.status!=='ready'){toast('서버에 연결된 뒤에 다시 해 주세요');return null}
   const {db,F}=online.api,b=new Uint8Array(8);crypto.getRandomValues(b);
   const code=[...b].map(x=>XFER_ABC[x%32]).join('');
-  try{await F.setDoc(F.doc(db,'transfers',code),{json:JSON.stringify(state),exp:Date.now()+XFER_MS});return code}
-  catch(e){console.error(e);toast('코드를 만들지 못했어요. 잠시 후 다시 해 주세요');return null}
+  try{await F.setDoc(F.doc(db,'transfers',code),{json:JSON.stringify(state),exp:Math.round(clockNow())+XFER_MS});return code}   // 기기 시계가 틀려도 되게 서버 시계 기준
+  catch(e){console.error(e);toast(`코드를 만들지 못했어요 (${String(e&&e.code||e&&e.message||e).slice(0,40)}). 잠시 후 다시 해 주세요`);return null}
 }
 async function useXferCode(raw){
   const code=xferNorm(raw);if(code.length!==8){toast('코드는 8글자예요 (예: ABCD-1234)');return false}
   if(online.status==='loading'){toast('서버에 연결하는 중이에요. 잠시 후 다시 눌러 주세요');return false}
   if(online.status!=='ready'){toast('서버에 연결할 수 없어서 코드를 확인하지 못했어요');return false}
   const {db,F}=online.api,ref=F.doc(db,'transfers',code);
-  let snap;try{snap=await F.getDoc(ref)}catch(e){console.error(e);toast('코드를 확인하지 못했어요. 잠시 후 다시 해 주세요');return false}
+  let snap;try{snap=await F.getDoc(ref)}catch(e){console.error(e);toast(`코드를 확인하지 못했어요 (${String(e&&e.code||e&&e.message||e).slice(0,40)}). 잠시 후 다시 해 주세요`);return false}
   if(!snap.exists()){toast('없는 코드이거나 이미 쓴 코드예요');return false}
   const d=snap.data();let cs=null;try{cs=JSON.parse(d.json)}catch(_){}
   if(!cs||!cs.created){toast('코드에 캐릭터 기록이 없어요');return false}
-  if(!(d.exp>Date.now())){try{await F.deleteDoc(ref)}catch(_){}toast('시간이 지난 코드예요 (30분). 원래 기기에서 새로 만들어 주세요');return false}
+  if(!(d.exp>clockNow()-120000)){try{await F.deleteDoc(ref)}catch(_){}toast('시간이 지난 코드예요 (30분). 원래 기기에서 새로 만들어 주세요');return false}
   try{await F.deleteDoc(ref)}catch(e){console.error(e);toast('코드를 쓰지 못했어요. 잠시 후 다시 해 주세요');return false}   // 한 번만 쓸 수 있게 먼저 지움
   clearTimeout(online.pushT);
   localStorage.setItem(SAVE_KEY,d.json);state=load();state.lastSync=0;lastContent=contentKey(state);state.modAt=clockNow();
   if(online.user){state.owner=online.user.uid;state.acctRule=1}
   save();applyTestGear();seasonCheck(true);redrawCritters();refresh();if(typeof renderAccount==='function')renderAccount();
-  if(online.user&&online.cloudChecked){online.lastJson='';pushOnline(true)}
+  online.xferUsed=true;   // 이 화면에서 코드로 불러온 기록은 계정 서버 기록보다 우선 (로그인 확인이 늦게 끝나도 되돌리지 않음)
+  if(online.user&&online.cloudChecked){online.lastJson='';claimActive();pushOnline(true)}
   if(!$('intro').hidden){$('intro').hidden=true;refresh()}
   toast(`${state.name.trim()||'농부'}님의 기록을 불러왔어요!`);return true;
 }
@@ -4103,13 +4116,13 @@ async function refreshRanks(force){   // 순위는 순위판을 열 때만 한 �
   online.rankLoading=true;if(shopOpen&&curBld==='rank')renderRank();
   const {db,F}=online.api;
   try{
-    online.lastRankAt=0;await pushNow();   // 순위판을 열면 내 골드를 바로 올림
+    online.lastRankAt=0;await Promise.race([pushNow(),new Promise(r=>setTimeout(r,4000))]);   // 순위판을 열면 내 골드를 바로 올림 (서버가 늦으면 4초만 기다리고 순위부터 보여 줌)
     const q=F.query(F.collection(db,'seasons',String(seasonId()),'players'),F.orderBy('gold','desc'),F.limit(10));
-    const snap=await F.getDocs(q);
+    const snap=await Promise.race([F.getDocs(q),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),10000))]);
     online.ranks=snap.docs.map(d=>({uid:d.id,...d.data()}));online.rankErr='';online.rankAt=Date.now();
     online.myRank=null;
     if(!online.ranks.some(p=>p.uid===online.user.uid)&&F.getCountFromServer){try{const c=await F.getCountFromServer(F.query(F.collection(db,'seasons',String(seasonId()),'players'),F.where('gold','>',Math.floor(state.gold))));online.myRank=c.data().count+1}catch(e){console.error(e)}}
-  }catch(e){online.rankErr='순위를 불러오지 못했어요';console.error(e)}
+  }catch(e){online.rankErr=`순위를 불러오지 못했어요 (${String(e&&e.message||e).slice(0,40)}) · 순위판을 다시 열어 주세요`;console.error(e)}
   online.rankLoading=false;if(shopOpen&&curBld==='rank')renderRank();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pushNow()});
