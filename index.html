@@ -3843,6 +3843,7 @@ function renderAccount(){
   const btns=el('div',{class:'btnrow'});
   if(online.status==='ready'&&!u){const b=el('button',{class:'btn',type:'button',text:'구글로 로그인'});b.addEventListener('click',googleLogin);btns.append(b)}
   if(u){const b=el('button',{class:'btn',type:'button',text:'로그아웃'});b.addEventListener('click',googleLogout);btns.append(b)}
+  {const nb=newerBackups()[0];if(nb){const d=new Date(nb.mod),x=JSON.parse(nb.json);const b=el('button',{class:'btn on',type:'button',text:`최근 기록 되찾기 (${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} · 골드 ${won(Math.floor(x.gold||0))})`});b.addEventListener('click',recoverNewer);btns.append(b)}}
   if(state.uid==='3LUREKFC'&&(backups().length||u)){const b=el('button',{class:'btn',type:'button',text:'예전 기록 되돌리기'});b.addEventListener('click',openRestoreDlg);btns.append(b)}   // 악용(잃은 골드 되돌리기) 방지: 일반 유저는 운영자에게 요청 → 운영자가 백업을 보고 우편으로 보상
   sysAccEl.replaceChildren(row('이름',state.name.trim()||'농부'),row('플레이어 번호',state.uid),row('시작한 날',d),row('저장 위치',where),row('시즌 초기화까지',fmtLeft(seasonLeft())),btns,
     el('div',{class:'small',style:'margin-top:4px',text:online.status==='off'?'온라인(구글 로그인·순위)은 관리자가 서버 설정을 마치면 열려요.':online.status==='error'?'온라인 서버에 연결하지 못했어요.':u?'로그인 중이라 기록이 서버에도 저장되고 순위에 올라가요.':state.loginBonus?'구글로 로그인하면 다른 폰에서도 이어서 하고, 이번 주 순위에 올라가요.':'구글로 로그인하면 다른 폰에서도 이어서 하고, 이번 주 순위에 올라가요. 첫 로그인 선물 100골드!'}));
@@ -3907,7 +3908,7 @@ async function takeOverHere(){
   const b=$('otherDevBtn');b.disabled=true;b.textContent='최신 기록 불러오는 중...';
   try{
     const {db,F}=online.api,snap=await F.getDoc(F.doc(db,'saves',online.user.uid));
-    if(snap.exists()){const d=snap.data();let cs=null;try{cs=JSON.parse(d.json)}catch(_){}if(cs&&cs.created&&localStorage.getItem(SAVE_KEY)!==d.json)adoptCloud(d.json,'계정의 최신 기록을 불러왔어요',d.savedAt||0,cloudMod(d,cs))}
+    if(snap.exists()){const d=snap.data();let cs=null;try{cs=JSON.parse(d.json)}catch(_){}if(cs&&cs.created&&localStorage.getItem(SAVE_KEY)!==d.json&&cloudMod(d,cs)>(state.modAt||0))adoptCloud(d.json,'계정의 최신 기록을 불러왔어요',d.savedAt||0,cloudMod(d,cs));else online.lastJson=''}   // 이 기기 기록이 더 최신이면 그대로 쓰고 서버에 올림
     claimActive();toast('이 기기에서 계속해요');
   }catch(e){console.error(e);toast('불러오지 못했어요. 잠시 뒤 다시 눌러 주세요')}
   b.disabled=false;b.textContent='여기서 계속하기';
@@ -4028,6 +4029,18 @@ function backupLocal(why){   // 다른 기록으로 바꾸기 전에 이 기기 
   try{const cur=localStorage.getItem(SAVE_KEY);if(!cur)return;const cs=JSON.parse(cur);if(!cs||!cs.created)return;
     const list=JSON.parse(localStorage.getItem(BAK_KEY)||'[]').filter(x=>x&&x.json!==cur);list.unshift({at:Date.now(),why,json:cur});localStorage.setItem(BAK_KEY,JSON.stringify(list.slice(0,3)))}catch(_){}
 }
+function newerBackups(){   // 지금 기록보다 '더 나중에 바뀐' 이 기기 백업 (서버 저장이 안 된 사이에 옛 기록으로 바뀐 경우 되찾기용 — 더 최신만 되찾을 수 있어 잃은 골드를 되돌리는 악용 불가)
+  return backups().map(b=>{try{const x=JSON.parse(b.json);return {...b,mod:Number(x.modAt)||0,uid:x.uid}}catch(_){return null}}).filter(b=>b&&b.uid===state.uid&&b.mod>(state.modAt||0)+1000).sort((a,b)=>b.mod-a.mod);
+}
+function recoverNewer(){
+  const b=newerBackups()[0];if(!b){toast('되찾을 기록이 없어요');return}
+  backupLocal('되찾기 전');clearTimeout(online.pushT);
+  localStorage.setItem(SAVE_KEY,b.json);state=load();
+  if(online.user){state.owner=online.user.uid;state.acctRule=1}
+  lastContent=contentKey(state);state.modAt=clockNow();save();seasonCheck(true);redrawCritters();refresh();if(typeof renderAccount==='function')renderAccount();
+  if(online.user&&online.cloudChecked){online.lastJson='';pushOnline(true)}
+  toast('이 기기에 남아 있던 최근 기록을 되찾았어요');
+}
 function backups(){try{return JSON.parse(localStorage.getItem(BAK_KEY)||'[]').filter(x=>x&&typeof x.json==='string')}catch(_){return []}}
 async function serverBackups(){
   if(!online.user||online.status!=='ready') return [];
@@ -4079,12 +4092,12 @@ function watchMySave(){
     adoptCloud(d.json,'다른 기기에서 플레이한 기록으로 맞췄어요',d.savedAt||0,cloudMod(d,cs));
   },e=>console.error(e));
 }
-const PUSH_SOON_GAP=4000;   // 바로 저장도 8초에 한 번까지만 (뜨개질 연타 등으로 몰리지 않게)
+const PUSH_SOON_GAP=20000;   // (서버 무료 쓰기 한도 하루 2만 번 때문에) 바로 저장은 20초에 한 번까지   // 바로 저장도 8초에 한 번까지만 (뜨개질 연타 등으로 몰리지 않게)
 function pushSoon(){   // 중요한 변화: 가능한 한 빨리 서버 저장
   if(online.status!=='ready'||!online.user) return;
   clearTimeout(online.pushT);online.pushT=setTimeout(pushNow,Math.max(0,PUSH_SOON_GAP-(Date.now()-online.lastPush)));
 }
-const PUSH_MS=30000;   // 서버 저장은 90초에 한 번 (+ 창을 닫거나 내릴 때 바로)
+const PUSH_MS=60000;   // 서버 저장은 90초에 한 번 (+ 창을 닫거나 내릴 때 바로)
 function pushOnline(force){
   if(online.status!=='ready'||!online.user) return;
   const wait=force?0:Math.max(0,PUSH_MS-(Date.now()-online.lastPush));
@@ -4103,10 +4116,10 @@ async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저�
       await serverBackup(db,F,u);
       await F.setDoc(F.doc(db,'saves',u.uid),{json:JSON.stringify(state),savedAt:at,modAt:state.modAt||at,sess:online.sess});online.lastJson=cmp;online.myPushAt=at}
     const name=(state.name.trim()||'농부').slice(0,12),gold=Math.floor(state.gold),key=JSON.stringify([state.season,name,gold,state.colors]);
-    const rankWait=60000-(Date.now()-(online.lastRankAt||0));
+    const rankWait=180000-(Date.now()-(online.lastRankAt||0));   // 순위 기록은 3분에 한 번까지
     if(key!==online.lastRankKey&&rankWait>0){clearTimeout(online.rankT);online.rankT=setTimeout(()=>pushNow(),rankWait+500)}   // 1분 안에 또 바뀌면 1분 뒤에 꼭 한 번 더 올림 (순위가 옛 골드로 멈추지 않게)
     if(key!==online.lastRankKey&&rankWait<=0){online.lastRankAt=Date.now();await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name,gold,colors:state.colors,updatedAt:F.serverTimestamp()});online.lastRankKey=key}
-    const ukey=JSON.stringify([state.uid,name,today(),Math.floor(Date.now()/3600000)]);   // 운영자용 유저 목록: 1시간에 한 번까지
+    const ukey=JSON.stringify([state.uid,name,Math.floor(Date.now()/(6*3600000))]);   // 유저 목록은 6시간에 한 번까지   // 운영자용 유저 목록: 1시간에 한 번까지
     if(ukey!==online.lastUserKey){await F.setDoc(F.doc(db,'users',u.uid),{no:String(state.uid).slice(0,8),name,gold,last:Date.now()});online.lastUserKey=ukey}
   }catch(e){console.error(e);clearTimeout(online.retryT);online.retryT=setTimeout(()=>pushOnline(true),15000)}   // 실패하면 15초 뒤 다시
 }
