@@ -286,6 +286,8 @@ summary{color:var(--sub)}
 </div>
 <div id="tip" class="px" hidden></div>
 <div id="dlg" class="px" hidden></div>
+<style>#otherDev{display:flex}#otherDev[hidden]{display:none!important}</style>
+<div id="otherDev" hidden style="position:fixed;inset:0;z-index:9999;background:rgba(20,16,28,.88);align-items:center;justify-content:center;padding:24px"><div class="px" style="background:#2b2230;color:#fff;padding:18px;border-radius:12px;max-width:340px;text-align:center;line-height:1.5"><div style="font-size:18px;font-weight:700;margin-bottom:8px">다른 기기에서 접속 중이에요</div><div class="small" style="margin-bottom:14px">같은 구글 계정으로 다른 기기(또는 다른 창)에서 게임을 열었어요. 기록이 엇갈리지 않게 이 화면은 멈췄어요.</div><button id="otherDevBtn" class="btn on" type="button">여기서 계속하기</button></div></div>
 <div id="arc" hidden><div class="pkbox px arcbox">
   <div class="pkhead"><b id="arcTitle">게임장</b><button class="btn" id="arcClose" type="button">나가기</button></div>
   <canvas id="arcCv" width="180" height="220"></canvas>
@@ -373,33 +375,33 @@ const FISH=[
   {id:'boot',name:'낡은 장화',t:0,p:1,sh:'boot',c:['#5a4632','#3a2c1e','#7a6248']},
   {id:'can',name:'빈 깡통',t:0,p:1,sh:'can',c:['#a9b3bf','#7d8794','#c0392b']},
   {id:'weed',name:'해초 뭉치',t:0,p:2,sh:'weed',c:['#2f7a4a','#1f5a36','#4fa064']},
-  {id:'anchovy',name:'멸치',t:1,p:6,sh:'long',c:['#9fb6c8','#e8f0f6','#6f8aa0'],len:10},
-  {id:'mackerel',name:'고등어',t:1,p:7,sh:'fish',c:['#3f7f8a','#e8eef2','#24525a'],st:1},
-  {id:'jack',name:'전갱이',t:1,p:7,sh:'fish',c:['#8aa3a8','#eef2f2','#c9b24a']},
-  {id:'rockfish',name:'볼락',t:1,p:8,sh:'fish',c:['#8a5a3a','#d9b48a','#5a3a24'],h:8},
-  {id:'jacopever',name:'우럭',t:1,p:9,sh:'fish',c:['#4a4e56','#9aa0a8','#2e3238'],h:8,sp:1},
-  {id:'greenling',name:'노래미',t:1,p:7,sh:'fish',c:['#7a6a3a','#c9b98a','#4a3e20'],sp:1},
-  {id:'goby',name:'망둥어',t:1,p:6,sh:'fish',c:['#9a8a6a','#d9cfb4','#6a5a3e'],h:5},
-  {id:'flounder',name:'가자미',t:2,p:13,sh:'flat',c:['#8a7350','#c9b48a','#5a4a30']},
-  {id:'filefish',name:'쥐치',t:2,p:12,sh:'round',c:['#8a8a6a','#c9c9a8','#5a5a3e']},
-  {id:'mullet',name:'숭어',t:2,p:14,sh:'fish',c:['#6a7f96','#dfe6ee','#45586c'],len:15},
-  {id:'squid',name:'오징어',t:2,p:15,sh:'squid',c:['#e8b8a8','#f6dcd2','#c07a6a']},
-  {id:'crab',name:'꽃게',t:2,p:17,sh:'crab',c:['#5a6aa0','#8a9ad0','#e05a48']},
-  {id:'prawn',name:'대하',t:2,p:18,sh:'shrimp',c:['#e8a07a','#f6c8aa','#c0603e']},
-  {id:'halibut',name:'광어',t:3,p:32,sh:'flat',c:['#6a5a3e','#a8946a','#3a3020'],big:1},
-  {id:'seabream',name:'참돔',t:3,p:38,sh:'fish',c:['#e06a6a','#f6c8c0','#5ab0ff'],h:9,sp:1},
-  {id:'amberjack',name:'방어',t:3,p:35,sh:'fish',c:['#3f5f8a','#e6ecf2','#e0c24a'],len:16,st:2},
-  {id:'mackerel2',name:'삼치',t:3,p:30,sh:'long',c:['#4f7a96','#e6eef4','#2f4f66'],len:16,sp:1},
-  {id:'octopus',name:'문어',t:3,p:40,sh:'octo',c:['#c06a5a','#e8a08a','#8a3e30']},
-  {id:'hairtail',name:'갈치',t:3,p:34,sh:'long',c:['#d8e0ea','#f6f9fc','#9aa8b8'],len:17,thin:1},
-  {id:'bigamber',name:'대방어',t:4,p:80,sh:'fish',c:['#2f4f7a','#e6ecf2','#ffd84d'],len:17,h:9,st:2},
-  {id:'salmon',name:'연어',t:4,p:75,sh:'fish',c:['#8a96a8','#f0a888','#5a6678'],len:16,sp:1},
-  {id:'monkfish',name:'아귀',t:4,p:90,sh:'angler',c:['#6a5a4a','#9a8a6a','#ffd84d']},
-  {id:'puffer',name:'참복',t:4,p:100,sh:'round',c:['#c9b06a','#f4ecd2','#3a3020'],spike:1},
-  {id:'lobster',name:'바닷가재',t:4,p:120,sh:'lobster',c:['#c0392b','#e8705a','#7a1e16']},
-  {id:'tuna',name:'참다랑어',t:5,p:500,sh:'fish',c:['#1f3a66','#d8e2ee','#ffd84d'],len:17,h:9,st:1},
-  {id:'giantbass',name:'돗돔',t:5,p:700,sh:'fish',c:['#3a3e48','#8a909c','#6a7080'],len:17,h:10,sp:1},
-  {id:'goldporo',name:'황금 포로피쉬',t:5,p:1200,sh:'gold',c:['#ffd84d','#fff3b0','#c9a24a']}
+  {id:'anchovy',name:'멸치',t:1,p:21,sh:'long',c:['#9fb6c8','#e8f0f6','#6f8aa0'],len:10},
+  {id:'mackerel',name:'고등어',t:1,p:25,sh:'fish',c:['#3f7f8a','#e8eef2','#24525a'],st:1},
+  {id:'jack',name:'전갱이',t:1,p:25,sh:'fish',c:['#8aa3a8','#eef2f2','#c9b24a']},
+  {id:'rockfish',name:'볼락',t:1,p:28,sh:'fish',c:['#8a5a3a','#d9b48a','#5a3a24'],h:8},
+  {id:'jacopever',name:'우럭',t:1,p:32,sh:'fish',c:['#4a4e56','#9aa0a8','#2e3238'],h:8,sp:1},
+  {id:'greenling',name:'노래미',t:1,p:25,sh:'fish',c:['#7a6a3a','#c9b98a','#4a3e20'],sp:1},
+  {id:'goby',name:'망둥어',t:1,p:21,sh:'fish',c:['#9a8a6a','#d9cfb4','#6a5a3e'],h:5},
+  {id:'flounder',name:'가자미',t:2,p:42,sh:'flat',c:['#8a7350','#c9b48a','#5a4a30']},
+  {id:'filefish',name:'쥐치',t:2,p:39,sh:'round',c:['#8a8a6a','#c9c9a8','#5a5a3e']},
+  {id:'mullet',name:'숭어',t:2,p:45,sh:'fish',c:['#6a7f96','#dfe6ee','#45586c'],len:15},
+  {id:'squid',name:'오징어',t:2,p:49,sh:'squid',c:['#e8b8a8','#f6dcd2','#c07a6a']},
+  {id:'crab',name:'꽃게',t:2,p:56,sh:'crab',c:['#5a6aa0','#8a9ad0','#e05a48']},
+  {id:'prawn',name:'대하',t:2,p:60,sh:'shrimp',c:['#e8a07a','#f6c8aa','#c0603e']},
+  {id:'halibut',name:'광어',t:3,p:98,sh:'flat',c:['#6a5a3e','#a8946a','#3a3020'],big:1},
+  {id:'seabream',name:'참돔',t:3,p:115,sh:'fish',c:['#e06a6a','#f6c8c0','#5ab0ff'],h:9,sp:1},
+  {id:'amberjack',name:'방어',t:3,p:105,sh:'fish',c:['#3f5f8a','#e6ecf2','#e0c24a'],len:16,st:2},
+  {id:'mackerel2',name:'삼치',t:3,p:91,sh:'long',c:['#4f7a96','#e6eef4','#2f4f66'],len:16,sp:1},
+  {id:'octopus',name:'문어',t:3,p:120,sh:'octo',c:['#c06a5a','#e8a08a','#8a3e30']},
+  {id:'hairtail',name:'갈치',t:3,p:100,sh:'long',c:['#d8e0ea','#f6f9fc','#9aa8b8'],len:17,thin:1},
+  {id:'bigamber',name:'대방어',t:4,p:180,sh:'fish',c:['#2f4f7a','#e6ecf2','#ffd84d'],len:17,h:9,st:2},
+  {id:'salmon',name:'연어',t:4,p:175,sh:'fish',c:['#8a96a8','#f0a888','#5a6678'],len:16,sp:1},
+  {id:'monkfish',name:'아귀',t:4,p:210,sh:'angler',c:['#6a5a4a','#9a8a6a','#ffd84d']},
+  {id:'puffer',name:'참복',t:4,p:230,sh:'round',c:['#c9b06a','#f4ecd2','#3a3020'],spike:1},
+  {id:'lobster',name:'바닷가재',t:4,p:280,sh:'lobster',c:['#c0392b','#e8705a','#7a1e16']},
+  {id:'tuna',name:'참다랑어',t:5,p:900,sh:'fish',c:['#1f3a66','#d8e2ee','#ffd84d'],len:17,h:9,st:1},
+  {id:'giantbass',name:'돗돔',t:5,p:1250,sh:'fish',c:['#3a3e48','#8a909c','#6a7080'],len:17,h:10,sp:1},
+  {id:'goldporo',name:'황금 포로피쉬',t:5,p:2100,sh:'gold',c:['#ffd84d','#fff3b0','#c9a24a']}
 ];
 const FISH_BY=Object.fromEntries(FISH.map(f=>[f.id,f]));
 const FTIER=[
@@ -2614,7 +2616,7 @@ function fishIntro(){
   if((state.bait|0)<=0){arcSet('미끼가 없어요. 바다 오두막의 한람춘에게 사 오세요!',[arcBtn('닫기',closeArcade)]);return}
   arcSet(`낚싯대 Lv${state.rodLv} · 미끼 ${state.bait}개 · 던지면 미끼를 하나 써요.\n찌가 쑥 들어가면 바로 화면을 눌러요!`,[arcBtn('던지기!',fishCast,'btn on'),arcBtn('그만하기',closeArcade)]);
 }
-const FISH_IDLE_MOVE=1500,FISH_IDLE_SPD=.22,FISH_IDLE_MAX=6000;   // 끌어올리는 중 1.5초 안 누르면 초록 칸이 천천히 움직이기 시작, 6초면 도망
+const FISH_IDLE_MAX=10000;   // 끌어올리는 중 10초 동안 안 누르면 도망 (초록 칸은 영웅·전설만 움직임)
 function fishCast(){
   if(!state.rod||(state.bait|0)<=0){fishIntro();return}
   state.bait--;save();refresh();
@@ -2632,7 +2634,6 @@ function fishStep(ts){
   else if(g.phase==='bite'&&ts>g.biteEnd){fishEnd(false,'놓쳤어요... 미끼만 먹고 도망갔어요')}
   else if(g.phase==='reel'){const R=g.reel,dt=Math.min(.05,(ts-R.last)/1000);R.last=ts;R.pos+=R.dir*R.spd*dt;if(R.pos>1){R.pos=1;R.dir=-1}if(R.pos<0){R.pos=0;R.dir=1}
     if(R.drift){R.zc+=R.zd*R.drift*dt;if(R.zc>1-R.zw/2){R.zc=1-R.zw/2;R.zd=-1}if(R.zc<R.zw/2){R.zc=R.zw/2;R.zd=1}}
-    if(ts-R.act>FISH_IDLE_MOVE){R.zc+=R.zi*FISH_IDLE_SPD*dt;if(R.zc>1-R.zw/2){R.zc=1-R.zw/2;R.zi=-1}if(R.zc<R.zw/2){R.zc=R.zw/2;R.zi=1}}   // 안 누르고 기다리면 초록 칸이 천천히 미끄러짐 (순간이동 없음)
     if(ts-R.act>FISH_IDLE_MAX){fishEnd(false,`너무 오래 기다려서 ${FTIER[g.fish.t].name} 물고기가 도망갔어요...`)}}
 }
 function fishTap(){
@@ -2641,7 +2642,7 @@ function fishTap(){
   if(g.phase==='bite'){const T=FTIER[g.fish.t];g.phase='reel';g.reel={pos:0,dir:1,spd:T.spd,zw:Math.min(.6,T.zone*ROD_LV[(state.rodLv||1)-1].zone*(1+gearVal('earmuffs')*EAR_ZONE)),zc:.3+Math.random()*.4,zd:Math.random()<.5?1:-1,hits:0,miss:0,need:T.need,allow:T.miss,drift:T.drift,last:ts,act:ts,moved:ts,zi:Math.random()<.5?1:-1};
     arcSet(`끌어올려요! 표시가 초록 칸에 왔을 때 누르기 (${T.need}번 성공 · 한 번이라도 빗나가면 끝! · ${FISH_IDLE_MAX/1000}초 동안 안 누르면 도망가요)`,[]);return}
   if(g.phase==='reel'){const R=g.reel,inZone=Math.abs(R.pos-R.zc)<=R.zw/2;R.act=ts;R.moved=ts;
-    if(inZone){R.hits++;g.pops.push({t:ts,s:'좋아요!'});if(R.hits>=R.need){fishEnd(true);return}R.zc=R.zw/2+Math.random()*(1-R.zw);R.spd*=1.08}
+    if(inZone){R.hits++;g.pops.push({t:ts,s:'좋아요!'});if(R.hits>=R.need){fishEnd(true);return}if(R.drift)R.zc=R.zw/2+Math.random()*(1-R.zw);R.spd*=1.08}   // 초록 칸 이동은 영웅·전설만
     else{R.miss++;g.pops.push({t:ts,s:'빗나갔어요!'});if(R.miss>R.allow)fishEnd(false,`${FTIER[g.fish.t].name} 물고기가 줄을 끊고 도망갔어요...`)}}
 }
 function fishEnd(ok,msg){
@@ -3875,6 +3876,32 @@ async function googleLogin(){
 }
 // 로그인 직후: 첫 로그인 선물 + 저장 안내, 서버에서 캐릭터를 불러왔으면 시작 화면 닫기
 let loginNoticePending=false;
+/* ===== 한 계정 = 한 기기만 =====
+   로그인한 계정은 서버(계정) 기록만 씀. 가장 나중에 연 기기 하나만 저장할 수 있고, 먼저 열려 있던 기기(창)는 멈추고 안내를 띄움.
+   [여기서 계속하기]를 누르면 서버의 최신 기록을 받아 와서 이 기기가 다시 저장 담당이 됨. RTDB active/{계정} = 담당 세션 */
+let activeOff=null,activeUid='';
+function claimActive(){
+  if(!online.user||!online.rt){setTimeout(claimActive,2000);return}
+  const {D}=online.rt,uid=online.user.uid;
+  online.inactive=false;$('otherDev').hidden=true;
+  D.set(R('active/'+uid),online.sess).catch(e=>console.error(e));
+  if(activeOff&&activeUid===uid) return;
+  if(activeOff){try{activeOff()}catch(_){}}activeUid=uid;
+  activeOff=D.onValue(R('active/'+uid),snap=>{
+    const v=snap.val();if(!online.user||online.user.uid!==uid) return;
+    if(v&&v!==online.sess){if(!online.inactive){online.inactive=true;clearTimeout(online.pushT);$('otherDev').hidden=false;try{closeDlg();closeShop&&closeShop()}catch(_){}}}
+  });
+}
+async function takeOverHere(){
+  const b=$('otherDevBtn');b.disabled=true;b.textContent='최신 기록 불러오는 중...';
+  try{
+    const {db,F}=online.api,snap=await F.getDoc(F.doc(db,'saves',online.user.uid));
+    if(snap.exists()){const d=snap.data();let cs=null;try{cs=JSON.parse(d.json)}catch(_){}if(cs&&cs.created&&localStorage.getItem(SAVE_KEY)!==d.json)adoptCloud(d.json,'계정의 최신 기록을 불러왔어요',d.savedAt||0,cloudMod(d,cs))}
+    claimActive();toast('이 기기에서 계속해요');
+  }catch(e){console.error(e);toast('불러오지 못했어요. 잠시 뒤 다시 눌러 주세요')}
+  b.disabled=false;b.textContent='여기서 계속하기';
+}
+$('otherDevBtn').addEventListener('click',takeOverHere);
 function afterLogin(){
   if(!state.loginBonus&&online.cloudChecked){state.loginBonus=true;state.gold+=100;save();refresh();loginNoticePending=true}
   const intro=$('intro');
@@ -3919,6 +3946,7 @@ async function pullCloudSave(){
       state=freshState();state.created=true;state.name='농부';redrawCritters();refresh();toast('이 계정에는 기록이 없어서 새 캐릭터로 시작해요');
     }
   }
+  claimActive();
   if(pendingMod){pendingMod=false;if(!state.modAt||online.lastJson==='')state.modAt=Math.max(state.modAt||0,clockNow());save()}
   if(state.owner!==u.uid||!state.acctRule){state.owner=u.uid;state.acctRule=1;save()}
   watchMySave();
@@ -4052,7 +4080,7 @@ function pushOnline(force){
 async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저장 문서를, 골드·이름·색이 그대로면 순위 문서를 건너뜀
   clearTimeout(online.pushT);
   if(online.status!=='ready'||!online.user) return;
-  if(!online.api) return;
+  if(!online.api||online.inactive) return;   // 다른 기기에서 접속 중이면 이 기기는 서버에 안 올림
   if(!online.cloudChecked||!state.created) return;   // 서버 기록을 확인하기 전이거나 캐릭터를 만들기 전에는 절대 올리지 않음 (다른 기기 기록 덮어쓰기 방지)
   online.lastPush=Date.now();
   const {db,F}=online.api,u=online.user;
@@ -4062,7 +4090,9 @@ async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저�
       await serverBackup(db,F,u);
       await F.setDoc(F.doc(db,'saves',u.uid),{json:JSON.stringify(state),savedAt:at,modAt:state.modAt||at,sess:online.sess});online.lastJson=cmp;online.myPushAt=at}
     const name=(state.name.trim()||'농부').slice(0,12),gold=Math.floor(state.gold),key=JSON.stringify([state.season,name,gold,state.colors]);
-    if(key!==online.lastRankKey&&Date.now()-(online.lastRankAt||0)>60000){online.lastRankAt=Date.now();await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name,gold,colors:state.colors,updatedAt:F.serverTimestamp()});online.lastRankKey=key}
+    const rankWait=60000-(Date.now()-(online.lastRankAt||0));
+    if(key!==online.lastRankKey&&rankWait>0){clearTimeout(online.rankT);online.rankT=setTimeout(()=>pushNow(),rankWait+500)}   // 1분 안에 또 바뀌면 1분 뒤에 꼭 한 번 더 올림 (순위가 옛 골드로 멈추지 않게)
+    if(key!==online.lastRankKey&&rankWait<=0){online.lastRankAt=Date.now();await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name,gold,colors:state.colors,updatedAt:F.serverTimestamp()});online.lastRankKey=key}
     const ukey=JSON.stringify([state.uid,name,today(),Math.floor(Date.now()/3600000)]);   // 운영자용 유저 목록: 1시간에 한 번까지
     if(ukey!==online.lastUserKey){await F.setDoc(F.doc(db,'users',u.uid),{no:String(state.uid).slice(0,8),name,gold,last:Date.now()});online.lastUserKey=ukey}
   }catch(e){console.error(e);clearTimeout(online.retryT);online.retryT=setTimeout(()=>pushOnline(true),15000)}   // 실패하면 15초 뒤 다시
@@ -4073,10 +4103,12 @@ async function refreshRanks(force){   // 순위는 순위판을 열 때만 한 �
   online.rankLoading=true;if(shopOpen&&curBld==='rank')renderRank();
   const {db,F}=online.api;
   try{
-    await pushNow();
+    online.lastRankAt=0;await pushNow();   // 순위판을 열면 내 골드를 바로 올림
     const q=F.query(F.collection(db,'seasons',String(seasonId()),'players'),F.orderBy('gold','desc'),F.limit(10));
     const snap=await F.getDocs(q);
     online.ranks=snap.docs.map(d=>({uid:d.id,...d.data()}));online.rankErr='';online.rankAt=Date.now();
+    online.myRank=null;
+    if(!online.ranks.some(p=>p.uid===online.user.uid)&&F.getCountFromServer){try{const c=await F.getCountFromServer(F.query(F.collection(db,'seasons',String(seasonId()),'players'),F.where('gold','>',Math.floor(state.gold))));online.myRank=c.data().count+1}catch(e){console.error(e)}}
   }catch(e){online.rankErr='순위를 불러오지 못했어요';console.error(e)}
   online.rankLoading=false;if(shopOpen&&curBld==='rank')renderRank();
 }
@@ -4118,6 +4150,9 @@ function renderRank(){
       const me=online.user&&p.uid===online.user.uid;
       box.append(el('div',{class:'row'},el('span',{class:i<3?'acc':'',style:'width:28px;font-size:18px',text:`${i+1}`}),av,el('div',{class:'grow',text:`${String(p.name||'농부').slice(0,12)}${me?' (나)':''}`}),el('span',{class:'acc',text:`${won(Number(p.gold)||0)}`})));
     });
+    if(!online.rankLoading&&online.ranks.length&&!online.ranks.some(p=>online.user&&p.uid===online.user.uid))
+      box.append(el('div',{class:'row',style:'margin-top:6px;border-top:2px dashed rgba(255,255,255,.2);padding-top:6px'},el('span',{style:'width:28px;font-size:14px',text:online.myRank?`${online.myRank}`:'-'}),el('div',{class:'grow',text:`${(state.name.trim()||'농부').slice(0,12)} (나)`}),el('span',{class:'acc',text:`${won(Math.floor(state.gold))}`})));
+    if(online.rankAt) box.append(el('div',{class:'small',style:'margin-top:6px',text:`${new Date(online.rankAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 기준 · 다른 사람 골드는 그 사람이 마지막으로 저장한 값이에요`}));
   }
   root.append(box);
 }
