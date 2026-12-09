@@ -442,7 +442,7 @@ function freshState(){
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
     crops:Object.fromEntries(CROPS.map(c=>[c.id,0])),
     can:{level:1,water:0},
-    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false},deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0};
+    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false},deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0,flog:null};
 }
 function load(){
   const base=freshState();
@@ -477,6 +477,7 @@ function load(){
     T(()=>{Object.assign(base.crops,s.crops||{});});
     T(()=>{if(s.xday&&Number.isFinite(s.xday.d))base.xday={d:s.xday.d,sent:Math.max(0,s.xday.sent|0),recv:Math.max(0,s.xday.recv|0)};});
     T(()=>{if(s.ores&&typeof s.ores==='object')for(const k of ['stone','copper','iron','silver','gold','ruby','dia'])if((s.ores[k]|0)>0)base.ores[k]=s.ores[k]|0;});   // 광산에서 캔 광석 (상점에서 팔기)
+    T(()=>{if(s.flog&&typeof s.flog==='object'&&s.flog.v===1)base.flog=s.flog;});   // 낚시 기록 (매크로 확인용)
     T(()=>{base.bagLv=Math.max(0,Math.min(3,s.bagLv|0));});
     T(()=>{base.pickLv=Math.max(1,Math.min(4,s.pickLv|0||1));});
     T(()=>{if(s.mine&&Number.isFinite(s.mine.h))base.mine={h:s.mine.h|0};});   // 광산: 마지막으로 들어간 시간(정각 단위)
@@ -2660,10 +2661,25 @@ function fishIntro(){
   if((state.bait|0)<=0){arcSet('미끼가 없어요. 바다 오두막의 한람춘에게 사 오세요!',[arcBtn('닫기',closeArcade)]);return}
   arcSet(`낚싯대 Lv${state.rodLv} · 미끼 ${state.bait}개 · 던지면 미끼를 하나 써요.\n찌가 쑥 들어가면 바로 화면을 눌러요!`,[arcBtn('던지기!',fishCast,'btn on'),arcBtn('그만하기',closeArcade)]);
 }
+/* 낚시 기록 (매크로 확인용, 저장 데이터에 같이 들어감 → 서버 쓰기 안 늘어남)
+   react: 입질 뒤 누르기까지 ms (사람은 보통 200ms 이상) · off: 초록 칸 가운데에서 얼마나 벗어나 눌렀는지(0=정가운데, 1=끝)
+   gap: 던지기 사이 간격(초) · sess: 쉬지 않고 연속으로 낚시한 시간(5분 넘게 쉬면 새로 셈) · bad: 브라우저가 '사람이 누른 게 아님'이라고 알려준 입력 수
+   recent: 최근 60번 [시각(초), 등급, 성공1/실패0, 반응ms, 평균 off×100] */
+function flogGet(){const now_=Date.now();let L=state.flog;if(!L||L.v!==1)L=state.flog={v:1,since:now_,casts:0,ok:0,tier:[0,0,0,0,0,0],tierOk:[0,0,0,0,0,0],
+  react:{n:0,sum:0,min:99999,fast:0},off:{n:0,sum:0,sq:0,center:0},gap:{n:0,sum:0,sq:0},sess:{start:0,last:0,max:0},bad:0,recent:[]};return L}
+function flogCast(){const L=flogGet(),t=Date.now();L.casts++;
+  if(L.sess.last&&t-L.sess.last<300000){const g=(t-L.sess.last)/1000;L.gap.n++;L.gap.sum+=g;L.gap.sq+=g*g}else L.sess.start=t;
+  L.sess.last=t;L.sess.max=Math.max(L.sess.max,t-L.sess.start)}
+function flogTap(e){if(e&&e.isTrusted===false){const L=flogGet();L.bad++}}
+function flogEnd(g,ok){try{const L=flogGet(),t=Date.now();L.sess.last=t;L.sess.max=Math.max(L.sess.max,t-L.sess.start);
+  const tier=g.fish?g.fish.t:-1,R=g.reel;if(tier>=0){L.tier[tier]++;if(ok)L.tierOk[tier]++}if(ok)L.ok++;
+  const offs=(R&&R.offs)||[],avg=offs.length?offs.reduce((a,b)=>a+b,0)/offs.length:-1;
+  L.recent.push([Math.round(t/1000),tier,ok?1:0,g.react==null?-1:Math.round(g.react),avg<0?-1:Math.round(avg*100)]);if(L.recent.length>60)L.recent.splice(0,L.recent.length-60);
+}catch(_){}}
 const FISH_IDLE_MAX=10000;   // 끌어올리는 중 10초 동안 안 누르면 도망 (초록 칸은 영웅·전설만 움직임)
 function fishCast(){
   if(!state.rod||(state.bait|0)<=0){fishIntro();return}
-  state.bait--;save();refresh();
+  state.bait--;flogCast();save();refresh();
   const g=arc.g={phase:'wait',t0:performance.now(),biteAt:performance.now()+1000+Math.random()*9000,fish:null,reel:null,pops:[]};
   arc.phase='play';arcSet('기다리는 중... 찌를 잘 보세요',[]);
   const loop=ts=>{if(arc.id!=='fish'||arc.g!==g||arc.phase!=='play')return;fishStep(ts);fishDrawSea(g,ts);arc.raf=requestAnimationFrame(loop)};
@@ -2680,17 +2696,18 @@ function fishStep(ts){
     if(R.drift){R.zc+=R.zd*R.drift*dt;if(R.zc>1-R.zw/2){R.zc=1-R.zw/2;R.zd=-1}if(R.zc<R.zw/2){R.zc=R.zw/2;R.zd=1}}
     if(ts-R.act>FISH_IDLE_MAX){fishEnd(false,`너무 오래 기다려서 ${FTIER[g.fish.t].name} 물고기가 도망갔어요...`)}}
 }
-function fishTap(){
-  const g=arc.g;if(arc.id!=='fish'||!g||arc.phase!=='play')return;const ts=performance.now();
+function fishTap(e){
+  const g=arc.g;if(arc.id!=='fish'||!g||arc.phase!=='play')return;const ts=performance.now();flogTap(e);
   if(g.phase==='wait'){g.pops.push({t:ts,s:'아직이에요!'});return}
-  if(g.phase==='bite'){const T=FTIER[g.fish.t];g.phase='reel';g.reel={pos:0,dir:1,spd:T.spd,zw:Math.min(.6,T.zone*ROD_LV[(state.rodLv||1)-1].zone*(1+gearVal('earmuffs')*EAR_ZONE)),zc:.3+Math.random()*.4,zd:Math.random()<.5?1:-1,hits:0,miss:0,need:T.need,allow:T.miss,drift:T.drift,last:ts,act:ts,moved:ts,zi:Math.random()<.5?1:-1};
+  if(g.phase==='bite'){const T=FTIER[g.fish.t];{const L=flogGet(),rt=ts-(g.biteEnd-T.react);g.react=rt;L.react.n++;L.react.sum+=rt;L.react.min=Math.min(L.react.min,Math.round(rt));if(rt<150)L.react.fast++}g.phase='reel';g.reel={pos:0,dir:1,spd:T.spd,zw:Math.min(.6,T.zone*ROD_LV[(state.rodLv||1)-1].zone*(1+gearVal('earmuffs')*EAR_ZONE)),zc:.3+Math.random()*.4,zd:Math.random()<.5?1:-1,hits:0,miss:0,need:T.need,allow:T.miss,drift:T.drift,last:ts,act:ts,moved:ts,zi:Math.random()<.5?1:-1};
     arcSet(`끌어올려요! 표시가 초록 칸에 왔을 때 누르기 (${T.need}번 성공 · 한 번이라도 빗나가면 끝! · ${FISH_IDLE_MAX/1000}초 동안 안 누르면 도망가요)`,[]);return}
   if(g.phase==='reel'){const R=g.reel,inZone=Math.abs(R.pos-R.zc)<=R.zw/2;R.act=ts;R.moved=ts;
+    if(inZone){const L=flogGet(),o=Math.abs(R.pos-R.zc)/(R.zw/2);(R.offs||(R.offs=[])).push(o);L.off.n++;L.off.sum+=o;L.off.sq+=o*o;if(o<.1)L.off.center++}
     if(inZone){R.hits++;g.pops.push({t:ts,s:'좋아요!'});if(R.hits>=R.need){fishEnd(true);return}if(R.drift)R.zc=R.zw/2+Math.random()*(1-R.zw);R.spd*=1.08}   // 초록 칸 이동은 영웅·전설만
     else{R.miss++;g.pops.push({t:ts,s:'빗나갔어요!'});if(R.miss>R.allow)fishEnd(false,`${FTIER[g.fish.t].name} 물고기가 줄을 끊고 도망갔어요...`)}}
 }
 function fishEnd(ok,msg){
-  const g=arc.g;g.phase='done';g.ok=ok;arc.phase='end';cancelAnimationFrame(arc.raf);clearInterval(g.tick);
+  const g=arc.g;flogEnd(g,ok);g.phase='done';g.ok=ok;arc.phase='end';cancelAnimationFrame(arc.raf);clearInterval(g.tick);
   let line=msg||'',dexMsg='';
   let freed=false;
   if(ok){const f=g.fish;if(bagRoom('fish:'+f.id))state.fish[f.id]=(state.fish[f.id]|0)+1;else freed=true;const first=!state.fishDex[f.id];state.fishDex[f.id]=1;if(!state.dexPaid&&FISH.every(q=>state.fishDex[q.id])){state.dexPaid=true;state.gold+=DEX_REWARD;dexMsg=`\n🎉 물고기 도감 완성! 한람춘이 ${won(DEX_REWARD)}골드를 줬어요!`;try{announce('dexDone','30종')}catch(e){}}save();refresh();
@@ -3479,7 +3496,7 @@ window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(dlgOpenRef()){if(k==='escape')closeDlg();else{const o=$('dlg')._opts,n=parseInt(k,10);if(o&&o[n-1])o[n-1][1]()}return}
   if(pickerOpen){if(k==='escape')closePicker();else{const n=parseInt(k,10);const c=CROPS[n-1];if(c&&state.seeds[c.id]>0)pickSeed(c.id)}return}
-  if(!$('arc').hidden){if(k==='escape')closeArcade();if(arc.id==='fish'&&(k===' '||k==='enter')&&!e.repeat){fishTap()}if(k==='arrowleft'||k==='a')arc.keyL=true;if(k==='arrowright'||k==='d')arc.keyR=true;e.preventDefault();return}
+  if(!$('arc').hidden){if(k==='escape')closeArcade();if(arc.id==='fish'&&(k===' '||k==='enter')&&!e.repeat){fishTap(e)}if(k==='arrowleft'||k==='a')arc.keyL=true;if(k==='arrowright'||k==='d')arc.keyR=true;e.preventDefault();return}
   if(k==='escape'){if(!$('knit').hidden){closeKnit();return}if(shopOpen)closeShop();else if(menuOpen)closeMenu();return}
   if(menuOpen||pickerOpen||dlgOpenRef()||!state.created) return;
   if(['arrowleft','arrowright','arrowup','arrowdown',' ','enter'].includes(k)) e.preventDefault();
@@ -4937,6 +4954,15 @@ async function openUserRecords(u){
   const line=(r,s)=>`${r.why||''} ${fmt(r.at)} — 골드 ${won(s.gold)} · 밭 ${s.plots}칸(업글 ${s.up}) · 물고기 ${s.fish} · 미끼 ${s.bait} · 강화석 ${s.stones}`;
   const cs=cur&&recSum(cur.json);
   let text=`${u.name} (${u.no})\n`+(cs?line(cur,cs):'지금 서버 기록 없음');
+  try{const L=cur&&JSON.parse(cur.json).flog;if(L&&L.v===1){   // 낚시 기록 요약 (매크로 확인용)
+    const ra=L.react.n?Math.round(L.react.sum/L.react.n):0,om=L.off.n?L.off.sum/L.off.n:0,osd=L.off.n?Math.sqrt(Math.max(0,L.off.sq/L.off.n-om*om)):0;
+    const gm=L.gap.n?L.gap.sum/L.gap.n:0,gsd=L.gap.n?Math.sqrt(Math.max(0,L.gap.sq/L.gap.n-gm*gm)):0,pct=(a,b)=>b?Math.round(a/b*100)+'%':'-';
+    const flags=[];if(L.bad>0)flags.push(`사람이 누른 게 아닌 입력 ${L.bad}번`);if(L.react.n>=20&&(ra<180||L.react.fast/L.react.n>.3))flags.push('입질 반응이 너무 빠름');
+    if(L.off.n>=30&&om<.15&&osd<.1)flags.push('초록 칸 정가운데만 누름');if(L.gap.n>=30&&gsd<.3)flags.push('던지는 간격이 기계처럼 일정');if(L.sess.max>4*3600000)flags.push('4시간 넘게 쉬지 않고 낚시');
+    text+=`\n\n🎣 낚시 기록 (${fmt(L.since)}부터) · ${L.casts}번 던짐 · 성공 ${pct(L.ok,L.casts)} · 전설 ${L.tierOk[5]}/${L.tier[5]}
+반응 평균 ${ra}ms (최소 ${L.react.min>9e4?'-':L.react.min}ms, 150ms 미만 ${L.react.fast}번) · 칸 안 위치 평균 ${om.toFixed(2)}(흩어짐 ${osd.toFixed(2)})
+던지기 간격 평균 ${gm.toFixed(1)}초(흩어짐 ${gsd.toFixed(1)}) · 최장 연속 ${Math.round(L.sess.max/60000)}분
+판단: ${flags.length?'⚠️ '+flags.join(' · '):'특이점 없음'}`}}catch(e){}
   const opts=[];
   for(const r of baks.sort((a,b)=>b.at-a.at)){const bs=recSum(r.json);if(!bs)continue;text+='\n'+line(r,bs);
     if(cs) opts.push([`${fmt(r.at)} 백업과의 차이로 보상 우편 쓰기`,()=>{
@@ -5489,7 +5515,7 @@ $('arcClose').addEventListener('click',()=>{if(arc.phase==='spin'||(arc.id==='sh
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')arc.keyL=false;if(k==='arrowright'||k==='d')arc.keyR=false});
 {const cvA=$('arcCv');let down=false;
  const mv=e=>{if(arc.id==='catch'&&arc.phase==='play'&&arc.g){arc.g.x=Math.max(12,Math.min(AW-12,arcPos(e)[0]))}};
- cvA.addEventListener('pointerdown',e=>{e.preventDefault();down=true;try{cvA.setPointerCapture(e.pointerId)}catch(_){}const [px,py]=arcPos(e);if(arc.id==='memory')memTap(px,py);if(arc.id==='shell')shellTap(px,py);if(arc.id==='fish')fishTap();mv(e)});
+ cvA.addEventListener('pointerdown',e=>{e.preventDefault();down=true;try{cvA.setPointerCapture(e.pointerId)}catch(_){}const [px,py]=arcPos(e);if(arc.id==='memory')memTap(px,py);if(arc.id==='shell')shellTap(px,py);if(arc.id==='fish')fishTap(e);mv(e)});
  cvA.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')mv(e)});
  cvA.addEventListener('pointerup',()=>{down=false});cvA.addEventListener('pointercancel',()=>{down=false});}
 $('knitBtn').addEventListener('pointerdown',e=>{e.preventDefault();knitTap()});
