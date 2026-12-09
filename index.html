@@ -2004,8 +2004,14 @@ function arcToday(){const d=dayIdx(now()),a=state.arcade;if(a.day!==d){a.day=d;a
 const arcMax=id=>ARC_BY[id].daily||ARC_DAILY;
 const arcLeft=id=>arcMax(id)-((arcToday().plays[id])|0);
 function arcBtn(text,fn,cls='btn'){const b=el('button',{class:cls,type:'button',text});b.addEventListener('click',fn);return b}
+function fitArcCv(){   // 미니게임 화면: 기기 픽셀 기준 정수 배율로만 키워서 도트 크기가 고르게 (최대 화면 폭 300px)
+  const wrap=$('arcCvWrap'),cvA=$('arcCv');if(!wrap||!cvA||$('arc').hidden)return;
+  const dpr=window.devicePixelRatio||1,avail=Math.min(300,(wrap.parentElement&&wrap.parentElement.clientWidth)||300);
+  const k=Math.max(1,Math.floor(avail*dpr/180)),css=180*k/dpr;
+  cvA.style.width=css+'px';cvA.style.maxWidth=css+'px';wrap.style.maxWidth=css+'px';
+}
 function openArcade(id){
-  menuOpen=true;resetJoy();keys.clear();arc.id=id;$('arc').hidden=false;$('hud').style.visibility='hidden';$('arcTitle').textContent=ARC_BY[id].name;arcIntro();
+  menuOpen=true;resetJoy();keys.clear();arc.id=id;$('arc').hidden=false;$('hud').style.visibility='hidden';$('arcTitle').textContent=ARC_BY[id].name;fitArcCv();arcIntro();
 }
 function closeArcade(){
   cancelAnimationFrame(arc.raf);arc.phase='idle';arc.id=null;arc.g=null;menuOpen=false;$('arc').hidden=true;$('hud').style.visibility='';save();
@@ -3369,7 +3375,7 @@ let SC=2,vw=0,vh=0;
 function resize(){
   const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
   cv.width=Math.max(1,Math.round(w*dpr));cv.height=Math.max(1,Math.round(h*dpr));
-  const css=Math.max(2,Math.floor(w/220),Math.ceil(h/WORLD_H));   // 맵이 화면보다 작아 검은 띠가 생기지 않게
+  const css=Math.max(2,Math.ceil(w/WORLD_W),Math.ceil(h/WORLD_H));   // 맵이 화면을 꽉 채우는 가장 작은 배율 → PC에서도 폰처럼 넓게 보임 (예전엔 가로 220칸 기준이라 PC에서 너무 크게 확대됐음)
   SC=Math.max(1,Math.round(css*dpr));
   vw=cv.width/SC;vh=cv.height/SC;
 }
@@ -5525,7 +5531,7 @@ if(!state.created){
 redrawCritters();
 showTab('me');
 resize();
-window.addEventListener('resize',resize);
+window.addEventListener('resize',resize);window.addEventListener('resize',fitArcCv);
 window.addEventListener('orientationchange',()=>setTimeout(resize,200));
 refresh();
 setInterval(tick,1000);
