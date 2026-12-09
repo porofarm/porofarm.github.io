@@ -368,6 +368,30 @@ const GEAR=[
 ];
 const EAR_ZONE=2/3;   // 귀마개: 초록 칸은 물고기 값 보너스의 2/3만큼 (Lv4 +10%)
 const GBY=Object.fromEntries(GEAR.map(g=>[g.id,g]));
+/* ===== 꾸미기 (플러리 부티크) — 목록은 저장 불러오기(load)보다 먼저 있어야 함: 머리·얼굴·등·효과 4칸, 칸마다 하나씩. 색은 옷장에서 무료로 바꿈 ===== */
+const COS_SLOTS=[['head','머리'],['face','얼굴'],['back','등'],['fx','효과']];
+const COS=[
+  {id:'beanie', slot:'head',name:'비니',        price:3000,  cols:['#e8394f','#ffffff'],lab:['모자','방울']},
+  {id:'straw',  slot:'head',name:'밀짚모자',    price:5000,  cols:['#e8c46a','#e8394f'],lab:['모자','리본']},
+  {id:'beret',  slot:'head',name:'베레모',      price:5000,  cols:['#3a3a4a'],lab:['모자']},
+  {id:'flower', slot:'head',name:'꽃 머리핀',   price:3000,  cols:['#ff9de0','#ffd84d'],lab:['꽃잎','꽃술']},
+  {id:'santa',  slot:'head',name:'산타 모자',   price:5000,  cols:['#e8394f','#ffffff'],lab:['모자','털'],month:12},
+  {id:'antler', slot:'head',name:'루돌프 뿔',   price:5000,  cols:['#8a5a34','#e8394f'],lab:['뿔','리본'],month:12},
+  {id:'tophat', slot:'head',name:'실크햇',      price:15000, cols:['#2a2a35','#e8394f'],lab:['모자','띠']},
+  {id:'crown',  slot:'head',name:'왕관',        price:50000, cols:['#ffd84d','#e8394f'],lab:['금속','보석']},
+  {id:'glasses',slot:'face',name:'동그란 안경', price:3000,  cols:['#3a2a20'],lab:['테']},
+  {id:'shades', slot:'face',name:'선글라스',    price:8000,  cols:['#1a1a24','#ffd84d'],lab:['렌즈','테']},
+  {id:'monocle',slot:'face',name:'외알 안경 + 콧수염',price:15000,cols:['#ffd84d','#3a2a20'],lab:['안경','수염']},
+  {id:'pack',   slot:'back',name:'작은 배낭',   price:5000,  cols:['#5aa8ff','#2f6e9a'],lab:['가방','덮개']},
+  {id:'cape',   slot:'back',name:'망토',        price:15000, cols:['#8e2a3a','#ffd84d'],lab:['겉감','장식']},
+  {id:'wings',  slot:'back',name:'날개',        price:40000, cols:['#dcecff','#7fb8f0'],lab:['날개','깃털 끝']},
+  {id:'snow',   slot:'fx',  name:'눈꽃 발자국', price:10000, cols:['#bfe2ff'],lab:['색']},
+  {id:'heart',  slot:'fx',  name:'하트 발자국', price:10000, cols:['#ff6b8a'],lab:['색']},
+  {id:'coins',  slot:'fx',  name:'금화 흘리기', price:100000,cols:['#ffd84d'],lab:['색']}
+];
+const COS_BY=Object.fromEntries(COS.map(c=>[c.id,c]));
+const COS_DESC={snow:'걸으면 눈꽃 발자국이 남아요',heart:'걸으면 하트 발자국이 남아요',coins:'걸을 때마다 금화가 짤랑짤랑 떨어져요 (진짜 골드는 아니에요)'};
+const HEXC=/^#[0-9a-fA-F]{6}$/;
 const fishPrice=f=>Math.round(f.p*(1+gearVal('earmuffs')));
 const TEST_MODE=false;   // true = 주인님 시험용(장비 최대·테스트 도구·시간 조작), false = 공개용
 const TEST_ALL_GEAR=TEST_MODE;
@@ -627,30 +651,6 @@ const gearFx=g=>`Lv${state.glv[g.id]} · ${g.fx(g.vals[state.glv[g.id]-1])}`;
 const seedPrice=c=>Math.max(1,Math.round(c.seed*(1-gearVal('scarf'))));
 const wornFlags=()=>({feet:isWorn('boots'),hands:isWorn('gloves'),scarf:isWorn('scarf'),ears:isWorn('earmuffs'),cos:cosGear()});
 const NO_GEAR={feet:false,hands:false,scarf:false,ears:false};
-/* ===== 꾸미기 (플러리 부티크): 머리·얼굴·등·효과 4칸, 칸마다 하나씩. 색은 옷장에서 무료로 바꿈 ===== */
-const COS_SLOTS=[['head','머리'],['face','얼굴'],['back','등'],['fx','효과']];
-const COS=[
-  {id:'beanie', slot:'head',name:'비니',        price:3000,  cols:['#e8394f','#ffffff'],lab:['모자','방울']},
-  {id:'straw',  slot:'head',name:'밀짚모자',    price:5000,  cols:['#e8c46a','#e8394f'],lab:['모자','리본']},
-  {id:'beret',  slot:'head',name:'베레모',      price:5000,  cols:['#3a3a4a'],lab:['모자']},
-  {id:'flower', slot:'head',name:'꽃 머리핀',   price:3000,  cols:['#ff9de0','#ffd84d'],lab:['꽃잎','꽃술']},
-  {id:'santa',  slot:'head',name:'산타 모자',   price:5000,  cols:['#e8394f','#ffffff'],lab:['모자','털'],month:12},
-  {id:'antler', slot:'head',name:'루돌프 뿔',   price:5000,  cols:['#8a5a34','#e8394f'],lab:['뿔','리본'],month:12},
-  {id:'tophat', slot:'head',name:'실크햇',      price:15000, cols:['#2a2a35','#e8394f'],lab:['모자','띠']},
-  {id:'crown',  slot:'head',name:'왕관',        price:50000, cols:['#ffd84d','#e8394f'],lab:['금속','보석']},
-  {id:'glasses',slot:'face',name:'동그란 안경', price:3000,  cols:['#3a2a20'],lab:['테']},
-  {id:'shades', slot:'face',name:'선글라스',    price:8000,  cols:['#1a1a24','#ffd84d'],lab:['렌즈','테']},
-  {id:'monocle',slot:'face',name:'외알 안경 + 콧수염',price:15000,cols:['#ffd84d','#3a2a20'],lab:['안경','수염']},
-  {id:'pack',   slot:'back',name:'작은 배낭',   price:5000,  cols:['#5aa8ff','#2f6e9a'],lab:['가방','덮개']},
-  {id:'cape',   slot:'back',name:'망토',        price:15000, cols:['#8e2a3a','#ffd84d'],lab:['겉감','장식']},
-  {id:'wings',  slot:'back',name:'날개',        price:40000, cols:['#dcecff','#7fb8f0'],lab:['날개','깃털 끝']},
-  {id:'snow',   slot:'fx',  name:'눈꽃 발자국', price:10000, cols:['#bfe2ff'],lab:['색']},
-  {id:'heart',  slot:'fx',  name:'하트 발자국', price:10000, cols:['#ff6b8a'],lab:['색']},
-  {id:'coins',  slot:'fx',  name:'금화 흘리기', price:100000,cols:['#ffd84d'],lab:['색']}
-];
-const COS_BY=Object.fromEntries(COS.map(c=>[c.id,c]));
-const COS_DESC={snow:'걸으면 눈꽃 발자국이 남아요',heart:'걸으면 하트 발자국이 남아요',coins:'걸을 때마다 금화가 짤랑짤랑 떨어져요 (진짜 골드는 아니에요)'};
-const HEXC=/^#[0-9a-fA-F]{6}$/;
 const kstMonth=()=>new Date(clockNow()+9*3600000).getUTCMonth()+1;
 const cosOnSale=c=>!c.month||TEST_MODE||kstMonth()===c.month;
 const cosOwn=id=>!!state.cos.own[id];
