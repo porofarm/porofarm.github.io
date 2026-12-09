@@ -264,6 +264,7 @@ summary{color:var(--sub)}
     <section class="panel" id="tab-soon"></section>
     <section class="panel" id="tab-fish"></section>
     <section class="panel" id="tab-furn"></section>
+    <section class="panel" id="tab-quest"></section>
   </div>
 </div>
 
@@ -442,7 +443,7 @@ function freshState(){
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
     crops:Object.fromEntries(CROPS.map(c=>[c.id,0])),
     can:{level:1,water:0},
-    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false},deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0,flog:null};
+    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false},deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0,flog:null,quest:null};
 }
 function load(){
   const base=freshState();
@@ -477,6 +478,7 @@ function load(){
     T(()=>{Object.assign(base.crops,s.crops||{});});
     T(()=>{if(s.xday&&Number.isFinite(s.xday.d))base.xday={d:s.xday.d,sent:Math.max(0,s.xday.sent|0),recv:Math.max(0,s.xday.recv|0)};});
     T(()=>{if(s.ores&&typeof s.ores==='object')for(const k of ['stone','copper','iron','silver','gold','ruby','dia'])if((s.ores[k]|0)>0)base.ores[k]=s.ores[k]|0;});   // 광산에서 캔 광석 (상점에서 팔기)
+    T(()=>{const q=s.quest;if(q&&Number.isFinite(q.d)&&Array.isArray(q.items))base.quest={d:q.d,items:q.items.filter(it=>it&&typeof it.k==='string'&&(it.n|0)>0).map(it=>({k:it.k,n:it.n|0})),reward:Math.max(0,q.reward|0),value:q.value|0,done:!!q.done};});   // 오늘의 임무
     T(()=>{if(s.flog&&typeof s.flog==='object'&&s.flog.v===1)base.flog=s.flog;});   // 낚시 기록 (매크로 확인용)
     T(()=>{base.bagLv=Math.max(0,Math.min(3,s.bagLv|0));});
     T(()=>{base.pickLv=Math.max(1,Math.min(4,s.pickLv|0||1));});
@@ -517,7 +519,7 @@ function applyTestGear(){if(TEST_ALL_GEAR) for(const g of GEAR){if(!state.owned[
 applyTestGear();
 function save(){state.savedAt=Date.now();const ck=contentKey(state),changed=ck!==lastContent;if(changed){lastContent=ck;if(state.owner&&!(typeof online!=='undefined'&&online&&online.cloudChecked))pendingMod=true;else state.modAt=clockNow()}state.ver=APP_VER;try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
   if(typeof online!=='undefined'&&online){
-    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.gcrops,state.fert,state.ores,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn,state.mailGot.length]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
+    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.gcrops,state.fert,state.ores,state.quest,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn,state.mailGot.length]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
     if(changed||sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);   // 내용이 바뀔 때마다 곧바로 서버 저장
   }}
 
@@ -1158,7 +1160,7 @@ const VMAP=[
   "T..111.......222...T",
   "T..111.......222...T",
   "T..1a1..L....2b2.L.T",
-  "T...p..V.hh.y.p....T",
+  "T...pJ.V.hh.y.p....T",
   "T.U.pppppppppppp.r.T",
   "GppppppppXppQppppppE",
   "T...pppppppppppp...T",
@@ -1265,10 +1267,11 @@ function buildVillageScene(){
   const BENCH=makeBench(),PLANTER=makePlanter(),SNOWMAN=makeSnowman(),CRATES=makeCrates(),WOODPILE=makeWoodpile();
   const LAMP=makeLamp(),XT=makeXmasTree(),VGATE=flipH(GATE_IMG),DW=makeDwol(),RB=makeRankBoard(),SU=SUN_IMG();
   add(6*TILE,7*TILE,RB,7*TILE-3,6*TILE-40);
+  {const QB=makeQuestBoard(),qy=6*TILE-QB.height+1;objs.push({base:6*TILE,x:5*TILE,draw:cx=>{cx.drawImage(QB,5*TILE-3,qy);if(!questDone())drawBang(cx,5*TILE-3+Math.floor(QB.width/2),qy-2)}})}   // 임무 게시판 (오늘 임무 안 했으면 빨간 느낌표)
   objs.push({base:7*TILE,x:2*TILE,draw:cx=>{const bob=Math.floor(performance.now()/600)%2;cx.fillStyle='rgba(70,90,140,.25)';cx.fillRect(2*TILE+5,7*TILE-3,14,3);cx.drawImage(SU,2*TILE+12-Math.floor(SU.width/2),7*TILE-1-SU.height-bob)}});
   objs.push({base:8*TILE,x:12*TILE,draw:cx=>{const bob=Math.floor(performance.now()/550)%2,X=12*TILE+12-Math.floor(DW.width/2),Y=8*TILE-1-DW.height-bob;
     cx.fillStyle='rgba(70,90,140,.25)';cx.fillRect(12*TILE+5,8*TILE-3,14,3);cx.drawImage(DW,X,Y);
-    if(attendReady()){const t=Math.floor(performance.now()/300)%2;cx.fillStyle='#fff8e6';cx.fillRect(X+6,Y-11-t,6,9);cx.fillStyle='#f2b75b';cx.fillRect(X+8,Y-9-t,2,4);cx.fillRect(X+8,Y-4-t,2,1)}}});
+    if(attendReady())drawBang(cx,12*TILE+12,Y-3)}});
   for(let ty=0;ty<MAP_H;ty++)for(let tx=0;tx<MAP_W;tx++){
     const ch=VMAP[ty][tx],base=(ty+1)*TILE,X=tx*TILE;
     if(ch==='T'){const tr=TREES[Math.floor(hash3(tx,ty,8)*TREES.length)];add(base,X,tr.img,X+12-tr.ax,base-tr.ay)}
@@ -1290,7 +1293,7 @@ function buildVillageScene(){
     x.fillStyle='rgba(70,90,140,.2)';for(const b of Object.values(BUILDINGS)) x.fillRect(b.x*TILE+4,(b.y+3)*TILE,72,4);
     for(let ty=0;ty<MAP_H;ty++)for(let tx=0;tx<MAP_W;tx++){const ch=VMAP[ty][tx];if(ch==='X')shadow(tx*TILE+15,(ty+1)*TILE-3,14,4);if('yo'.includes(ch))shadow(tx*TILE+12,(ty+1)*TILE-2,9,3);if(ch==='h'&&VMAP[ty][tx-1]!=='h')shadow(tx*TILE+24,(ty+1)*TILE-2,22,3);if(ch==='L')shadow(tx*TILE+14,(ty+1)*TILE-2,5,2)}
   }});
-  return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','L','X','Q','V','U','h','y','o','r','w','K'])};
+  return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','L','X','Q','V','U','h','y','o','r','w','K','J'])};
 }
 /* ===== 가구 그림 ===== */
 const FURN_IMG=(()=>{const memo={},mk=(k,f)=>()=>memo[k]||(memo[k]=f());const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
@@ -3298,6 +3301,7 @@ function getTarget(){
     if(ch==='Q') return {type:'npc3',tx,ty};
     if(ch==='U') return {type:'npc4',tx,ty};
     if(ch==='V') return {type:'rank',tx,ty};
+    if(ch==='J') return {type:'quest',tx,ty};
     if(ch==='K') return {type:'tsign',tx,ty};
     if(DOOR_BLD[ch]&&ch!=='a'&&ch!=='b'&&ch!=='c'&&ch!=='d') return {type:'bld',id:DOOR_BLD[ch],tx,ty};
     return null;
@@ -3327,6 +3331,7 @@ function promptText(tg){
   if(tg.type==='raceboard'){const st=raceState();return st.mode==='race'||st.mode==='wait'?'경주 보기 (달리는 중!)':st.mode==='after'?'경주 결과 보기':`경주판 보기 (다음 경주 ${fmtHM(st.left)} 뒤)`}
   if(tg.type==='fishing') return !state.rod?'낚싯대가 없어요 (오두막 한람춘)':(state.bait|0)<=0?'미끼가 없어요 (오두막 한람춘)':`낚시하기 (미끼 ${state.bait}개)`;
   if(tg.type==='rank') return '골드 순위 보기';
+  if(tg.type==='quest') return questDone()?'임무 게시판 (오늘 임무 완료!)':'임무 게시판 보기';
   if(tg.type==='npc3') return attendReady()?'드월과 대화하기 (출석 체크 가능!)':'드월과 대화하기';
   if(tg.type==='wardrobe') return '옷장 열기 (꾸미기·장비)';
   if(tg.type==='chest') return '창고 열기';
@@ -3371,6 +3376,7 @@ function doAction(){
   else if(tg.type==='raceboard') openArcade('race');
   else if(tg.type==='tsign') toast(`마요 경마장 · 매시 정각 출발 · ${won(RACE_BET_MIN)}~${won(RACE_BET_MAX)}골드 걸기 · 배당 ${MAYO.map(m=>fmtX(m.x)).join('/')}`);
   else if(tg.type==='peer') openPeerMenu(tg.uid);
+  else if(tg.type==='quest') openWin('임무 게시판',[['quest','오늘의 임무']],'quest','quest');
   else if(tg.type==='rank'){openWin('골드 순위판',[['rank','이번 주 순위']],'rank','rank');refreshRanks()}
   else if(tg.type==='wardrobe'){openWin('옷장',[['ward','옷장']],'ward','ward');if(paidUI)paidUI.rebuild()}
   else if(tg.type==='chest'){storeSel=null;openWin('창고',[['store','창고']],'store','store')}
@@ -4327,6 +4333,23 @@ function renderRank(){
   }
   root.append(box);
 }
+function drawBang(cx,mx,bottom){   // 할 일 있음 표시: 통통 튀는 빨간 느낌표 말풍선 (mx=가운데, bottom=꼬리 끝 y)
+  const t=Math.floor(performance.now()/300)%2,x=mx-4,y=bottom-13-t;
+  cx.fillStyle='#5a0f14';cx.fillRect(x+1,y,7,12);cx.fillRect(x,y+1,9,10);cx.fillRect(x+3,y+12,3,1);cx.fillRect(x+4,y+13,1,1);
+  cx.fillStyle='#e8343c';cx.fillRect(x+1,y+1,7,10);cx.fillRect(x+4,y+11,1,1);
+  cx.fillStyle='#ff7a7f';cx.fillRect(x+1,y+1,6,1);cx.fillRect(x+1,y+2,1,2);
+  cx.fillStyle='#fff';cx.fillRect(x+4,y+3,1,5);cx.fillRect(x+4,y+9,1,1);
+}
+function makeQuestBoard(){   // 임무 게시판: 나무 게시판 + 종이 쪽지 + 압정
+  const c=mkCanvas(30,40),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  R('#6b4428',4,22,3,16);R('#6b4428',23,22,3,16);
+  R('#7a4a2a',1,5,28,21);R('#a8723e',3,7,24,17);R('#8a5a32',3,15,24,1);R('#f6f9fd',0,3,30,3);
+  R('#fff6dc',5,8,8,6);R('#c9b48a',6,10,6,1);R('#c9b48a',6,12,5,1);R('#e8394f',8,8,2,1);
+  R('#f2ead9',16,9,8,5);R('#c9b48a',17,11,6,1);R('#3d7bff',19,9,2,1);
+  R('#fff6dc',9,16,10,7);R('#c9b48a',10,18,8,1);R('#c9b48a',10,20,6,1);R('#2fc46b',13,16,2,1);
+  R('#ffd84d',23,17,3,3);R('#fff6cc',23,17,1,1);
+  return addOutline(c,.6);
+}
 function makeRankBoard(){
   const c=mkCanvas(30,40),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
   R('#6b4428',4,22,3,16);R('#6b4428',23,22,3,16);
@@ -5047,6 +5070,50 @@ function mineCharges(){const m=state.mine||(state.mine={h:-1});return {n:m.h===m
 const mineLeft=()=>mineCharges().n;
 function mineNextTxt(){if(mineLeft())return '지금 들어갈 수 있어요';const t=clockNow(),s=Math.max(1,Math.ceil(((mineHour()+1)*3600000-t)/1000)),nh=new Date((mineHour()+1)*3600000+KST).getUTCHours();return `${nh}시 정각에 충전 (${Math.floor(s/60)}분 ${s%60}초 남음)`}
 const oreValue=o=>Object.keys(o||{}).reduce((a,k)=>a+(ORE[k]&&k!=='estone'?ORE[k].v*(o[k]|0):0),0);
+/* ===== 임무 게시판 (오늘의 임무) =====
+   하루(한국시간 00시)에 한 번, 작물 + 물고기(1~3성) + 광석을 함께 요구. 물품의 기본 판매가 합계 약 2,000~3,000골드 → 보상은 그 2배(약 4,000~6,000골드).
+   쉬운 품목은 많이, 어려운 품목은 조금. 사람마다·날마다 다르지만 같은 날 같은 사람은 항상 같은 임무 (새로고침해도 안 바뀜). */
+function qRng(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}let a=h>>>0;
+  return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const qVal=k=>{const [t,id]=k.split(':');return t==='crop'?CBY[id].base:t==='fish'?FISH_BY[id].p:ORE[id].v};
+const qHave=k=>{const [t,id]=k.split(':');return t==='crop'?(state.crops[id]|0):t==='fish'?(state.fish[id]|0):((state.ores||{})[id]|0)};
+const qName=k=>{const [t,id]=k.split(':');return t==='crop'?CBY[id].name:t==='fish'?FISH_BY[id].name:ORE[id].n};
+const qIcon=k=>{const [t,id]=k.split(':');return t==='crop'?CROP_ART[id]:t==='fish'?fishArt(id):oreIcon(id)};
+function questMake(d,uid){   // 작물·물고기·광석 한 종류씩: 쉬운 품목은 많이, 어려운 품목은 조금
+  const r=qRng(`${uid}:${d}:quest2`),wpick=o=>{let x=r()*Object.values(o).reduce((a,b)=>a+b,0);for(const k in o){x-=o[k];if(x<0)return k}return Object.keys(o)[0]},ri=(a,b)=>a+Math.floor(r()*(b-a+1));
+  const T=1350+r()*650,items=[];   // 판매가 합계 약 1,350~2,000 → 보상은 약 3배
+  // 물고기 (1~3성): 흔함 5~8 · 고급 3~4 · 희귀 1~2
+  const ft=+wpick({1:50,2:35,3:15}),fl=FISH.filter(f=>f.t===ft),fsh=fl[Math.floor(r()*fl.length)];
+  items.push({k:'fish:'+fsh.id,n:ft===1?ri(5,8):ft===2?ri(3,4):ri(1,2)});
+  const rest=T-qVal(items[0].k)*items[0].n;
+  // 작물: 남은 금액의 약 65%
+  const cr=wpick({potato:30,tomato:40,pumpkin:30});items.push({k:'crop:'+cr,n:Math.max(2,Math.round(rest*.65/CBY[cr].base))});
+  // 광석: 나머지
+  const ore=wpick({iron:40,silver:40,gold:20});items.push({k:'ore:'+ore,n:Math.max({iron:8,silver:5,gold:3}[ore],Math.round((T-items.reduce((s,it)=>s+qVal(it.k)*it.n,0))/ORE[ore].v))});
+  const value=items.reduce((s,it)=>s+qVal(it.k)*it.n,0);
+  return {d,items,value,reward:Math.min(6000,Math.max(4000,Math.round(value*3/100)*100)),done:false};
+}
+function questToday(){const d=dayIdx(clockNow());if(!state.quest||state.quest.d!==d){state.quest=questMake(d,state.uid||'guest');save()}return state.quest}
+const questDone=()=>{const q=state.quest;return !!(q&&q.d===dayIdx(clockNow())&&q.done)};
+function questDeliver(){
+  const q=questToday();if(q.done)return;
+  if(!q.items.every(it=>qHave(it.k)>=it.n)){toast('아직 모자란 물품이 있어요');return}
+  for(const it of q.items){const [t,id]=it.k.split(':');if(t==='crop')state.crops[id]-=it.n;else if(t==='fish')state.fish[id]-=it.n;else{state.ores[id]-=it.n;if(!state.ores[id])delete state.ores[id]}}
+  q.done=true;state.gold+=q.reward;save();refresh();renderQuest();
+  try{showEnhFx(true,'임무 완료!',`+${won(q.reward)}골드 · 내일 0시에 새 임무가 와요`,false)}catch(_){toast(`임무 완료! +${won(q.reward)}골드`)}
+}
+function renderQuest(){
+  const root=$('tab-quest');if(!root)return;const q=questToday();
+  const box=el('div',{class:'box'},el('h2',{text:q.done?'오늘의 임무 (완료!)':'오늘의 임무'}),
+    el('div',{class:'small',text:q.done?'오늘 임무를 끝냈어요. 한국시간 0시에 새 임무가 붙어요.':'아래 물품을 모두 가져오세요! 매일 0시에 새 임무가 붙어요.'}));
+  let all=true;
+  for(const it of q.items){const h=qHave(it.k),ok=q.done||h>=it.n;if(!ok)all=false;const [t,id]=it.k.split(':');
+    const tag=t==='fish'?` ${'★'.repeat(FISH_BY[id].t)}`:t==='crop'?' (작물)':' (광석)';
+    box.append(el('div',{class:'row'},iconEl(qIcon(it.k),2),el('div',{class:'grow'},el('div',{text:`${qName(it.k)}${tag}`}),el('div',{class:'small',text:q.done?`${it.n}개 납품함`:`${Math.min(h,it.n)} / ${it.n}개${h>=it.n?' ✓':''}`,style:ok?'color:#7fe0a0':''}))))}
+  box.append(el('div',{class:'row',style:'justify-content:space-between;margin-top:6px'},el('b',{text:q.done?'받은 보상':'완료 보상'}),el('b',{text:`${won(q.reward)}골드`,style:'color:#ffd84d'})));
+  if(!q.done){const b=el('button',{class:'btn on',type:'button',text:all?`납품하고 ${won(q.reward)}골드 받기`:'물품이 모자라요'});b.disabled=!all;b.addEventListener('click',questDeliver);box.append(el('div',{class:'btnrow'},b))}
+  root.replaceChildren(box);
+}
 const ORE_IC={};
 function oreIcon(k){   // 광석 아이콘 (가방·상점·얻을 때 표시)
   if(ORE_IC[k])return ORE_IC[k];const O=ORE[k],v=(O.vein||['#30313b','#4a4b57','#8b8d99','#b2b3bc']).map(mhx),S=MSTONE;
@@ -5423,11 +5490,11 @@ function mineDraw(g,ts,done,demo){
 
 /* ===== 메뉴 / 화면 갱신 ===== */
 const TABS=[['me','내 캐릭터'],['bag','가방'],['sys','시스템']];
-const STAB_ALL=['buy','sell','market','gear','enh','tool','ward','store','rank','soon','fish','furn'];
+const STAB_ALL=['buy','sell','market','gear','enh','tool','ward','store','rank','soon','fish','furn','quest'];
 const BLD_TABS={smith:[['smith','대장간']],game:[['soon','게임장']],furn:[['furn','가구']]};
 const SOON_TEXT={game:'골드를 써서 미니게임을 할 수 있는 곳이에요. 곧 문을 열어요!'};
 let curBld='shop';
-function showSTab(id){STAB_ALL.forEach(k=>$('tab-'+k).classList.toggle('on',k===id));document.querySelectorAll('#stabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.k===id));if(id==='buy'||id==='sell')renderShop();if(id==='market')renderMarket();if(id==='gear'||id==='enh'||id==='tool')renderSmith();if(id==='store')renderStore();if(id==='rank')renderRank();if(id==='fish')renderFishMarket();if(id==='furn')renderFurn()}
+function showSTab(id){STAB_ALL.forEach(k=>$('tab-'+k).classList.toggle('on',k===id));document.querySelectorAll('#stabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.k===id));if(id==='buy'||id==='sell')renderShop();if(id==='market')renderMarket();if(id==='gear'||id==='enh'||id==='tool')renderSmith();if(id==='store')renderStore();if(id==='rank')renderRank();if(id==='fish')renderFishMarket();if(id==='furn')renderFurn();if(id==='quest')renderQuest()}
 function openWin(title,tabs,first,kind){
   curBld=kind;$('shopTitle').textContent=title;
   const nav=$('stabs');nav.replaceChildren();
