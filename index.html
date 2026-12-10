@@ -1480,7 +1480,7 @@ const FURN_IMG=(()=>{const memo={},mk=(k,f)=>()=>memo[k]||(memo[k]=f());const R2
   };})();
 const FURN=[
   {id:'stand',name:'판매대',price:20000,img:'stand',desc:'집 앞(문 오른쪽)에 판매대를 세워요. 농장에서 바로 작물을 팔 수 있어요. (파는 것만 돼요)'},
-  {id:'desk',name:'책장·책상 세트',price:5000,img:'desk',desc:'집 안에 책상과 책장을 놓아요. 책상에 앉아 있으면 가끔씩 골드가 들어와요. (게임 화면을 켜 두고 있을 때만)'},
+  {id:'desk',name:'책장·책상 세트',price:5000,img:'desk',desc:'집 안에 책상과 책장을 놓아요. 책상에 앉아 있으면 가끔씩 골드가 들어와요. (창을 내려 둬도 쌓이고, 한 번 앉으면 최대 2시간까지)'},
   {id:'pc',name:'컴퓨터',price:5000,img:'pc',desc:'집 안에 컴퓨터를 놓아요. 컴퓨터 앞에서 바로 농작물 시세를 볼 수 있어요.'},
   {id:'cellar',name:'지하실',price:10000,img:'cellar',desc:'내 농장(집 오른쪽)과 바닷가 바다 앞을 잇는 지하 통로예요. 농장 → 바닷가, 바닷가 → 농장 양쪽으로 바로 오갈 수 있어요.'},
   {id:'ward',name:'옷장',price:5000,img:'ward',desc:'집 안에 옷장을 놓아요. 옷장에서 몸통·눈·장비 색을 공짜로 마음껏 바꿀 수 있어요.'}
@@ -1510,24 +1510,31 @@ function renderFurn(){
 }
 
 /* ===== 책상: 앉아 있으면 3초마다 1골드 (5분에 100골드). 모은 골드는 100이 되거나 일어날 때 한꺼번에 받음 ===== */
-const DESK_MIN=3000,DESK_MAX=9000,DESK_PAY=100;   // 3~9초 사이 무작위로 1골드 → 평균 6초 = 10분에 약 100골드
+const DESK_MIN=2500,DESK_MAX=7500,DESK_PAY=100;   // 2.5~7.5초 사이 무작위로 1골드 → 평균 5초 = 1시간에 약 720골드
+const DESK_CAP=2*3600000;   // 한 번 앉으면 최대 2시간까지만 쌓임 (일어났다 다시 앉으면 다시 2시간)
 const deskNext=()=>DESK_MIN+Math.random()*(DESK_MAX-DESK_MIN);
-const desk={on:false,acc:0,last:0,pops:[]};
-function deskSit(){if(!state.furn.desk)return;desk.on=true;desk.acc=0;desk.need=deskNext();desk.last=performance.now();toast('책상에 앉았어요. 화면을 켜 두면 가끔씩 골드가 들어와요');}
+const desk={on:false,start:0,nextAt:0,capped:false,pops:[]};
+function deskSit(){if(!state.furn.desk)return;const n=clockNow();desk.on=true;desk.start=n;desk.nextAt=n+deskNext();desk.capped=false;toast('책상에 앉았어요. 창을 내려 두거나 다른 창을 띄워도 골드가 쌓여요 (최대 2시간)');}
 function deskPay(){const n=state.deskPend|0;if(n<=0)return;state.deskPend=0;state.gold+=n;save();refresh();toast(`책상에서 모은 ${won(n)}골드를 받았어요!`)}
-function deskStand(){if(!desk.on)return;desk.on=false;deskPay()}
+function deskStand(){if(!desk.on)return;deskAccrue();desk.on=false;deskPay()}
+function deskAccrue(){   // 실제로 흐른 시간만큼 계산 (화면이 가려져 있던 동안도 포함)
+  if(!desk.on) return;const now=clockNow(),end=Math.min(now,desk.start+DESK_CAP),t=performance.now();let got=0;
+  while(desk.nextAt<=end){if(now-desk.nextAt<1500&&desk.pops.length<6)desk.pops.push(t-(now-desk.nextAt));desk.nextAt+=deskNext();got++;
+    state.deskPend=(state.deskPend|0)+1;if(state.deskPend>=DESK_PAY) deskPay()}
+  if(got){try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(_){}}
+  if(!desk.capped&&now>=desk.start+DESK_CAP){desk.capped=true;toast('책상에 앉은 지 2시간이 지나서 더 이상 안 쌓여요. 일어났다가 다시 앉으면 다시 쌓여요')}
+}
 setInterval(()=>{
-  if(!desk.on) return;const t=performance.now();
-  if(document.hidden||cur.id!=='houseIn'){desk.last=t;if(cur.id!=='houseIn')deskStand();return}   // 화면이 꺼져 있으면 멈춤
-  desk.acc+=Math.min(2000,t-desk.last);desk.last=t;
-  while(desk.acc>=desk.need){desk.acc-=desk.need;desk.need=deskNext();state.deskPend=(state.deskPend|0)+1;desk.pops.push(t);
-    if(state.deskPend>=DESK_PAY) deskPay();else{try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(_){}}}
+  if(!desk.on) return;
+  if(cur.id!=='houseIn'){deskStand();return}
+  deskAccrue();
 },500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&desk.on)deskAccrue()});
 function drawDeskFx(ctx){
   const t=performance.now(),px=Math.round(player.x),py=Math.round(player.y);
   desk.pops=desk.pops.filter(p=>t-p<1200);ctx.font='bold 7px sans-serif';ctx.textAlign='center';
   for(const p of desk.pops){const a=(t-p)/1200;ctx.fillStyle=`rgba(255,216,77,${1-a})`;ctx.fillText('+1',px+6,py-34-a*10)}
-  ctx.fillStyle='rgba(20,24,34,.75)';const txt=`📖 ${state.deskPend|0}`,w=Math.ceil(ctx.measureText(txt).width)+6;ctx.fillRect(px-w/2,py-46,w,9);ctx.fillStyle='#fff8e6';ctx.fillText(txt,px,py-39);
+  ctx.fillStyle='rgba(20,24,34,.75)';const txt=`📖 ${state.deskPend|0}${desk.capped?' · 2시간 끝':''}`,w=Math.ceil(ctx.measureText(txt).width)+6;ctx.fillRect(px-w/2,py-46,w,9);ctx.fillStyle='#fff8e6';ctx.fillText(txt,px,py-39);
 }
 OBJECTS.push({base:(STAND_TY+1)*TILE,x:STAND_TX*TILE,draw:cx=>{if(state.furn&&state.furn.stand)cx.drawImage(FURN_IMG.stand(),STAND_TX*TILE-4,(STAND_TY+1)*TILE-40)}});
 OBJECTS.push({base:(CELLAR_TY+1)*TILE-12,x:CELLAR_TX*TILE,draw:cx=>{if(state.furn&&state.furn.cellar)cx.drawImage(FURN_IMG.cellar(),CELLAR_TX*TILE-2,CELLAR_TY*TILE-6)}});OBJECTS.sort((a,b)=>a.base-b.base||a.x-b.x);
