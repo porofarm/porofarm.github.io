@@ -2457,7 +2457,7 @@ function drawBubbles(cx,cy){
   if(cur.id!=='village') return;
   const dpr=window.devicePixelRatio||1,list=[];
   if(chat.me&&Date.now()<chat.me.until) list.push([player.x,player.y,chat.me.text]);
-  for(const o of Object.values(mp.others)) if(o.say&&Date.now()<o.say.until) list.push([o.x,o.y,o.say.text]);
+  for(const o of Object.values(mp.others)) if(peerLive(o)&&o.say&&Date.now()<o.say.until) list.push([o.x,o.y,o.say.text]);
   if(!list.length) return;
   ctx.setTransform(1,0,0,1,0,0);
   const fs=Math.round(13*dpr),pad=Math.round(6*dpr),r=Math.round(6*dpr),RR=(x,y,w,h)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)};
@@ -3720,7 +3720,7 @@ function draw(){
     ctx.globalAlpha=1;
   }
   const actors=[{y:player.y,draw:drawPlayer}];   // 나와 다른 사람들을 앞뒤 순서대로
-  if(mpRoom()&&mp.joined&&mp.room===cur.id) for(const o of Object.values(mp.others)) actors.push({y:o.y,draw:()=>drawPeer(ctx,o)});
+  if(mpRoom()&&mp.joined&&mp.room===cur.id) for(const o of Object.values(mp.others)) if(peerLive(o)) actors.push({y:o.y,draw:()=>drawPeer(ctx,o)});
   actors.sort((a,b)=>a.y-b.y);let ai=0;drawTrails(ctx,false);
   for(const o of cur.objects){
     if(!o.always&&(o.base>cy+vh+60||o.base<cy-10||o.x>cx+vw+80||o.x<cx-90)) continue;
@@ -4677,6 +4677,8 @@ const RTDB_URL='https://poro-farm-default-rtdb.asia-southeast1.firebasedatabase.
 const BET_MAX=1000;
 var mp={on:false,joined:false,others:{},lastSend:0,lastX:0,lastY:0,offset:0,unsubP:null,unsubInv:null,duel:null,seen:{}};
 const srvNow=()=>Date.now()+mp.offset;
+const PEER_STALE=120000;   // 2분 넘게 생존 신호(30초마다)가 없는 사람은 접속이 끊긴 것으로 보고 안 보여 줌 (끊겼는데 자리가 안 지워진 경우 대비)
+const peerLive=o=>!!o&&o.ts>0&&srvNow()-o.ts<PEER_STALE;
 async function initRT(A_app){
   if(!RTDB_URL) return;
   try{
@@ -4750,7 +4752,7 @@ function drawPeer(ctx,o){
 function peerAt(){   // 바라보는 쪽 가까이에 있는 사람
   if(!mp.joined) return null;
   const qx=player.x+player.fx*12,qy=player.y-6+player.fy*12;let best=null,bd=14;
-  for(const [id,o] of Object.entries(mp.others)){const d=Math.hypot(o.x-qx,o.y-6-qy);if(d<bd){bd=d;best=id}}
+  for(const [id,o] of Object.entries(mp.others)){if(!peerLive(o))continue;const d=Math.hypot(o.x-qx,o.y-6-qy);if(d<bd){bd=d;best=id}}
   return best;
 }
 
