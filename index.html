@@ -290,7 +290,8 @@ summary{color:var(--sub)}
 </div>
 <div id="tip" class="px" hidden></div>
 <div id="dlg" class="px" hidden></div>
-<style>#otherDev{display:flex}#otherDev[hidden]{display:none!important}</style>
+<style>#otherDev{display:flex}#otherDev[hidden]{display:none!important}#maint{display:flex}#maint[hidden]{display:none!important}</style>
+<div id="maint" hidden style="position:fixed;inset:0;z-index:10000;background:radial-gradient(ellipse at top,#2c2446,#120e1c 70%);align-items:center;justify-content:center;padding:24px;overflow:auto"><div class="px" style="max-width:340px;width:100%;text-align:center;color:#fff8e6"><div style="font-size:42px">🏆</div><h2 style="margin:6px 0 4px;color:#ffd84d" id="maintTitle">시즌 1 종료!</h2><p style="margin:0 0 14px;line-height:1.5" id="maintMsg">시즌 2를 준비하고 있어요.<br>곧 다시 열려요! 공지를 확인해 주세요.</p><div id="maintMe" style="margin:0 0 10px;font-size:13px;line-height:1.5"></div><div id="maintHof" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,216,77,.35);border-radius:10px;padding:10px;text-align:left"></div></div></div>
 <div id="otherDev" hidden style="position:fixed;inset:0;z-index:9999;background:rgba(20,16,28,.88);align-items:center;justify-content:center;padding:24px"><div class="px" style="background:#2b2230;color:#fff;padding:18px;border-radius:12px;max-width:340px;text-align:center;line-height:1.5"><div style="font-size:18px;font-weight:700;margin-bottom:8px">다른 기기에서 접속 중이에요</div><div class="small" style="margin-bottom:14px">같은 구글 계정으로 다른 기기(또는 다른 창)에서 게임을 열었어요. 기록이 엇갈리지 않게 이 화면은 멈췄어요.</div><button id="otherDevBtn" class="btn on" type="button">여기서 계속하기</button></div></div>
 <div id="arc" hidden><div class="pkbox px arcbox">
   <div class="pkhead"><b id="arcTitle">게임장</b><button class="btn" id="arcClose" type="button">나가기</button></div>
@@ -509,7 +510,8 @@ function load(){
     T(()=>{if(s.flog&&typeof s.flog==='object'&&s.flog.v===1)base.flog=s.flog;});   // 낚시 기록 (매크로 확인용)
     T(()=>{base.bagLv=Math.max(0,Math.min(3,s.bagLv|0));});
     T(()=>{base.pickLv=Math.max(1,Math.min(4,s.pickLv|0||1));});
-    T(()=>{if(s.mine&&Number.isFinite(s.mine.h))base.mine={h:s.mine.h|0};});   // 광산: 마지막으로 들어간 시간(정각 단위)
+    T(()=>{if(s.mine&&Number.isFinite(s.mine.h))base.mine={h:s.mine.h|0};});
+    T(()=>{const f=s.s1fin;if(f&&Number.isFinite(f.gold))base.s1fin={gold:Math.max(0,Math.floor(f.gold)),items:Math.max(0,Math.floor(f.items||0)),sent:!!f.sent};});   // 시즌 1 최종 정산   // 광산: 마지막으로 들어간 시간(정각 단위)
     T(()=>{base.fert=Math.max(0,s.fert|0);if(s.gcrops&&typeof s.gcrops==='object')for(const k in s.gcrops)if(CBY[k]&&(s.gcrops[k]|0)>0)base.gcrops[k]=s.gcrops[k]|0;});
     T(()=>{if(Array.isArray(s.plots)) base.plots=base.plots.map((_,i)=>{const p=s.plots[i];return p&&CBY[p.crop]&&(Number.isFinite(p.at)||p.at===null)?p:null});});
     T(()=>{if(s.can&&Number.isFinite(s.can.level)){base.can.level=Math.max(1,Math.min(CAN_LEVELS.length,s.can.level));base.can.water=Math.max(0,Math.min(canCap(base.can.level),s.can.water|0))}});
@@ -4547,6 +4549,7 @@ async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저�
   clearTimeout(online.pushT);
   if(online.status!=='ready'||!online.user) return;
   if(!online.api||online.inactive) return;   // 다른 기기에서 접속 중이면 이 기기는 서버에 안 올림
+  if(maintActive()) return;   // 시즌 1 종료 점검 중에는 서버에 아무것도 안 올림
   if(!online.cloudChecked||!state.created) return;   // 서버 기록을 확인하기 전이거나 캐릭터를 만들기 전에는 절대 올리지 않음 (다른 기기 기록 덮어쓰기 방지)
   online.lastPush=Date.now();
   const {db,F}=online.api,u=online.user;
@@ -4592,15 +4595,89 @@ window.addEventListener('pagehide',()=>pushNow());
 /* ===== 시즌: 매주 월요일 00시(한국시간)에 초기화 ===== */
 const seasonId=(ms=now())=>Math.floor((dayIdx(ms)+3)/7);   // 1970-01-01은 목요일 → +3 하면 월요일이 주의 시작
 function seasonLeft(){const t=now(),next=((seasonId(t)+1)*7-3)*DAY_MS-KST;return Math.max(0,(next-t)/1000)}
+/* ===== 시즌 번호 · 시즌 1 종료 점검 =====
+   시즌 1 = 2026-12-07(월)~13(일) 주. 일요일 23:59부터 점검 화면, 주인님이 열면(SEASON2_OPEN=true로 올림) 시즌 2 시작. 그 뒤로는 매주 월요일 00시 새 시즌 */
+const SEASON1_ID=2971,seasonNo=(sid=seasonId())=>sid-SEASON1_ID+1;
+const SEASON1_END_AT=Date.UTC(2026,11,13,14,59,0);   // 2026-12-13(일) 23:59 한국시간
+const SEASON2_OPEN=false;                            // 시즌 2를 열 때 true로 바꿔 올림
+const IS_OWNER=()=>state.uid==='3LUREKFC';            // 주인님은 점검 중에도 들어가서 확인 가능
+const maintActive=()=>!SEASON2_OPEN&&clockNow()>=SEASON1_END_AT&&!IS_OWNER();
+let hofCache={};
+async function loadHof(sid){   // 지난 시즌 1~3등 (명예의 전당)
+  if(hofCache[sid]) return hofCache[sid];
+  if(!online.api||online.status!=='ready') return null;
+  try{const {db,F}=online.api;const snap=await F.getDocs(F.query(F.collection(db,'seasons',String(sid),'players'),F.orderBy('gold','desc'),F.limit(3)));
+    return hofCache[sid]=snap.docs.map(d=>({uid:d.id,...d.data()}))}catch(e){console.error(e);return null}
+}
+const hofLine=(p,i)=>`${['🥇','🥈','🥉'][i]} ${String(p.name||'농부').slice(0,12)} — ${won(Math.floor(p.gold||0))}골드`;
+/* 시즌 1 최종 정산: 23:59가 되면 가방의 작물(★ 포함)·물고기·광석과 창고의 작물을 그때 판매 가격으로 모두 팔아 골드에 더하고, 그 골드로 최종 순위를 매김 */
+function s1Finalize(){
+  if(!state.created||Number(state.season)!==SEASON1_ID||state.s1fin||clockNow()<SEASON1_END_AT) return false;
+  let items=0;
+  for(const k in state.crops){const n=state.crops[k]|0;if(n>0&&CBY[k])items+=n*sellPrice(CBY[k]);state.crops[k]=0}
+  for(const k in state.gcrops||{}){const n=state.gcrops[k]|0;if(n>0&&CBY[k])items+=n*goodPrice(CBY[k])}state.gcrops={};
+  for(const k in state.fish){const n=state.fish[k]|0;if(n>0&&FISH_BY[k])items+=n*fishPrice(FISH_BY[k]);state.fish[k]=0}
+  for(const k in state.ores||{}){const n=state.ores[k]|0;if(n>0&&ORE[k])items+=n*ORE[k].v}state.ores={};
+  const sc=state.storage&&state.storage.crops;if(sc)for(const k in sc){const n=sc[k]|0;if(n>0&&CBY[k])items+=n*sellPrice(CBY[k]);sc[k]=0}   // 창고에 넣어 둔 작물도 정산
+  items=Math.floor(items);state.gold+=items;state.s1fin={gold:Math.floor(state.gold),items,sent:false};
+  save();refresh();return true;
+}
+let s1Sending=false;
+async function pushS1Final(){   // 정산한 점수를 시즌 1 순위에 한 번 올림 (시즌 2를 연 뒤에는 안 올림 → 명예의 전당 고정)
+  const f=state.s1fin;if(!f||f.sent||s1Sending||SEASON2_OPEN) return;
+  if(online.status!=='ready'||!online.user||!online.api||!online.cloudChecked) return;
+  s1Sending=true;
+  try{const {db,F}=online.api;await F.setDoc(F.doc(db,'seasons',String(SEASON1_ID),'players',online.user.uid),{name:(state.name.trim()||'농부').slice(0,12),gold:f.gold,colors:state.colors,updatedAt:F.serverTimestamp(),final:true});
+    f.sent=true;save();maintRankAt=0}catch(e){console.error(e)}
+  s1Sending=false;
+}
+let maintRankAt=0,maintRanks=null,maintMy=null;
+async function loadMaintRanks(){
+  if(!online.api||online.status!=='ready') return;
+  try{const {db,F}=online.api,col=F.collection(db,'seasons',String(SEASON1_ID),'players');
+    const snap=await F.getDocs(F.query(col,F.orderBy('gold','desc'),F.limit(10)));maintRanks=snap.docs.map(d=>({uid:d.id,...d.data()}));
+    maintMy=null;const me=online.user&&online.user.uid;
+    if(me&&!maintRanks.some(p=>p.uid===me)&&state.s1fin&&F.getCountFromServer){const c=await F.getCountFromServer(F.query(col,F.where('gold','>',state.s1fin.gold)));maintMy=c.data().count+1}
+    hofCache[SEASON1_ID]=maintRanks.slice(0,3);
+  }catch(e){console.error(e)}
+  renderMaint();
+}
+function renderMaint(){
+  const me=$('maintMe'),box=$('maintHof');if(!me||!box) return;
+  const f=state.s1fin;
+  me.textContent=f?`내 최종 점수 ${won(f.gold)}골드 (가방·창고 정산 +${won(f.items)}골드)${f.sent?'':' · 순위에 올리는 중...'}`:'';
+  box.replaceChildren(el('div',{style:'color:#ffd84d;font-weight:bold;margin-bottom:4px;text-align:center',text:'시즌 1 최종 순위'}),
+    el('div',{class:'small',style:'text-align:center;margin-bottom:6px;opacity:.8',text:'23:59에 가방·창고의 작물·물고기·광석을 판매 가격으로 정산한 골드 기준'}));
+  if(!maintRanks){box.append(el('div',{class:'small',style:'text-align:center',text:online.user?'순위 불러오는 중...':'로그인하면 순위를 볼 수 있어요'}));return}
+  if(!maintRanks.length){box.append(el('div',{class:'small',style:'text-align:center',text:'순위 기록이 없어요'}));return}
+  const uid=online.user&&online.user.uid;
+  maintRanks.forEach((p,i)=>{const mine=p.uid===uid;box.append(el('div',{style:`display:flex;justify-content:space-between;gap:8px;margin:3px 0;${mine?'color:#9fe0ff;font-weight:bold':''}`},
+    el('span',{text:`${i<3?['🥇','🥈','🥉'][i]:(i+1)+'위'} ${String(p.name||'농부').slice(0,12)}${mine?' (나)':''}`}),el('span',{text:`${won(Math.floor(p.gold||0))}골드`})))});
+  if(maintMy) box.append(el('div',{style:'margin-top:6px;color:#9fe0ff;text-align:center',text:`내 순위: ${maintMy}위`}));
+}
+function maintTick(){
+  s1Finalize();pushS1Final();
+  const on=maintActive(),m=$('maint');if(!m) return;
+  if(on&&m.hidden){m.hidden=false;try{closeDlg();closeShop&&closeShop()}catch(_){}clearTimeout(online.pushT);maintRankAt=0}
+  else if(!on&&!m.hidden) m.hidden=true;
+  if(on&&Date.now()-maintRankAt>30000){maintRankAt=Date.now();loadMaintRanks()}
+  if(on) renderMaint();
+}
+setInterval(maintTick,1000);
+setInterval(async()=>{   // 점검 중이면 1분마다 새 버전(시즌 2 열림)이 올라왔는지 보고, 열렸으면 자동 새로고침
+  if(!maintActive()) return;
+  try{const t=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text());if(/\nconst SEASON2_OPEN=true;/.test(t))location.reload()}catch(_){}
+},60000);
 function seasonCheck(silent){
   const sid=seasonId();
   if(state.season===sid) return false;
   const first=!Number.isFinite(state.season);
   // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
-  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,tradeHold:state.tradeHold,mailGot:state.mailGot,timeShift:state.timeShift,fishDex:state.fishDex,dexPaid:state.dexPaid};
+  s1Finalize();   // 시즌 1이 끝났는데 아직 정산 전이면 초기화하기 전에 먼저 정산
+  const keep={s1fin:state.s1fin,name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,tradeHold:state.tradeHold,mailGot:state.mailGot,timeShift:state.timeShift,fishDex:state.fishDex,dexPaid:state.dexPaid};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
-  if(!first&&!silent){redrawCritters();refresh();toast('새 시즌이 시작됐어요! 모두 처음부터 다시 시작해요')}
+  if(!first&&!silent){redrawCritters();refresh();toast(`시즌 ${seasonNo()}이 시작됐어요! 모두 처음부터 다시 시작해요`)}
   return !first;
 }
 function fmtLeft(sec){const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d>0?`${d}일 ${h}시간`:`${h}시간 ${m}분`}
@@ -4608,7 +4685,11 @@ function fmtLeft(sec){const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600)
 /* ===== 골드 순위판 (마을 중앙) ===== */
 function renderRank(){
   const root=$('tab-rank');root.replaceChildren();
-  const box=el('div',{class:'box'},el('h2',{text:'이번 주 골드 순위'}),
+  {const ps=seasonId()-1;if(ps>=SEASON1_ID){const hb=el('div',{class:'box'},el('h2',{text:`🏆 시즌 ${seasonNo(ps)} 명예의 전당`}));const L=hofCache[ps];
+    if(L&&L.length)L.forEach((p,i)=>hb.append(el('div',{class:'irow'},el('span',{text:hofLine(p,i).split(' — ')[0]}),el('span',{class:'acc',text:`${won(Math.floor(p.gold||0))}골드`}))));
+    else{hb.append(el('div',{class:'small',text:L?'지난 시즌 순위 기록이 없어요':'불러오는 중...'}));if(!L)loadHof(ps).then(x=>{if(x&&shopOpen&&curBld==='rank')renderRank()})}
+    root.append(hb)}}
+  const box=el('div',{class:'box'},el('h2',{text:`시즌 ${seasonNo()} 골드 순위`}),
     el('div',{class:'small',text:`시즌 초기화까지 ${fmtLeft(seasonLeft())} · 매주 월요일 00시(한국시간)에 초기화돼요. 1등은 디스코드 특급 칭호!`}));
   if(online.status!=='ready'||!online.user){
     box.append(el('p',{class:'idesc',text:online.status==='off'?'아직 온라인 연결 전이라 다른 사람의 순위는 볼 수 없어요. (관리자 설정 필요)':'구글로 로그인하면 순위에 참여하고 다른 사람 순위도 볼 수 있어요. [메뉴 > 시스템]에서 로그인해 주세요.'}),
