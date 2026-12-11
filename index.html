@@ -757,58 +757,95 @@ function cosClean(o){   // 다른 사람 모습(서버에서 받은 것) 검사
 }
 const COS_EX=4,COS_EY=7;   // 꾸미기를 하면 그림이 양옆 4칸·위로 7칸 넓어짐
 const cosCache={};
-function cosCells(dir,frame,cos){   // 기준 좌표(포로 24x24) 위에 그릴 칸들: back=몸 뒤, front=몸 앞
+function cosCells(dir,frame,cos){   // 기준 좌표(포로 24x24) 위에 그릴 칸들: back=몸 뒤, front=몸 앞 (시즌2: 결·주름·광택을 살린 입체 도트)
   const key=dir+frame+['head','face','back'].map(s=>cos[s]?cos[s].id:'').join(',');if(cosCache[key])return cosCache[key];
   const B=[],F=[],side=dir==='right',back=dir==='up';
-  const ell=(A,cx,cy,rx,ry,p,clip)=>{for(let y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++)for(let x=Math.floor(cx-rx);x<=Math.ceil(cx+rx);x++){
+  const LV=['hi','lt','base','dk','dk2'],sh=(l,d)=>LV[Math.max(0,Math.min(4,LV.indexOf(l)+d))];
+  const ell=(A,cx,cy,rx,ry,p,clip,mod)=>{for(let y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++)for(let x=Math.floor(cx-rx);x<=Math.ceil(cx+rx);x++){
     const nx=(x+.5-cx)/rx,ny=(y+.5-cy)/ry,r2=nx*nx+ny*ny;if(r2>1||(clip&&!clip(x,y)))continue;let v=-(nx*.6+ny*.8);if(r2>.8)v-=.28;
-    A.push([x,y,p,v>.6&&r2<.45?'hi':v>.2?'lt':v>-.52?'base':v>-.92?'dk':'dk2'])}};
+    const l=v>.6&&r2<.45?'hi':v>.2?'lt':v>-.52?'base':v>-.92?'dk':'dk2';A.push([x,y,p,mod?mod(x,y,l):l])}};
   const rect=(A,x0,y0,x1,y1,p,l='base')=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)A.push([x,y,p,typeof l==='function'?l(x,y):l])};
-  const px=(A,pts,p,l='base')=>pts.forEach(([x,y])=>A.push([x,y,p,l]));
+  const px=(A,pts,p,l='base')=>pts.forEach(([x,y,ll])=>A.push([x,y,p,ll||l]));
   const H=cos.head&&cos.head.id,Fc=cos.face&&cos.face.id,Bk=cos.back&&cos.back.id;
   // 등 (머리보다 먼저: 날개·망토가 뒤에)
   if(Bk==='pack'){
-    if(back){rect(F,7,13,16,20,'cB1',(x,y)=>y===13?'lt':x===16?'dk':'base');rect(F,7,13,16,15,'cB2',(x,y)=>y===15?'dk':'base');px(F,[[11,15],[12,15]],'cB2','hi')}
-    else if(side){rect(B,2,13,6,20,'cB1',(x,y)=>x===2?'dk':'base');rect(B,2,13,6,14,'cB2');rect(F,9,14,9,18,'cB2','dk')}
-    else{rect(B,4,14,19,19,'cB1','dk');rect(F,8,14,8,18,'cB2');rect(F,15,14,15,18,'cB2')}
+    if(back){rect(F,7,13,16,21,'cB1',(x,y)=>y===21?'dk2':x===7?'lt':x===16?'dk':x===15?'dk':'base');
+      rect(F,9,17,14,20,'cB1',(x,y)=>y===17?'dk':x===9?'dk':y===20?'lt':x===14?'lt':'base');   // 앞주머니 (오목)
+      rect(F,7,13,16,15,'cB2',(x,y)=>y===13?(x<10?'hi':'lt'):y===15?'dk':x>=15?'dk':'base');px(F,[[8,16],[15,16]],'cB2','dk2');   // 덮개
+      px(F,[[11,15,'hi'],[12,15,'lt'],[11,16,'lt'],[12,16,'dk']],'cB2');px(F,[[8,12],[15,12]],'cB2','dk')}   // 버클·멜빵 고리
+    else if(side){rect(B,1,13,6,21,'cB1',(x,y)=>y===21?'dk2':x===1?'dk':x===6?'lt':y===13?'lt':'base');rect(B,1,13,6,15,'cB2',(x,y)=>y===13?'lt':y===15?'dk':'base');
+      px(B,[[0,15,'dk'],[0,16,'dk2'],[3,16,'hi']],'cB2');rect(F,9,13,9,19,'cB2',(x,y)=>y===16?'hi':y%2?'base':'dk')}
+    else{rect(B,4,14,19,20,'cB1',(x,y)=>x<6||x>17?'dk':'dk2');
+      for(const sx of [8,15]){rect(F,sx,13,sx,19,'cB2',(x,y)=>y===13?'lt':y===19?'dk':'base');px(F,[[sx,16,'hi']],'cB2')}}
   }else if(Bk==='cape'){
-    const hw=y=>4+Math.floor((y-13)*.6);
-    if(back){for(let y=13;y<=22;y++)for(let x=12-hw(y);x<=11+hw(y);x++)F.push([x,y,y===22?'cB2':'cB1',y===13?'lt':y===22?'base':x<=12-hw(y)+1?'lt':x>=10+hw(y)?'dk':'base'])}
-    else if(side){for(let y=13;y<=22;y++){const x0=3-Math.floor((y-13)/3);for(let x=x0;x<=8;x++)B.push([x,y,y===22?'cB2':'cB1',x===x0?'dk':'base'])}px(F,[[9,14]],'cB2','hi')}
-    else{for(let y=13;y<=22;y++)for(let x=12-hw(y)-3;x<=11+hw(y)+3;x++)B.push([x,y,y===22?'cB2':'cB1',x<12?'dk':'dk2']);px(F,[[11,14],[12,14]],'cB2','hi')}
+    const hw=y=>4+Math.floor((y-13)*.6),fold=(x,x0)=>['lt','base','base','dk'][((x-x0)%4+4)%4];
+    if(back){for(let y=13;y<=22;y++){const x0=12-hw(y),x1=11+hw(y);for(let x=x0;x<=x1;x++)F.push([x,y,y===22?'cB2':'cB1',y===22?(x%2?'lt':'base'):y===13?'lt':x===x0?'lt':x===x1?'dk2':y>19?sh(fold(x,x0),1):fold(x,x0)])}
+      rect(F,7,13,16,13,'cB2',(x)=>x<10?'hi':x>14?'dk':'lt')}
+    else if(side){for(let y=13;y<=22;y++){const x0=3-Math.floor((y-13)/3);for(let x=x0;x<=8;x++)B.push([x,y,y===22?'cB2':'cB1',y===22?(x%2?'lt':'base'):x===x0?'dk2':(x-x0)%3===1?'base':'dk'])}
+      px(F,[[9,14,'hi'],[9,13,'lt'],[10,13,'base']],'cB2')}
+    else{for(let y=13;y<=22;y++)for(let x=12-hw(y)-3;x<=11+hw(y)+3;x++)B.push([x,y,y===22?'cB2':'cB1',y===22?'dk':x<12?((x%3)?'dk':'base'):((x%3)?'dk2':'dk')]);
+      px(F,[[6,13,'lt'],[7,13,'lt'],[16,13,'dk'],[17,13,'dk']],'cB1');px(F,[[11,14,'hi'],[12,14,'lt'],[11,15,'lt'],[12,15,'dk']],'cB2')}   // 깃 + 걸쇠
   }else if(Bk==='wings'){
     const fy=frame===1?-1:0,W=back?F:B;
-    const wing=(cx)=>{ell(W,cx,13.5+fy,4,5.5,'cB1');ell(W,cx,13.5+fy,4,5.5,'cB2',(x,y)=>y>=17+fy)};
-    if(side) wing(3.5);else{wing(1);wing(23)}
+    const wing=(cx,s)=>{ell(W,cx,12.6+fy,4.3,4.2,'cB1');
+      for(let k=0;k<3;k++)ell(W,cx+s*(k-1)*2.5,17+fy+(k===1?.6:0)-Math.abs(k-1)*.3,1.45,2.4,'cB2',null,(x,y,l)=>y<16+fy?sh(l,-1):l);   // 깃털 끝
+      for(const dx of [-1.25,1.25])for(let y=14;y<=16;y++)W.push([Math.round(cx+dx),y+fy,'cB1','dk']);
+      W.push([Math.round(cx-1.5*s),10+fy,'cB1','hi']);W.push([Math.round(cx-.5*s),10+fy,'cB1','hi'])};
+    if(side) wing(3.5,1);else{wing(1,1);wing(23,-1)}
   }
   // 머리
-  if(H==='beanie'){ell(F,12,3.6,8.2,5.2,'cH1',(x,y)=>y<=2);rect(F,4,3,19,4,'cH1',(x)=>x%2?'dk':'base');ell(F,12,-2.6,2.3,2.1,'cH2')}
-  else if(H==='straw'){ell(F,12,1.6,5.6,3.6,'cH1',(x,y)=>y<=2);ell(F,12,1.6,5.6,3.6,'cH2',(x,y)=>y===2);rect(F,1,3,22,3,'cH1','lt');rect(F,2,4,21,4,'cH1','dk')}
-  else if(H==='beret'){ell(F,11,2,8.6,3.4,'cH1',(x,y)=>y<=3);px(F,[[11,-3]],'cH1','dk')}
-  else if(H==='flower'){for(const [dx,dy] of [[0,-1.7],[0,1.7],[-1.7,0],[1.7,0]])ell(F,18+dx,2.5+dy,1.4,1.4,'cH1');ell(F,18,2.5,1.1,1.1,'cH2')}
-  else if(H==='tophat'){rect(F,7,-6,16,1,'cH1',(x,y)=>y===-6?'lt':x===7?'lt':x>=15?'dk':'base');rect(F,7,0,16,1,'cH2',(x)=>x>=15?'dk':'base');rect(F,4,2,19,2,'cH1','lt');rect(F,4,3,19,3,'cH1','dk')}
-  else if(H==='crown'){rect(F,6,0,17,2,'cH1',(x,y)=>y===0?'lt':y===2?'dk':'base');
-    for(const sx of [6,11,16])rect(F,sx,-3,sx+1,-1,'cH1',(x,y)=>y===-3?'hi':x===sx?'lt':'base');
-    px(F,[[9,-1],[14,-1]],'cH1','lt');px(F,[[6,-4],[7,-4],[11,-4],[12,-4],[16,-4],[17,-4]],'cH2','base');px(F,[[11,1],[12,1],[8,1],[15,1]],'cH2','lt')}
+  if(H==='beanie'){const bx=side?-1:0;
+    ell(F,12+bx,3.6,8.3,5.3,'cH1',(x,y)=>y<=2,(x,y,l)=>x%2?sh(l,1):l);                                     // 뜨개 골
+    rect(F,4,3,19,4,'cH1',(x,y)=>x===4?'lt':x>=18?'dk':y===3?(x%2?'base':'lt'):(x%2?'dk':'base'));         // 접은 단
+    ell(F,12+bx*2,-2.5,2.5,2.3,'cH2');px(F,[[9+bx*2,-3,'lt'],[14+bx*2,-2,'dk'],[12+bx*2,-5,'lt'],[10+bx*2,-1,'base']],'cH2')}   // 방울 (보송)
+  else if(H==='straw'){
+    ell(F,12,1.5,5.7,3.6,'cH1',(x,y)=>y<=2,(x,y,l)=>y%2?l:sh(l,1));                                     // 모자 머리 (짚 결)
+    rect(F,6,1,17,2,'cH2',(x,y)=>y===1?(x<9?'hi':x>15?'base':'lt'):(x>15?'dk':'base'));                  // 리본
+    px(F,[[17,0,'lt'],[18,0,'base'],[18,1,'dk'],[19,0,'dk'],[17,3,'base'],[18,4,'dk']],'cH2');
+    ell(F,12,3.6,11.6,1.6,'cH1',null,(x,y,l)=>(x+y)%3===0?sh(l,1):l)}                                     // 챙 (엮은 결)
+  else if(H==='beret'){const bx=side?-1:0;
+    ell(F,10.6+bx,1.7,8.9,3.4,'cH1',(x,y)=>y<=3,(x,y,l)=>y===3?sh(l,1):l);
+    px(F,[[6+bx,0,'hi'],[7+bx,0,'hi'],[5+bx,1,'lt']],'cH1');px(F,[[11+bx,-2,'base'],[11+bx,-3,'dk'],[12+bx,-3,'dk']],'cH1')}   // 꼭지
+  else if(H==='flower'){const fx=18,fy=2.5;
+    for(let k=0;k<5;k++){const a=-Math.PI/2+k*Math.PI*2/5;ell(F,fx+Math.cos(a)*1.9,fy+Math.sin(a)*1.9,1.45,1.45,'cH1')}
+    ell(F,fx,fy,1.05,1.05,'cH2');px(F,[[fx-1,fy-1|0,'hi']],'cH2')}
+  else if(H==='tophat'){
+    rect(F,7,-6,16,1,'cH1',(x,y)=>x===7?'lt':x===8?'hi':x===9?'lt':x>=15?'dk2':x===14?'dk':'base');        // 원통 (세로 광택)
+    rect(F,8,-7,15,-7,'cH1',(x)=>x<11?'hi':'lt');
+    rect(F,7,-1,16,0,'cH2',(x,y)=>x<9?'lt':x>=15?'dk':y===0?'dk':'base');                                   // 띠
+    rect(F,3,2,20,2,'cH1',(x)=>x<8?'hi':x>17?'base':'lt');rect(F,4,3,19,3,'cH1',(x)=>x>16?'dk2':'dk');px(F,[[3,1,'lt'],[20,1,'base']],'cH1');
+    rect(F,7,1,16,1,'cH1',(x)=>x>14?'dk2':'dk')}
+  else if(H==='crown'){
+    rect(F,6,0,17,2,'cH1',(x,y)=>y===0?(x<9?'hi':'lt'):y===2?'dk':x>15?'dk':'base');
+    for(const sx of [6,11,16])rect(F,sx,-3,sx+1,-1,'cH1',(x,y)=>y===-3?'hi':x===sx?'lt':'dk');
+    for(const sx of [9,14])px(F,[[sx,-1,'lt'],[sx,-2,'hi']],'cH1');
+    for(const sx of [6,11,16])px(F,[[sx,-4,'lt'],[sx+1,-4,'base'],[sx,-5,'hi']],'cH2');                     // 끝 구슬
+    px(F,[[11,1,'hi'],[12,1,'base'],[11,2,'base'],[12,2,'dk2'],[8,1,'lt'],[8,2,'dk'],[15,1,'lt'],[15,2,'dk']],'cH2')}   // 보석
   else if(H==='santa'){const R=[[1,6,17],[0,7,17],[-1,8,18],[-2,10,19],[-3,12,20],[-4,15,21]];
-    for(const [y,a,b] of R)for(let x=a;x<=b;x++)F.push([x,y,'cH1',x<=a+1?'lt':x===b?'dk':'base']);
-    px(F,[[21,-3],[22,-3],[22,-2],[23,-2],[23,-1]],'cH1','dk');ell(F,23.5,0.6,1.9,1.9,'cH2');rect(F,4,2,19,2,'cH2','lt');rect(F,4,3,19,3,'cH2','base')}
-  else if(H==='antler'){const a=[[7,2],[7,1],[7,0],[6,-1],[6,-2],[5,-3],[5,-4],[8,-2],[9,-3],[4,-2],[3,-3]];
-    for(const [x,y] of a){F.push([x,y,'cH1',y<-2?'lt':'base']);F.push([23-x,y,'cH1',y<-2?'lt':'base'])}
-    if(!back)px(F,[[10,1],[13,1],[11,2],[12,2],[10,2],[13,2]],'cH2','base')}
+    for(const [y,a,b] of R)for(let x=a;x<=b;x++)F.push([x,y,'cH1',x<=a+1?'lt':x===b?'dk2':x>=b-2?'dk':(x+y)%7===0?'dk':'base']);
+    px(F,[[21,-3,'dk'],[22,-3,'dk'],[22,-2,'dk'],[23,-2,'dk2'],[23,-1,'dk2']],'cH1');px(F,[[9,0,'hi'],[11,-2,'hi']],'cH1');
+    ell(F,23.5,0.6,2,2,'cH2');px(F,[[22,-1,'hi'],[25,1,'dk'],[24,2,'base']],'cH2');
+    rect(F,4,2,19,2,'cH2',(x)=>x<7?'hi':x%3===0?'base':'lt');rect(F,4,3,19,3,'cH2',(x)=>x>16?'dk':x%2?'base':'lt');px(F,[[3,3,'lt'],[20,3,'dk']],'cH2')}   // 보송한 털
+  else if(H==='antler'){const a=[[7,2,'base'],[7,1,'base'],[7,0,'lt'],[6,-1,'lt'],[6,-2,'lt'],[5,-3,'lt'],[5,-4,'hi'],[8,1,'dk'],[8,0,'dk'],[7,-1,'dk'],
+      [8,-2,'base'],[9,-3,'lt'],[9,-4,'hi'],[4,-2,'base'],[3,-3,'lt'],[3,-4,'hi'],[6,-3,'dk'],[5,-2,'dk']];
+    for(const [x,y,l] of a){F.push([x,y,'cH1',l]);F.push([23-x,y,'cH1',sh(l,1)])}
+    if(!back)px(F,[[9,1,'lt'],[10,1,'hi'],[9,2,'base'],[10,2,'base'],[13,1,'lt'],[14,1,'base'],[13,2,'base'],[14,2,'dk'],[11,2,'dk'],[12,2,'dk'],[10,3,'dk'],[13,3,'dk2']],'cH2')}   // 리본
   // 얼굴 (뒤에서는 안 보임)
   if(!back&&Fc){
-    const ring=(A,x0,p,l)=>px(A,[[x0+1,7],[x0+2,7],[x0+1,11],[x0+2,11],[x0,8],[x0,9],[x0,10],[x0+3,8],[x0+3,9],[x0+3,10]],p,l);
-    if(Fc==='glasses'){if(side){ring(F,14,'cF1','base');rect(F,10,9,13,9,'cF1','dk')}else{ring(F,6,'cF1','base');ring(F,14,'cF1','base');rect(F,10,8,13,8,'cF1','dk')}}
-    else if(Fc==='shades'){if(side){rect(F,14,8,18,10,'cF1','dk2');px(F,[[15,8]],'cF1','hi');rect(F,10,7,18,7,'cF2')}
-      else{rect(F,6,8,10,10,'cF1','dk2');rect(F,13,8,17,10,'cF1','dk2');px(F,[[7,8],[14,8]],'cF1','hi');rect(F,6,7,17,7,'cF2');rect(F,11,8,12,8,'cF2')}}
-    else if(Fc==='monocle'){ring(F,14,'cF1','lt');
-      if(side){rect(F,17,12,21,12,'cF2');px(F,[[21,11]],'cF2')}
-      else{px(F,[[17,12],[18,13],[18,14]],'cF1','dk');rect(F,8,12,15,12,'cF2');px(F,[[7,11],[16,11]],'cF2')}}
+    const ring=(A,x0,p)=>px(A,[[x0+1,7,'lt'],[x0+2,7,'lt'],[x0+1,11,'dk'],[x0+2,11,'dk'],[x0,8,'base'],[x0,9,'base'],[x0,10,'dk'],[x0+3,8,'base'],[x0+3,9,'dk'],[x0+3,10,'dk']],p);
+    if(Fc==='glasses'){if(side){ring(F,14,'cF1');rect(F,10,9,13,9,'cF1','dk');px(F,[[17,8]],'white')}
+      else{ring(F,6,'cF1');ring(F,14,'cF1');px(F,[[10,8,'dk'],[11,7,'base'],[12,7,'base'],[13,8,'dk'],[5,8,'dk'],[18,8,'dk']],'cF1')}}
+    else if(Fc==='shades'){
+      const lens=(x0)=>{rect(F,x0,8,x0+4,10,'cF1',(x,y)=>y===8?'dk':'dk2');px(F,[[x0+1,8,'hi'],[x0+2,9,'lt']],'cF1');px(F,[[x0+1,8]],'white')};
+      if(side){lens(14);rect(F,10,7,18,7,'cF2',(x)=>x<13?'dk':'lt')}
+      else{lens(6);lens(13);rect(F,6,7,17,7,'cF2',(x)=>x<9?'hi':x>15?'dk':'lt');px(F,[[11,8,'base'],[12,8,'dk'],[5,8,'dk'],[18,8,'dk']],'cF2')}}
+    else if(Fc==='monocle'){ring(F,14,'cF1');px(F,[[15,7,'hi']],'cF1');
+      if(side){rect(F,17,12,21,12,'cF2','base');px(F,[[18,11,'lt'],[21,11,'dk'],[22,10,'dk'],[17,13,'dk']],'cF2')}
+      else{px(F,[[17,12,'base'],[18,13,'dk'],[18,14,'base'],[19,15,'dk']],'cF1');
+        rect(F,8,12,15,12,'cF2',(x)=>x===11||x===12?'dk':'base');px(F,[[9,11,'lt'],[10,11,'lt'],[13,11,'lt'],[14,11,'base'],[7,11,'base'],[16,11,'base'],[6,10,'dk'],[17,10,'dk']],'cF2')}}   // 콧수염
   }
   return cosCache[key]={B,F};
 }
-
 function critterCells(dir,frame,gear){
   const g=Array.from({length:CH},()=>Array(CW).fill(null));
   const set=(x,y,p,l='base')=>{if(x>=0&&y>=0&&x<CW&&y<CH)g[y][x]={p,l}};
@@ -830,17 +867,18 @@ function critterCells(dir,frame,gear){
   if(!gear.ears){}
   else if(side){
     for(let y=1;y<=6;y++){set(8,y,'ears','lt');set(9,y,'ears','base')}
-    ell(8.8,9.6,2.4,3.1,'ears');
+    ell(8.8,9.6,2.4,3.1,'ears');set(8,8,'ears','hi');set(7,9,'ears','hi');
   }else{
     for(let y=0;y<=6;y++)for(let x=0;x<CW;x++){const nx=(x+.5-12)/9.7,ny=(y+.5-8.6)/8.3,r2=nx*nx+ny*ny;if(r2<=1&&r2>=.76)set(x,y,'ears',y<3?'lt':'base')}
-    ell(3.3,9.6,2.3,3,'ears');ell(20.7,9.6,2.3,3,'ears');
+    ell(3.3,9.6,2.3,3,'ears');ell(20.7,9.6,2.3,3,'ears');set(2,8,'ears','hi');set(3,7,'ears','hi');set(19,8,'ears','hi');set(20,7,'ears','lt');
   }
   // 목도리 (귀마개와 같은 색)
   if(gear.scarf){
-    for(let x=6;x<=17;x++){set(x,14,'scarf','lt');set(x,15,'scarf','dk')}
-    if(side) [[6,16],[5,16],[5,17],[4,17],[4,18]].forEach(([x,y],i)=>set(x,y,'scarf',i%2?'dk':'base'));
-    else if(back) for(let y=16;y<=18;y++){set(11,y,'scarf','base');set(12,y,'scarf','dk')}
-    else for(let y=16;y<=18;y++){set(15,y,'scarf','base');set(16,y,'scarf','dk')}
+    for(let x=6;x<=17;x++){const st=(x>>1)%2;set(x,14,'scarf',st?'hi':'lt');set(x,15,'scarf',st?'base':'dk')}   // 뜨개 줄무늬
+    set(6,14,'scarf','hi');set(17,15,'scarf','dk2');
+    if(side){[[6,16],[5,16],[5,17],[4,17],[4,18]].forEach(([x,y],i)=>set(x,y,'scarf',i%2?'dk':'base'));set(5,16,'scarf','lt');set(4,19,'scarf','lt');set(3,19,'scarf','base')}
+    else{const a=back?11:15;for(let y=16;y<=18;y++){set(a,y,'scarf',y===17?'hi':'base');set(a+1,y,'scarf',y===17?'lt':'dk')}
+      set(a,19,'scarf','lt');set(a+1,19,'scarf','dk')}   // 늘어진 끝 + 술
   }
   if(back) return g;
   // 얼굴
@@ -1980,36 +2018,80 @@ function buildVillageScene(){
   return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','5','L','X','Q','V','U','h','y','o','r','w','K','J'])};
 }
 /* ===== 가구 그림 ===== */
+/* 시즌2 집 안 가구 */
+/* 시즌2 집 안 가구: 입체 도트 (빛은 왼쪽 위) */
+const WAL=['#b98457','#8f5e38','#6e4429','#4d2d1b','#301a10'];                                // 짙은 원목 5단계
+const CRM=['#ffffff','#f3f6fa','#dfe6ef','#bfcadb','#97a3b8'];                                  // 냉장고 흰색 5단계
+function bevel(R,x,y,w,h,inner,lt,dk){R(inner,x,y,w,h);R(dk,x,y,w,1);R(dk,x,y,1,h);R(lt,x,y+h-1,w,1);R(lt,x+w-1,y,1,h)}   // 오목한 판
+function makeFridge(){   // 냉장고: 둥근 광택 + 문 두 짝 + 손잡이 + 자석
+  const W=TILE-2,c=mkCanvas(W,46),R=pR(c.getContext('2d'));
+  R(CRM[3],1,2,W-2,43);R(CRM[1],1,2,W-5,42);R(CRM[0],1,2,1,42);R(CRM[0],3,3,2,40);R('#ffffff',3,3,1,40);   // 앞면 + 세로 광택
+  R(CRM[2],W-5,2,1,42);R(CRM[3],W-4,2,2,43);R(CRM[4],W-2,3,1,41);                                        // 오른쪽 둥근 옆
+  R(CRM[0],2,1,W-5,1);R(CRM[2],W-3,1,1,1);                                                                // 윗면
+  R(CRM[4],1,16,W-2,1);R(CRM[0],1,17,W-4,1);                                                              // 문 틈
+  for(const [y,h] of [[5,9],[21,14]]){R(IRN[3],W-8,y,2,h);R(IRN[1],W-8,y,1,h);R(IRN[0],W-8,y,1,2);R(IRN[4],W-7,y+h-1,1,1)}   // 손잡이
+  for(const [a,b,cl] of [[6,22,RED4],[10,26,GLD3],[7,30,['#9fd0ff','#5ab0ff','#2f6e9a']]]){R(cl[1],a,b,3,3);R(cl[0],a,b,2,1);R(cl[2]||cl[1],a+2,b+2,1,1)}   // 자석
+  R('#ffffff',8,8,4,3);R(CRM[2],8,10,4,1);R('#e8394f',9,8,2,1);                                           // 메모 쪽지
+  R(IRN[3],3,44,4,2);R(IRN[3],W-8,44,4,2);R(IRN[1],3,44,1,1);
+  return addOutline(c,.55);
+}
+function makeWard(){   // 옷장: 장식 처마 + 문 두 짝(오목한 판) + 금 손잡이
+  const W=2*TILE+2,c=mkCanvas(W,48),R=pR(c.getContext('2d'));
+  R(WAL[3],2,6,W-5,40);R(WAL[4],W-3,7,2,38);R(WAL[3],W-3,6,1,1);                                        // 몸통 + 옆면
+  R(WAL[2],1,2,W-3,4);R(WAL[1],1,2,W-3,1);R(WAL[0],1,2,8,1);R(WAL[4],1,5,W-2,1);R(WAL[3],W-2,3,1,3);     // 처마
+  R(GLD3[1],1,6,W-3,1);R(GLD3[0],1,6,10,1);R(GLD3[1],TILE-2,0,6,2);R(GLD3[0],TILE-2,0,3,1);R(GLD3[2],TILE+3,1,1,1);
+  for(const [dx,dw] of [[3,TILE-4],[TILE,TILE-4]]){                                                         // 문짝
+    R(WAL[1],dx,8,dw,35);R(WAL[0],dx,8,dw,1);R(WAL[0],dx,8,1,35);R(WAL[3],dx+dw-1,9,1,34);R(WAL[3],dx,42,dw,1);
+    for(const [py,ph] of [[11,13],[27,13]]){bevel(R,dx+3,py,dw-6,ph,WAL[2],WAL[0],WAL[4]);R(WAL[1],dx+4,py+1,dw-8,1);
+      for(let i=dx+5;i<dx+dw-4;i+=4)R(WAL[3],i,py+3,1,ph-5)}}
+  R(WAL[4],TILE-1,8,1,35);
+  for(const x0 of [TILE-4,TILE+2]){R(GLD3[1],x0,23,2,5);R(GLD3[0],x0,23,1,2);R(GLD3[2],x0+1,27,1,1)}
+  R(WAL[4],2,43,W-4,3);R(GLD3[1],4,44,3,3);R(GLD3[0],4,44,1,1);R(GLD3[1],W-7,44,3,3);R(GLD3[0],W-7,44,1,1);
+  return addOutline(c,.55);
+}
+function makeDesk(){   // 책상: 입체 상판 + 서랍 + 스탠드(불빛) + 책 + 의자
+  const W=2*TILE+2,c=mkCanvas(W,36),R=pR(c.getContext('2d'));
+  for(const a of [3,W-7]){R(WAL[2],a,14,3,21);R(WAL[1],a,14,1,21);R(WAL[4],a+2,14,1,21)}                 // 다리
+  R(WAL[3],6,15,W-13,6);R(WAL[2],7,16,W-15,4);R(WAL[1],7,16,W-15,1);R(WAL[4],6,20,W-13,1);                 // 서랍
+  R(GLD3[1],W/2-3,17,6,2);R(GLD3[0],W/2-3,17,2,1);
+  R(WAL[0],2,9,W-4,1);R('#c8925f',1,10,W-3,2);R(WAL[1],1,12,W-3,2);R(WAL[3],1,13,W-3,1);R(WAL[2],W-2,10,1,4);   // 상판 (윗면 + 앞면)
+  R('#2f2a33',6,3,2,7);R('#4a4452',6,3,1,7);R('#2f2a33',6,2,7,1);R('#2f2a33',5,9,5,1);                       // 스탠드
+  R(GLD3[2],10,2,7,1);R('#ffd84d',10,3,7,2);R('#fff6cc',11,3,3,1);R('rgba(255,230,140,.28)',8,5,14,5);R('rgba(255,236,170,.25)',10,8,10,2);
+  R('#f6f1e6',22,6,12,3);R('#d9d0bd',28,6,1,3);R('#ffffff',22,6,5,1);R('#c9bfa8',22,8,12,1);for(let i=23;i<27;i++)R('#b5aa94',i,7,1,1);   // 펼친 책
+  for(const [a,h,cl] of [[36,6,['#7fb0ff','#3f7fd8','#2a5aa8']],[39,5,['#ff7a88','#e8394f','#b8283c']],[42,7,['#7fd08a','#3fa34d','#2a7a3a']]]){
+    R(cl[1],a,9-h,3,h);R(cl[0],a,9-h,1,h);R(cl[2],a+2,9-h,1,h);R('#f2e6c8',a,10-h+2,3,1)}                     // 세운 책
+  R(WAL[1],W/2-7,24,14,3);R(WAL[0],W/2-7,24,14,1);R(WAL[3],W/2-7,26,14,1);                                  // 의자
+  R(WAL[2],W/2-6,27,2,8);R(WAL[1],W/2-6,27,1,8);R(WAL[3],W/2+4,27,2,8);R(WAL[4],W/2+5,27,1,8);R(WAL[4],W/2-4,30,8,1);
+  return addOutline(c,.55);
+}
+function makeShelf(){   // 책장: 칸마다 그늘 진 뒤판 + 높이·색이 다른 책 + 작은 화분
+  const W=TILE+2,c=mkCanvas(W,56),R=pR(c.getContext('2d'));
+  R(WAL[2],1,1,W-3,55);R(WAL[1],1,1,2,55);R(WAL[0],1,1,1,55);R(WAL[3],W-4,1,1,55);R(WAL[4],W-2,2,1,54);   // 몸통 + 옆면
+  R(GLD3[1],1,0,W-2,1);R(GLD3[0],1,0,6,1);R(WAL[4],1,55,W-2,1);
+  const BK=[['#ff7a88','#e8394f','#a82236'],['#7fb0ff','#3f7fd8','#2a5aa8'],['#7fd08a','#3fa34d','#2a7a3a'],['#ffe68a','#e8c040','#b08a20'],['#d6b0ff','#a87ae0','#7a52b0'],['#ffb46a','#ff8a1f','#c0600a'],['#ffffff','#f0e8d8','#c8bca4']];
+  for(let s=0;s<4;s++){const y=3+s*13;R(WAL[4],3,y,W-7,11);R(WAL[3],3,y,W-7,1);R(WAL[3],3,y,1,11);        // 칸 안 그늘
+    R(WAL[1],3,y+11,W-7,1);R(WAL[3],3,y+12,W-7,1);                                                          // 선반
+    let x=4;for(let i=0;x<W-5;i++){const w=i%3===2?3:2,h=7+((i*5+s*3)%4),cl=BK[(i*2+s*3)%BK.length],lean=(s===1&&i===4);
+      if(x+w>W-5)break;if(s===3&&i===3){R('#8a5a34',x,y+7,4,4);R('#a8743e',x,y+7,1,4);R('#3fa34d',x,y+4,4,3);R('#7fd08a',x+1,y+4,1,1);x+=5;continue}
+      R(cl[1],x,y+11-h,w,h);R(cl[0],x,y+11-h,1,h);R(cl[2],x+w-1,y+11-h,1,h);R(cl[2],x,y+11-h+2,w,1);x+=w+(lean?1:0)}}
+  return addOutline(c,.55);
+}
+function makePC(){   // 컴퓨터: 입체 책상 + 둥근 모니터(시세 그래프·반사) + 키보드
+  const W=TILE+2,c=mkCanvas(W,40),R=pR(c.getContext('2d'));
+  for(const a of [2,W-6]){R(WAL[2],a,23,3,17);R(WAL[1],a,23,1,17);R(WAL[4],a+2,23,1,17)}
+  R(WAL[0],1,19,W-3,1);R('#c8925f',1,20,W-3,1);R(WAL[1],1,21,W-3,2);R(WAL[3],1,22,W-3,1);R(WAL[2],W-2,20,1,3);
+  R('#b8b2a4',9,15,7,4);R('#d8d4c8',9,15,2,4);R('#8f897c',15,15,1,4);R('#d8d4c8',6,18,13,1);                 // 받침
+  R('#e8e4d8',2,2,W-5,14);R('#f6f3ea',2,2,W-5,1);R('#f6f3ea',2,2,1,14);R('#b8b2a4',W-4,3,1,13);R('#a8a294',2,15,W-5,1);R('#9a9486',W-3,3,1,12);   // 모니터 틀
+  for(let j=4;j<14;j++)for(let i=4;i<W-6;i++)R(j<6?'#24344a':j<10?'#1c2a3c':'#162232',i,j);                 // 화면
+  R('#2c4058',4,4,W-10,1);R('#3a5270',5,5,2,1);R('#3a5270',5,6,1,1);                                        // 반사
+  const pts=[12,11,11,9,9,7,8,6,5];for(let i=0;i<pts.length-1;i++){R('#3fbf6a',5+i*2,pts[i],2,1);R('#1f6a3a',5+i*2,pts[i]+1,2,1)}R('#8affb0',19,5,1,1);R('#e8394f',19,6,1,1);
+  R('#5c5866',4,20,10,1);R('#8a8696',4,20,10,1);for(let i=5;i<13;i+=2)R('#c8c4d2',i,20,1,1);R('#5c5866',16,20,3,1);   // 키보드·마우스
+  return addOutline(c,.55);
+}
 const FURN_IMG=(()=>{const memo={},mk=(k,f)=>()=>memo[k]||(memo[k]=f());const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   return {
   stand:mk('stand',makeStand),cellar:mk('cellar',makeCellar),
-  fridge:mk('fridge',()=>{const cv=mkCanvas(TILE-2,46),q=cv.getContext('2d');   // 크림색 레트로 냉장고
-    R2(q,'#cfd8e6',1,1,TILE-4,44);R2(q,'#f4f7fb',2,2,TILE-7,42);R2(q,'#e2e8f2',TILE-6,2,2,42);R2(q,'#9fb0c8',1,16,TILE-4,1);R2(q,'#b8c6da',2,17,TILE-7,1);
-    R2(q,'#8a98b0',TILE-9,6,2,7);R2(q,'#8a98b0',TILE-9,21,2,12);R2(q,'#ffffff',3,3,2,10);R2(q,'#ffffff',3,19,2,18);
-    R2(q,'#e8394f',5,22,3,3);R2(q,'#ffd84d',9,26,3,3);R2(q,'#5ab0ff',6,30,3,3);   // 자석
-    R2(q,'#7f8aa0',3,44,4,2);R2(q,'#7f8aa0',TILE-9,44,4,2);return addOutline(cv,.6)}),
-  ward:mk('ward',()=>{const cv=mkCanvas(2*TILE+2,48),q=cv.getContext('2d');
-    R2(q,'#4a2a18',2,3,2*TILE-2,44);R2(q,'#6b3a22',4,8,2*TILE-6,34);R2(q,'#3a2010',TILE,8,1,34);
-    R2(q,'#5a3220',0,0,2*TILE+2,5);R2(q,'#c9a24a',0,4,2*TILE+2,1);R2(q,'#c9a24a',TILE-2,0,6,2);
-    for(const dx of [6,TILE+3]){R2(q,'#7f4a2c',dx,11,TILE-9,13);R2(q,'#7f4a2c',dx,27,TILE-9,12);R2(q,'#c9a24a',dx,11,TILE-9,1);R2(q,'#c9a24a',dx,27,TILE-9,1)}
-    R2(q,'#ffd84d',TILE-3,24,2,4);R2(q,'#ffd84d',TILE+3,24,2,4);R2(q,'#3a2010',2,42,2*TILE-2,3);R2(q,'#c9a24a',4,45,3,3);R2(q,'#c9a24a',2*TILE-5,45,3,3);
-    return addOutline(cv,.6)}),
-  desk:mk('desk',()=>{const W=2*TILE+2,cv=mkCanvas(W,36),q=cv.getContext('2d');   // 책상 + 스탠드 + 책 + 의자
-    R2(q,'#5a3220',3,14,3,20);R2(q,'#5a3220',W-6,14,3,20);R2(q,'#7f4a2c',1,10,W-2,5);R2(q,'#a0643a',1,10,W-2,1);R2(q,'#4a2a18',6,15,W-12,6);R2(q,'#c9a24a',W/2-2,17,4,1);
-    R2(q,'#3a2418',6,2,2,8);R2(q,'#3a2418',6,2,7,1);R2(q,'#ffd84d',10,2,6,3);R2(q,'rgba(255,230,140,.35)',7,5,14,5);   // 스탠드
-    R2(q,'#f4efe4',22,6,12,4);R2(q,'#d9d0bd',28,6,1,4);R2(q,'#3f7fd8',36,4,3,6);R2(q,'#e8394f',39,5,3,5);R2(q,'#3fa34d',42,3,3,7);
-    R2(q,'#8a5a34',W/2-6,24,12,3);R2(q,'#6b4428',W/2-6,27,2,8);R2(q,'#6b4428',W/2+4,27,2,8);R2(q,'#a0643a',W/2-6,24,12,1);   // 의자
-    return addOutline(cv,.6)}),
-  shelf:mk('shelf',()=>{const cv=mkCanvas(TILE+2,56),q=cv.getContext('2d');   // 책장
-    R2(q,'#4a2a18',1,0,TILE,56);R2(q,'#6b3a22',3,2,TILE-4,52);
-    const cols=['#e8394f','#3f7fd8','#3fa34d','#ffd84d','#c08aff','#ff8a1f','#f4efe4'];
-    for(let sh=0;sh<4;sh++){const y=3+sh*13;R2(q,'#3a2010',3,y+11,TILE-4,2);for(let i=0;i<6;i++){const h=7+((i*3+sh)%4);R2(q,cols[(i+sh*2)%cols.length],4+i*3,y+11-h,2,h)}}
-    R2(q,'#c9a24a',1,0,TILE,1);return addOutline(cv,.6)}),
-  pc:mk('pc',()=>{const cv=mkCanvas(TILE+2,40),q=cv.getContext('2d');   // 컴퓨터: 책상 + 모니터(시세 그래프)
-    R2(q,'#5a3220',2,22,3,18);R2(q,'#5a3220',TILE-3,22,3,18);R2(q,'#7f4a2c',0,19,TILE+2,4);R2(q,'#a0643a',0,19,TILE+2,1);
-    R2(q,'#d8d4c8',2,2,TILE-2,15);R2(q,'#1a2430',4,4,TILE-6,11);R2(q,'#b8b2a4',9,16,6,3);R2(q,'#d8d4c8',6,18,12,1);
-    const pts=[12,10,11,8,9,6,7,5];for(let i=0;i<pts.length-1;i++){R2(q,'#3fbf6a',5+i*2,pts[i],2,1)}R2(q,'#e8394f',19,5,1,1);
-    R2(q,'#5a5a5a',4,20,9,1);return addOutline(cv,.6)}),
+  fridge:mk('fridge',makeFridge),ward:mk('ward',makeWard),desk:mk('desk',makeDesk),shelf:mk('shelf',makeShelf),pc:mk('pc',makePC),
   };})();
 const FURN=[
   {id:'stand',name:'판매대',price:20000,img:'stand',desc:'집 앞(문 오른쪽)에 판매대를 세워요. 농장에서 바로 작물을 팔 수 있어요. (파는 것만 돼요)'},
@@ -3222,7 +3304,7 @@ function makeFishArt(f){
 }
 const FISH_ART={};
 const fishArt=id=>FISH_ART[id]||(FISH_ART[id]=makeFishArt(FISH_BY[id]));
-const ROD_IC=strSprite(["..........Y.",".........Y.Y","........Y...",".......B..Y.","......B...Y.",".....B....Y.","....B.....R.","...B......R.","..B.........","WB..........","WW.........."],{B:'#8a5a34',Y:'#d8d4e6',R:'#e8394f',W:'#3a3f4c'});
+const ROD_IC=strSprite(["...........nn.","..........n..y",".........A...y","........A....y",".......A.....y","......B......y",".....B.......r","....B.......rR","...k........RR","..kKm.........","..KKm.........",".KKk..........","WK............","WW............"],{A:'#c9a36a',B:'#8a5a34',k:'#d9b27a',K:'#a8743e',m:'#6f768b',n:'#9aa2b6',y:'#d8d4e6',r:'#ff7a88',R:'#c8283c',W:'#3a3f4c'});
 const FERT_IC=strSprite(["..kkkkk...",".kGGGGGk..",".kGgGGGk..","kGGGGGGGk.","kGgYYGGGk.","kGGYYGGGk.","kGGGGGGGk.",".kkkkkkk.."],{k:'#4a3418',G:'#a8865a',g:'#d0b080',Y:'#5cb84a'});
 const BAIT_IC=strSprite(["...PPP....","..PppPP...",".PP...PP..",".P.....PP.","PP......P.","P.....PPP.","PP...PP...",".PPPPP...."],{P:'#d97a8a',p:'#f0a8b4'});
 
@@ -4668,15 +4750,15 @@ function seedIcon(c){   // 씨앗 봉투: 종이 봉투 + 가운데 작물 그�
   const a=CROP_ART[c.id];x.drawImage(a,Math.round(10-a.width/2),4);
   return seedIconCache[c.id]=addOutline(cv,.65);
 }
-function gearIcon(g){
+function gearIcon(g){   // 시즌2: 장비 아이콘 (내 장비 색 + 빛은 왼쪽 위)
   const col=state.colors[g.part],sh=shadeSet(col);
   const art={
-    boots:["..BBB.....","..BhB.....","..BBB.....","..BBBBBB..","..BBBBBBB.","..ddddddd."],
-    gloves:["...BBBB...","..BhBBBB..","BBBBBBBB..","BhBBBBBB..",".BBBBBBB..","..BBBBBB..","..cccccc.."],
-    scarf:["BBBBBBBBBB","dhBBBBBBBd",".....BB...",".....BB...",".....dB...",".....BB...",".....hh..."],
-    earmuffs:["...cccc...","..c....c..",".c......c.","BB......BB","BhB....BhB","BBB....BBB","dd......dd"]
+    boots:["..fffff.....",".fgffffg....","..ggggggg...","..LBBBBD....","..LwBwBD....","..LBwBBD....","..LwBwBD....","..LBBBBBDD..","..HLBBBBBBD.","..LLBBBBBBBD","..DDDDDDDDDE","..ssssssssss"],
+    gloves:["....LLB.....","...HLBBD....","..LHLBBBD...",".LLLBBBBD...","LBDLBBBBD...","LBDBBBBBD...",".DDLBBBBD...","...LBBBBD...","..ffffffff..","..fgfgfgfg..","..gggggggg.."],
+    scarf:[".HLLLLLLLLB..","HLBBBBBBBBBD.","LBDBBDBBDBBD.",".DDDDDDLLBDD.",".......LBD...",".......HBD...",".......LBD...",".......BBD...",".......LBD...",".......DDE...","......B.B.D.."],
+    earmuffs:["....nnnnnn...","...n......m..","..n........m.",".LLB......LLB","LHLBD....LHLBD","LLBBD....LLBBD","LBBDD....LBBDD",".BDD......BDD"]
   }[g.id];
-  return strSprite(art,{B:sh.base,h:sh.hi,d:sh.dk,c:g.id==='gloves'?sh.dk:'#7a7a8c'});
+  return strSprite(art,{H:sh.hi,L:sh.lt,B:sh.base,D:sh.dk,E:sh.dk2,f:'#f6efe2',g:'#cfc2a8',w:'#f6efe2',s:'#3a2a24',n:'#c9ccd8',m:'#6f768b'});
 }
 /* 가방 칸: 칸 1개 = 물건 1종류(개수는 무제한). 도구(물뿌리개·낚싯대)와 장비는 칸을 안 차지함.
    기본 25칸(5줄), 대장간에서 강화하면 한 줄(5칸)씩 늘어남. 꽉 차면 새 종류는 못 받음 (이미 있는 종류는 계속 받음) */
@@ -6832,7 +6914,7 @@ function tick(){
 }
 
 /* ===== 버튼 아이콘 (도트) ===== */
-const CAN_IC=strSprite(["...hhhh.....","..h....h....",".CCCCCCCC...",".CwCCCCCC..S",".CCCCCCCCSS.",".CCCCCCCCS..",".cCCCCCCc...","..cccccc...."],{h:'#3f6e96',C:'#7fb2d9',w:'#d4ecff',c:'#4f7fa8',S:'#4f7fa8'});
+const CAN_IC=strSprite(["....hhhh......","...h....h.....","..h......h....",".LLLLLLLLB....",".LwLLCCCCcB..t",".LwCCCCCCcBtT.",".LCCCCCCCcSS..",".LCCCCCCCcS...",".CCCCCCCCcc...","..cccccccc....","...dddddd....."],{h:'#3f6e96',L:'#a8d0ee',C:'#7fb2d9',w:'#eaf6ff',c:'#4f7fa8',B:'#5b8cb8',S:'#4f7fa8',t:'#a8d0ee',T:'#3f6e96',d:'#355d84'});
 const ICONS={
   none:strSprite(["....HH.HH...","....HH.HH.HH",".HH.HH.HH.HH",".HH.HHhHHhHH",".HHhHHHHHHHH","..HHHHHHHHHH","..HHHHHHHHH.","...HHHHHHHH.","....HHHHHH..","....cccccc..","....cCcCcC.."],{H:'#ffffff',h:'#d6d2e6',c:'#5aa8ff',C:'#3f86d6'}),
   plant:strSprite(["..K.....K..",".KLK...KLK.",".LLLK.KLLL.","..LLLlLLL..","....lLl....",".....l.....","...ssssss..",".SSSSSSSSS.","SSsSSSSsSSS"],{...LEAF,s:'#a26e3e',S:'#8d5d35'}),
