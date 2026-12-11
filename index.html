@@ -1665,11 +1665,49 @@ function makeBuilding(cfg){   // 마을 가게·바닷가 오두막: 농장 집�
   return house3D({roof,wall:ramp6(cfg.wall),trim:[tr[0],tr[1],tr[3],tr[4]],door:[dr[0],dr[1],dr[3]],shutter:[roof[1],roof[2],roof[3],roof[4]],
     chimney:cfg.chimney?['#a3abbb','#7a8292','#5a6170','#3e4352']:null,awning:cfg.awning||null,icon:cfg.icon,wreath:true,sideWin:true});
 }
-function makeLamp(){
-  const c=mkCanvas(12,34),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  R('#3a3f4c',5,10,2,22);R('#555c6c',5,10,1,22);R('#3a3f4c',3,30,6,3);
-  R('#3a3f4c',2,3,8,8);R('#ffe08a',3,4,6,6);R('#fff6cc',4,5,2,2);R('#ffffff',1,1,10,2);
-  return addOutline(c,.6);
+/* 시즌2 바깥 물건: 입체 도트 (빛은 왼쪽 위, 그늘은 오른쪽·아래) */
+const IRN=['#9aa2b6','#6f768b','#4f5568','#363a49','#23262f'];                               // 쇠 5단계
+const RED4=['#ff7a88','#e8394f','#b8283c','#7e1a2c'];
+const PNK4=['#fff3f7','#ffd6e2','#f4a8bd','#c87a90'];
+const GLD3=['#ffe48a','#d9b04e','#a07a2a'];
+function pR(q){return (col,a,b,w=1,h=1)=>{q.fillStyle=col;q.fillRect(a,b,w,h)}}
+// 상자: 앞면(x,y,w,h) + 윗면 t줄(한 줄 올라갈 때 오른쪽으로 2칸) + 오른쪽 옆면
+function box3(R,x,y,w,h,t,c){
+  for(let k=1;k<=t;k++)R(k===t&&c.topE?c.topE:c.top,x+2*k-1,y-k,w,1);
+  for(let s=0;s<2*t;s++){const a=y-Math.floor(s/2),b=y+h-1-Math.floor((s+1)/2);R(s===2*t-1&&c.sideD?c.sideD:c.side,x+w+s,a,1,b-a+1)}
+  R(c.front,x,y,w,h);if(c.frontE)R(c.frontE,x,y,w,1);if(c.frontD)R(c.frontD,x,y+h-1,w,1);
+}
+// 나무판 한 줄: 위는 밝게, 아래는 그늘, 결은 점점이
+function plankRow(R,x,y,w,h,seed,pal=WDN){
+  R(pal[1],x,y,w,h);R(pal[0],x,y,w,1);if(h>2)R(pal[2],x,y+h-1,w,1);
+  for(let i=x+2;i<x+w-1;i++)if(hash3(i,y,seed)<.12)R(pal[2],i,y+1+((hash3(i,y,seed+1)*(h-2))|0),2,1);
+}
+// 눈 덮개: x~x+w, 윗선 y. 가운데가 볼록하고 끝은 둥글게, 아래는 파란 그늘
+function snowCap(R,x,y,w,seed,depth=2){
+  for(let i=0;i<w;i++){const e=Math.min(i,w-1-i),bump=e<1?0:e<3?1:1+(hash3(x+i,y,seed)<.35?1:0),top=y+depth-bump;
+    for(let j=top;j<=y+depth;j++)R(j===top?(i<w*.55?SNW[0]:SNW[1]):j===y+depth?SNW[3]:(i<w*.6?SNW[1]:SNW[2]),x+i,j)}
+}
+// 공(구) 음영: 빛 방향과 법선으로 SNW 단계 고르기
+function snowBall(R,cx,cy,r){
+  for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const d=(i+.5)*(i+.5)+(j+.5)*(j+.5);if(d>r*r+.3)continue;
+    const nx=(i+.5)/r,ny=(j+.5)/r,nz=Math.sqrt(Math.max(0,1-nx*nx-ny*ny)),l=-nx*.48-ny*.62+nz*.62+(BAYER4[(cy+j)&3][(cx+i)&3]/16-.47)*.18;
+    R(l>.78?SNW[0]:l>.5?SNW[1]:l>.22?SNW[2]:l>-.05?SNW[3]:l>-.3?SNW[4]:SNW[5],cx+i,cy+j)}
+}
+
+function makeLamp(){   // 가로등: 눈 얹은 등갓 + 따뜻한 유리 + 둥근 쇠기둥
+  const c=mkCanvas(12,34),R=pR(c.getContext('2d'));
+  R(IRN[2],3,29,6,4);R(IRN[1],3,29,1,4);R(IRN[3],8,29,1,4);R(IRN[4],3,32,6,1);R(IRN[0],4,29,1,1);   // 받침
+  R(SNW[1],3,28,6,1);R(SNW[0],3,28,3,1);R(SNW[3],8,28,1,1);
+  for(let y=11;y<28;y++){R(IRN[1],5,y);R(IRN[3],6,y)}R(IRN[0],5,12,1,6);                               // 기둥
+  for(const y of [13,25]){R(IRN[2],4,y,4,1);R(IRN[0],4,y);R(IRN[4],7,y)}
+  R(IRN[3],4,11,4,1);R(IRN[2],4,11,1,1);
+  R(IRN[3],2,3,8,1);R(IRN[2],3,2,6,1);R(IRN[1],3,2,2,1);R(IRN[3],5,1,2,1);                             // 등갓
+  R(SNW[0],3,0,4,1);R(SNW[1],7,0,1,1);R(SNW[0],2,1,3,1);R(SNW[1],5,1,3,1);R(SNW[3],8,1,1,1);
+  R(IRN[3],2,4,1,7);R(IRN[4],9,4,1,7);R(IRN[3],2,10,8,1);R(IRN[2],2,10,2,1);                           // 유리 틀
+  const G=['#fffbe8','#fff0b8','#ffd98a','#f2b45e'];
+  for(let j=4;j<10;j++)for(let i=3;i<9;i++){const d=Math.hypot(i-5.2,j-6.4);R(G[d<1.2?0:d<2.3?1:d<3.2?2:3],i,j)}
+  R('#ffffff',3,4);R('#ffffff',3,5);R(IRN[3],6,4,1,6);R('#f6c370',8,4,1,6);
+  return addOutline(c,.55);
 }
 function makeXmasTree(){
   const base=makePine(7),c=mkCanvas(base.width,base.height+6),x=c.getContext('2d');
@@ -1680,33 +1718,221 @@ function makeXmasTree(){
   return c;
 }
 function flipH(src){const c=mkCanvas(src.width,src.height),x=c.getContext('2d');x.translate(src.width,0);x.scale(-1,1);x.drawImage(src,0,0);return c}
-function makeBench(){const c=mkCanvas(2*TILE+2,24),q=c.getContext('2d'),R=(col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
-  R('#3a3f4c',4,12,3,11);R('#3a3f4c',2*TILE-5,12,3,11);R('#3a3f4c',4,20,2*TILE-6,2);   // 쇠 다리
-  R('#7a4a2a',2,2,2*TILE-2,3);R('#9a6238',2,2,2*TILE-2,1);R('#7a4a2a',2,6,2*TILE-2,3);   // 등받이
-  R('#3a3f4c',5,2,2,10);R('#3a3f4c',2*TILE-5,2,2,10);
-  R('#8a5a34',1,11,2*TILE,3);R('#b07a45',1,11,2*TILE,1);R('#8a5a34',1,15,2*TILE,2);   // 앉는 판
-  R('#ffffff',3,1,2*TILE-6,2);R('#ffffff',2,10,10,1);R('#ffffff',20,10,14,1);R('#f4f8ff',38,10,8,1);   // 쌓인 눈
-  return addOutline(c,.6)}
-function makePlanter(){const c=mkCanvas(22,26),q=c.getContext('2d'),R=(col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
-  R('#7a4a2a',2,15,18,10);R('#9a6238',2,15,18,2);R('#5a3820',2,23,18,2);R('#c9a24a',2,19,18,1);
-  for(let j=0;j<12;j++){const w=Math.max(2,12-j);R(j%3?'#2f6e45':'#3f8f5a',11-w/2|0,14-j,w,1)}   // 작은 전나무
-  R('#ffffff',8,4,6,2);R('#ffffff',6,9,4,1);R('#ffffff',12,8,4,1);R('#e8394f',7,11,2,2);R('#e8394f',13,6,2,2);R('#e8394f',10,12,2,2);   // 눈·열매
-  R('#ffffff',2,14,18,2);return addOutline(c,.6)}
-function makeSnowman(){const c=mkCanvas(22,36),q=c.getContext('2d'),ball=(cx,cy,r)=>{for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r){q.fillStyle=(i+j)<-r*.6?'#ffffff':(i+j)>r*.7?'#cfd9e8':'#eef3fa';q.fillRect(cx+i,cy+j,1,1)}};
-  ball(11,28,7);ball(11,17,5);ball(11,9,4);
-  q.fillStyle='#2b2b3a';q.fillRect(9,8,1,1);q.fillRect(13,8,1,1);q.fillRect(11,16,1,1);q.fillRect(11,19,1,1);q.fillRect(11,26,1,1);
-  q.fillStyle='#ff8a1f';q.fillRect(11,10,3,1);q.fillStyle='#e8394f';q.fillRect(7,13,9,2);q.fillRect(13,14,2,4);
-  q.fillStyle='#2a2a3a';q.fillRect(7,4,9,2);q.fillRect(8,0,7,4);q.fillStyle='#c9a24a';q.fillRect(8,3,7,1);
-  q.fillStyle='#6b4428';q.fillRect(3,14,4,1);q.fillRect(2,13,1,1);q.fillRect(16,15,4,1);q.fillRect(20,14,1,1);
-  return addOutline(c,.6)}
-function makeCrates(){const c=mkCanvas(24,30),q=c.getContext('2d'),R=(col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
-  const box=(x,y,w,h)=>{R('#b07a45',x,y,w,h);R('#8a5a32',x,y,w,2);R('#8a5a32',x,y+h-2,w,2);R('#8a5a32',x,y,2,h);R('#8a5a32',x+w-2,y,2,h);for(let i=x+2;i<x+w-2;i+=4)R('#a06a3a',i,y+2,1,h-4)};
-  box(1,14,22,14);box(5,3,14,12);R('#ffffff',5,2,14,2);R('#ffffff',1,13,5,1);R('#ffffff',19,13,4,1);
-  q.drawImage(CROP_ART.pumpkin,8,-1);return addOutline(c,.6)}
-function makeWoodpile(){const c=mkCanvas(30,20),q=c.getContext('2d'),R=(col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
-  const log=(x,y)=>{R('#7a4a2a',x,y,6,6);R('#c98f4e',x+1,y+1,4,4);R('#a8713f',x+2,y+2,2,2)};
-  for(let i=0;i<4;i++)log(2+i*6,12);for(let i=0;i<3;i++)log(5+i*6,6);log(11,0);R('#ffffff',10,0,8,1);R('#ffffff',4,6,4,1);R('#ffffff',22,6,4,1);
-  return addOutline(c,.6)}
+function makeBench(){   // 벤치: 나무 등받이 2줄 + 앉는 판(윗면·앞면) + 무쇠 다리, 눈 덩이
+  const W=2*TILE+2,c=mkCanvas(W,24),R=pR(c.getContext('2d'));
+  for(const a of [5,W-8]){                                                                           // 무쇠 틀
+    R(IRN[2],a,3,2,10);R(IRN[1],a,3,1,10);
+    R(IRN[2],a-2,15,2,7);R(IRN[1],a-2,15,1,7);R(IRN[4],a-2,21,3,1);                                 // 앞다리
+    R(IRN[3],a+3,16,2,5);R(IRN[4],a+3,20,3,1);                                                       // 뒷다리
+    R(IRN[3],a-1,16,5,1);R(IRN[2],a-1,15,1,1)}
+  plankRow(R,2,2,W-4,3,11);plankRow(R,2,6,W-4,3,12);                                                  // 등받이 (판 사이는 비어 있음)
+  for(const a of [5,W-8]){R(IRN[2],a,5,2,1);R(IRN[2],a,9,2,2);R(IRN[1],a,5,1,1);R(IRN[1],a,9,1,2)}
+  R(WDN[0],1,11,W-2,1);R(WDN[1],1,12,W-2,1);R('#dca06a',1,13,W-2,1);                                 // 앉는 판 윗면
+  for(let i=4;i<W-2;i+=7)R(WDN[2],i,12,1,1);
+  R(WDN[2],1,14,W-2,2);R(WDN[3],1,15,W-2,1);R(WDN[4],3,16,W-6,1);                                    // 앞면 + 밑 그늘
+  snowCap(R,3,0,W-7,31,1);                                                                           // 등받이 위 눈
+  snowCap(R,4,9,13,32,2);snowCap(R,24,10,10,33,1);snowCap(R,W-10,10,7,34,1);                         // 앉는 판 위 눈
+  return addOutline(c,.55);
+}
+function makePlanter(){   // 나무 화분 상자(입체) + 눈 얹은 작은 전나무 + 빨간 열매
+  const c=mkCanvas(22,26),R=pR(c.getContext('2d'));
+  box3(R,2,16,15,9,1,{top:WDN[0],front:WDN[1],frontE:WDN[0],frontD:WDN[3],side:WDN[3],sideD:WDN[4]});
+  for(let i=5;i<17;i+=4)R(WDN[2],i,17,1,7);R(GLD3[1],2,19,15,1);R(GLD3[0],2,19,4,1);R(GLD3[2],17,19,2,1);
+  R(WDN[4],2,24,17,1);
+  const tiers=[[15,8],[11,6],[7,4],[4,2]];                                                             // 전나무 층 (아래 y, 반폭)
+  tiers.forEach(([by,hw],t)=>{for(let j=0;j<5;j++){const y=by-j,w=Math.max(1,Math.round(hw*(1-j/5.5)));
+    for(let i=-w;i<w;i++){const sx=10+i,sh=(i+.5)/w;R(GN[sh<-.4?1:sh<.25?2:sh<.7?3:4],sx,y)}}
+    for(let i=-hw+1;i<1;i++)if(hash3(i,t,7)<.75)R(i<-hw/2?SNW[0]:SNW[1],10+i,by-4+Math.round(Math.abs(i)*.4))});
+  R(SNW[0],9,0,2,1);R(SNW[1],9,1,3,1);
+  for(const [a,b] of [[6,13],[13,10],[8,8],[12,14]]){R(RED4[1],a,b,2,2);R(RED4[0],a,b);R(RED4[3],a+1,b+1)}
+  snowCap(R,2,13,17,41,2);R(GN[4],10,15,2,1);
+  return addOutline(c,.55);
+}
+function makeSnowman(){   // 눈사람: 공 3개 음영 + 모자·목도리·당근 코·나뭇가지 팔
+  const c=mkCanvas(22,36),R=pR(c.getContext('2d'));
+  for(let i=0;i<16;i++)R(i<8?SNW[2]:SNW[3],3+i,34);R(SNW[1],5,33,9,1);                                 // 밑에 쌓인 눈
+  snowBall(R,11,27,7);snowBall(R,11,17,5);snowBall(R,11,9,4);
+  for(const [a,b] of [[3,15],[2,14],[1,14],[4,16]])R(WDN[3],a,b);R(WDN[4],2,13);R(WDN[2],3,14);       // 팔
+  for(const [a,b] of [[16,16],[17,15],[18,15],[19,14],[20,13]])R(WDN[3],a,b);R(WDN[4],19,15);R(WDN[2],18,14);
+  for(const [a,b] of [[9,8],[13,8]]){R('#23232f',a,b);R('#5a5a70',a,b-1)}R('#23232f',9,8);           // 눈
+  R('#ff9a3a',11,10,2,1);R('#d96a12',13,10,1,1);R('#ffc07a',11,10,1,1);                                 // 당근 코
+  for(const [a,b] of [[11,17],[11,20],[11,25],[11,28]]){R('#2b2b3a',a,b);R('#6a6a80',a,b-1)}           // 단추
+  R(RED4[1],6,13,11,2);R(RED4[0],6,13,4,1);R(RED4[2],13,14,4,1);R(RED4[3],16,13,1,2);                  // 목도리
+  R(RED4[1],13,15,3,4);R(RED4[2],15,15,1,4);R(RED4[0],13,15,1,2);R('#ffffff',13,18,3,1);R(RED4[3],13,19,3,1);
+  R('#2a2a3a',6,4,11,2);R('#4a4a62',6,4,3,1);R('#16161f',14,5,3,1);                                    // 모자 챙
+  R('#2a2a3a',8,0,7,4);R('#4a4a62',8,0,2,4);R('#16161f',14,0,1,4);R(RED4[1],8,3,7,1);R(RED4[0],8,3,2,1);
+  R(SNW[0],8,0,4,1);R(SNW[1],12,0,2,1);
+  return addOutline(c,.55);
+}
+function makeCrates(){   // 나무 상자 2개(윗면·옆면이 보이는 입체) + 호박
+  const c=mkCanvas(24,30),R=pR(c.getContext('2d'));
+  const crate=(x,y,w,h,t,s)=>{box3(R,x,y,w,h,t,{top:WDN[0],topE:'#f2cc98',front:WDN[1],frontE:WDN[0],frontD:WDN[3],side:WDN[3],sideD:WDN[4]});
+    R(WDN[2],x,y+1,1,h-2);R(WDN[2],x+w-1,y+1,1,h-2);for(let i=x+3;i<x+w-2;i+=4)R(WDN[2],i,y+2,1,h-4);
+    for(let k=0;k<h-3;k++){const i=x+1+Math.round(k*(w-3)/(h-4));R(WDN[0],i,y+1+k);R(WDN[2],i+1,y+1+k)}     // 대각선 받침목
+    R(IRN[2],x+1,y+1);R(IRN[2],x+w-2,y+1);R(IRN[2],x+1,y+h-2);R(IRN[2],x+w-2,y+h-2)};
+  crate(1,16,17,12,2,1);crate(4,7,12,9,2,2);
+  snowCap(R,1,10,4,51,1);snowCap(R,17,11,4,52,1);snowCap(R,16,2,4,53,1);
+  if(typeof CROP_ART!=='undefined'&&CROP_ART.pumpkin)c.getContext('2d').drawImage(CROP_ART.pumpkin,8,-1);
+  return addOutline(c,.55);
+}
+function makeWoodpile(){   // 장작더미: 나이테가 보이는 통나무 끝 + 껍질, 위에 눈
+  const c=mkCanvas(30,20),R=pR(c.getContext('2d'));
+  const log=(cx,cy)=>{for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){const d=Math.hypot(i,j);if(d>3.3)continue;
+      R(d>2.5?(i+j>0?WDN[4]:WDN[3]):d>1.6?WDN[0]:d>.8?'#d9a26a':WDN[1],cx+i,cy+j)}
+    R('#f6d7a8',cx-2,cy-1);R(WDN[2],cx,cy)};
+  for(let i=0;i<4;i++){R(WDN[3],4+i*6,15,5,1);R(WDN[4],4+i*6,18,5,1)}                                   // 맨 아래 줄 뒤로 보이는 껍질
+  for(let i=0;i<4;i++)log(5+i*6,15);for(let i=0;i<3;i++)log(8+i*6,10);log(14,5);
+  R(WDN[2],22,6,5,1);R(WDN[3],21,7,6,1);R(WDN[4],22,8,4,1);                                             // 옆으로 비어져 나온 통나무
+  snowCap(R,11,0,7,61,2);snowCap(R,5,6,5,62,1);snowCap(R,19,6,6,63,1);snowCap(R,2,11,3,64,1);snowCap(R,24,11,4,65,1);
+  return addOutline(c,.55);
+}
+
+function makeStand(){   // 판매대: 주름진 줄무늬 차양 + 나무 매대(입체) + 채소 바구니
+  const c=mkCanvas(32,40),R=pR(c.getContext('2d'));
+  for(const a of [3,26]){R(WDN[2],a,12,3,26);R(WDN[1],a,12,1,26);R(WDN[4],a+2,12,1,26)}               // 기둥
+  for(let i=0;i<30;i++){const st=Math.floor(i/4)%2,red=st===0,u=i%4;                                     // 차양: 줄무늬마다 둥근 주름
+    const col=red?[RED4[0],RED4[1],RED4[1],RED4[2]][u]:['#ffffff','#f3f6fb','#e6edf6','#d3deed'][u];
+    R(col,1+i,4,1,7);R(red?RED4[3]:'#bccbe2',1+i,10,1,1);
+    if(u===1||u===2)R(red?RED4[1]:'#f3f6fb',1+i,11,1,1);if(u===1||u===2)R(red?RED4[2]:'#d3deed',1+i,12,1,1)}
+  R(WDN[3],1,3,30,1);snowCap(R,1,0,30,71,2);
+  box3(R,1,25,28,11,1,{top:WDN[0],front:WDN[1],frontE:WDN[0],frontD:WDN[4],side:WDN[3]});              // 매대
+  for(let i=5;i<28;i+=6)R(WDN[2],i,27,1,8);R(WDN[3],1,30,28,1);
+  for(const [bx,fr] of [[3,['#ff9a3a','#ff8a1f','#d96a12']],[17,[RED4[0],RED4[1],RED4[2]]]]){              // 바구니 2개
+    R(WDN[2],bx,20,11,5);R(WDN[1],bx,20,11,1);R(WDN[3],bx,24,11,1);for(let i=bx+1;i<bx+11;i+=2)R(WDN[3],i,21,1,3);
+    for(const [a,b] of [[1,17],[4,16],[7,17],[2,15],[6,14]]){R(fr[1],bx+a,b,3,3);R(fr[0],bx+a,b);R(fr[2],bx+a+2,b+2)}}
+  R('#3fa34d',6,14,2,1);R('#8fdc9a',13,15,1,1);R('#2f7a3a',8,13,1,1);
+  R('#fff6e0',10,28,12,6);R('#e8dcc0',21,28,1,6);R('#cbb790',10,33,12,1);R('#3a2418',12,30,8,1);R('#3a2418',12,32,6,1);   // 가격표
+  return addOutline(c,.55);
+}
+function makeCellar(){   // 지하실 문: 돌 테두리(돌마다 밝은 면) + 비스듬한 나무 덮개 + 쇠띠, 눈
+  const c=mkCanvas(28,30),R=pR(c.getContext('2d'));
+  const ST=['#c4c7d2','#9c9ea9','#7a7c88','#5c5d69','#41424c'];
+  R(ST[3],1,8,26,21);R(ST[4],1,27,26,2);
+  for(const [a,b,w,h] of [[1,9,6,5],[7,9,7,3],[14,9,6,3],[20,9,7,5],[1,14,4,6],[23,14,4,6],[1,20,5,7],[22,20,5,7],[6,25,8,3],[14,25,8,3]]){
+    R(ST[2],a,b,w-1,h-1);R(ST[1],a,b,w-1,1);R(ST[1],a,b,1,h-1);R(ST[0],a,b);R(ST[3],a+w-2,b+1,1,h-2)}
+  R(WDN[4],5,12,18,14);                                                                              // 덮개 (위가 밝은 비탈)
+  for(let j=13;j<25;j++)for(let i=6;i<22;i++){const t=(j-13)/12;R(j===13?WDN[0]:(i-6)%4===0?WDN[3]:t<.35?WDN[1]:t<.75?'#b3753f':WDN[2],i,j)}
+  for(const y of [15,21]){R(IRN[2],6,y,16,2);R(IRN[0],6,y,16,1);R(IRN[3],21,y,1,2);R('#ffffff',7,y)}
+  R(GLD3[1],13,17,3,3);R(GLD3[0],13,17,1,1);R(GLD3[2],15,19,1,1);
+  snowCap(R,1,5,26,81,2);R(SNW[2],2,9,5,1);R(SNW[2],19,9,6,1);
+  R('#0e0b09',10,0,8,2);R('#3a8fd0',11,1,6,5);R('#9fd0f5',12,2,3,2);R('#ffffff',12,2,1,1);R('#1f5f98',16,3,1,3);R('#0e0b09',13,6,2,2);   // 바다로 가는 표지(물방울)
+  return addOutline(c,.55);
+}
+
+function makeMayoSign(){   // 마을 → 경마요장 표지판: 두툼한 나무 틀 + 분홍 판 + 눈
+  const c=mkCanvas(46,36),x=c.getContext('2d'),R=pR(x);
+  R(WDN[2],21,17,4,18);R(WDN[1],21,17,1,18);R(WDN[4],24,17,1,18);R(SNW[1],19,34,8,1);R(SNW[0],19,34,3,1);
+  box3(R,1,3,42,16,1,{top:WDN[0],front:WDN[2],frontE:WDN[1],frontD:WDN[4],side:WDN[3]});
+  for(let j=5;j<17;j++)for(let i=3;i<41;i++)R(j===5?PNK4[0]:j>14?PNK4[2]:(i>36?PNK4[2]:PNK4[1]),i,j);
+  R('#ffffff',3,5,6,1);R(PNK4[3],3,16,38,1);
+  snowCap(R,1,0,44,91,2);
+  x.fillStyle='#8a3048';x.font='bold 10px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('경마요장',22,11);
+  R('#8a3048',39,21,3,5);R('#8a3048',37,25,7,2);R('#8a3048',38,27,5,1);R('#8a3048',39,28,3,1);R('#c25a78',39,21,1,5);   // 아래 화살표
+  return addOutline(c,.55);
+}
+function makeArch(){   // 경마장 아치 문: 입체 기둥 + 눈 쌓인 가로대 + 고드름 + 발바닥 간판
+  const c=mkCanvas(32,50),R=pR(c.getContext('2d'));
+  for(const a of [3,24]){R(WDN[1],a,10,4,38);R(WDN[0],a,10,1,38);R(WDN[3],a+3,10,1,38);R(WDN[4],a+4,11,1,37);
+    for(let y=14;y<46;y+=6)R(WDN[2],a+1,y,2,1);R(SNW[1],a-1,47,7,1);R(SNW[0],a-1,47,3,1)}
+  box3(R,1,7,28,4,1,{top:WDN[0],front:'#b3753f',frontE:WDN[0],frontD:WDN[3],side:WDN[3]});
+  R(WDN[2],2,4,27,2);R(WDN[1],2,4,27,1);R(WDN[4],29,4,1,2);
+  snowCap(R,1,1,29,101,2);
+  for(const [a,l] of [[5,3],[9,2],[15,4],[22,2],[27,3]]){for(let k=0;k<l;k++)R(k===l-1?SNW[3]:SNW[1],a,11+k);R('#ffffff',a,11)}   // 고드름
+  R(IRN[2],10,12,1,3);R(IRN[2],21,12,1,3);
+  for(let j=15;j<25;j++)for(let i=8;i<24;i++)R(j===15?PNK4[0]:j===24?PNK4[3]:i>21?PNK4[2]:PNK4[1],i,j);
+  for(const [a,b] of [[11,17],[14,16],[17,16],[20,17]]){R('#6b3a2a',a,b,2,2);R('#8a5040',a,b)}R('#6b3a2a',13,20,6,3);R('#8a5040',13,20,6,1);   // 발바닥
+  R(SNW[0],8,14,7,1);R(SNW[1],15,14,3,1);
+  return addOutline(c,.55);
+}
+// 게시판 틀: 지붕(눈) + 두꺼운 나무 테 + 기둥 (안쪽 판은 x3~26, y7~23)
+function boardFrame(R,inner){
+  for(const a of [4,23]){R(WDN[2],a,24,3,15);R(WDN[1],a,24,1,15);R(WDN[4],a+2,24,1,15)}
+  R(SNW[1],2,38,8,1);R(SNW[1],21,38,8,1);R(SNW[0],2,38,3,1);R(SNW[0],21,38,3,1);
+  R(WDN[3],1,5,28,21);R(WDN[1],1,5,27,20);R(WDN[0],1,5,27,1);R(WDN[0],1,5,1,20);R(WDN[4],1,25,28,1);R(WDN[4],28,6,1,19);
+  for(let j=7;j<24;j++)for(let i=3;i<27;i++)R(typeof inner==='function'?inner(i,j):inner,i,j);
+  R(WDN[3],3,7,24,1);R(WDN[3],3,7,1,17);                                                              // 안쪽 그늘 (위·왼쪽 턱)
+  R(WDN[2],0,3,30,2);R(WDN[1],0,3,30,1);R(WDN[4],1,5,28,1);                                           // 지붕 판
+  snowCap(R,0,0,30,111,2);
+  for(const [a,b] of [[2,6],[26,6],[2,23],[26,23]])R(IRN[1],a,b);
+}
+function makeQuestBoard(){   // 임무 게시판: 코르크 판 + 종이 쪽지(그림자) + 압정
+  const c=mkCanvas(30,40),R=pR(c.getContext('2d'));
+  boardFrame(R,(i,j)=>hash3(i,j,121)<.18?'#b47a44':hash3(i,j,122)<.12?'#d9a466':'#c88e52');
+  const note=(a,b,w,h,col,pin)=>{R('rgba(58,40,20,.35)',a+1,b+1,w,h);R(col,a,b,w,h);R('#ffffff',a,b,w,1);R('#d8cfb8',a+w-1,b+1,1,h-1);
+    for(let k=b+2;k<b+h-1;k+=2)R('#c9b48a',a+1,k,w-3-((k*7)%3),1);R(pin,a+w/2-1|0,b,2,1);R('#ffffff',a+w/2-1|0,b,1,1)};
+  note(5,9,8,6,'#fff6dc','#e8394f');note(16,9,8,6,'#f2ead9','#3d7bff');note(9,16,10,7,'#fff6dc','#2fc46b');
+  R(GLD3[1],22,18,3,3);R(GLD3[0],22,18,1,1);R(GLD3[2],24,20,1,1);
+  return addOutline(c,.55);
+}
+function makeFkBoard(){   // 낚시왕 게시판: 물빛 판 + 왕관 쓴 물고기
+  const c=mkCanvas(30,40),x=c.getContext('2d'),R=pR(x);
+  boardFrame(R,(i,j)=>{const t=(j-7)/16+(BAYER4[j&3][i&3]/16-.47)*.2;return t<.25?'#3f7896':t<.6?'#2f5f7a':'#244b62'});
+  for(const [a,b,w] of [[5,20,5],[16,21,6],[8,22,3]])R('#5f9cbc',a,b,w,1);
+  x.drawImage(fishArt('tuna'),6,11);
+  R(GLD3[1],10,7,9,3);R(GLD3[1],10,5,2,2);R(GLD3[1],14,4,2,3);R(GLD3[1],17,5,2,2);R(GLD3[0],10,7,9,1);R(GLD3[0],14,4,1,1);R(GLD3[2],10,9,9,1);R('#fff6cc',11,8,2,1);R(RED4[1],14,8,2,1);
+  return addOutline(c,.55);
+}
+function makeRankBoard(){   // 골드 순위판: 어두운 판 + 금 트로피 + 메달 3개
+  const c=mkCanvas(30,40),R=pR(c.getContext('2d'));
+  boardFrame(R,(i,j)=>{const t=(j-7)/16+(BAYER4[j&3][i&3]/16-.47)*.2;return t<.3?'#3a4860':t<.7?'#2d3a4a':'#232d3b'});
+  R(GLD3[1],11,8,8,5);R(GLD3[0],11,8,3,5);R(GLD3[2],18,8,1,5);R(GLD3[1],13,13,4,3);R(GLD3[2],16,13,1,3);R(GLD3[1],11,16,8,2);R(GLD3[0],11,16,8,1);R(GLD3[2],11,17,8,1);
+  R('#fff6cc',12,9,1,2);R(GLD3[2],9,9,2,3);R(GLD3[2],19,9,2,3);R(GLD3[0],9,9,1,1);
+  for(const [a,cl] of [[6,['#e4e8f0','#c0c6cf','#8e96a4']],[13,['#fff2b0',GLD3[1],GLD3[2]]],[20,['#f0b48a','#d49158','#9a6030']]]){R(cl[1],a,20,4,2);R(cl[0],a,20,2,1);R(cl[2],a+3,21,1,1)}
+  return addOutline(c,.55);
+}
+
+function makeBoat(){   // 바닷가 나룻배: 나무 선체(위 밝게, 물가 쪽 어둡게) + 안쪽 바닥 + 빨간 띠 + 노
+  const c=mkCanvas(2*TILE,18),R=pR(c.getContext('2d'));
+  for(let j=5;j<16;j++){const sh=Math.round(((j-5)/10)**1.6*7),a=2+sh,b=45-sh;                          // 선체
+    for(let i=a;i<=b;i++){const e=i<a+2||i>b-2;R(j===5?WDN[0]:j<8?WDN[1]:j<12?(e?WDN[3]:WDN[2]):WDN[3],i,j)}
+    if(j>8&&j<14)R(WDN[4],b,j)}
+  for(let i=10;i<=37;i++)R(WDN[4],i,15);
+  for(let k=0;k<3;k++)R(WDN[2],6+k*4,9+k,36-k*8,1);                                                   // 판자 이음
+  R(RED4[1],2,5,44,1);R(RED4[0],2,5,16,1);R(RED4[2],34,5,12,1);
+  R(WDN[0],3,3,42,2);R('#f2cc98',3,3,20,1);R(WDN[3],4,4,40,1);                                         // 뱃전 + 안쪽
+  for(const a of [12,35]){R(WDN[1],a,6,2,6);R(WDN[0],a,6,1,6)}
+  R(WDN[2],20,0,2,9);R(WDN[1],20,0,1,9);R('#d8c08a',22,0,10,2);R('#b49866',22,1,10,1);                  // 노
+  snowCap(R,5,0,11,131,2);snowCap(R,27,1,13,132,1);
+  return addOutline(c,.55);
+}
+function makeFishSign(){   // 바닷가 표지판: 판자 + 생선 그림
+  const c=mkCanvas(24,28),x=c.getContext('2d'),R=pR(x);
+  R(WDN[2],11,13,3,14);R(WDN[1],11,13,1,14);R(WDN[4],13,13,1,14);R(SNW[1],9,26,7,1);
+  box3(R,1,2,20,12,1,{top:WDN[0],front:WDN[1],frontE:WDN[0],frontD:WDN[3],side:WDN[3]});
+  R(WDN[2],1,7,20,1);R('#dca06a',2,3,18,1);
+  x.drawImage(fishArt('mackerel'),3,3);
+  snowCap(R,1,0,22,141,1);
+  return addOutline(c,.55);
+}
+function makeRaceCounter(){   // 경마장 접수대: 분홍 판 입체 + 금 장식 + 글자 판 + 마요 인형
+  const CW=3*TILE+2,T=14,c=mkCanvas(CW,30+T),x=c.getContext('2d'),R=pR(x);
+  box3(R,1,8+T,CW-6,20,2,{top:PNK4[0],topE:'#ffffff',front:'#c97b8f',frontE:'#e8a0b0',frontD:'#8a4a5e',side:'#a8596f',sideD:'#7e3c50'});
+  for(let i=4;i<CW-10;i+=24){R('#e8a0b0',i,11+T,20,14);R('#f6c2cf',i,11+T,20,1);R('#f6c2cf',i,11+T,1,14);R('#b06a7e',i+19,12+T,1,13);R('#b06a7e',i+1,24+T,19,1)}
+  R(GLD3[1],1,26+T,CW-6,2);R(GLD3[0],1,26+T,CW-6,1);
+  snowCap(R,2,3+T,20,151,1);snowCap(R,CW-24,3+T,16,152,1);
+  R('#ffe6ef',30,T-2,14,5);R('#fff6f9',30,T-2,14,1);R('#c07a8a',30,T+2,14,1);R(WDN[3],31,T+3,1,2);R(WDN[3],42,T+3,1,2);
+  x.fillStyle='#8a3048';x.font='bold 6px sans-serif';x.textAlign='center';x.fillText('접수',37,T+1);
+  x.drawImage(mayoImg('r',0),5,T-10);x.drawImage(mayoImg('b',0),CW-25,T-10);
+  return addOutline(c,.55);
+}
+function makeRaceBoard(){   // 경주판: 어두운 판 + 금 테 + 마요 색 막대
+  const c=mkCanvas(2*TILE,40),R=pR(c.getContext('2d'));
+  for(const a of [6,2*TILE-9]){R(WDN[2],a,24,3,16);R(WDN[1],a,24,1,16);R(WDN[4],a+2,24,1,16);R(SNW[1],a-2,39,7,1)}
+  box3(R,1,3,2*TILE-4,22,1,{top:GLD3[0],front:'#2a3040',side:'#1c2130'});
+  for(let j=5;j<23;j++)for(let i=3;i<2*TILE-5;i++)R((j-5)/18+(BAYER4[j&3][i&3]/16-.47)*.2<.3?'#343c50':'#2a3040',i,j);
+  R(GLD3[1],1,3,2*TILE-4,1);R(GLD3[1],1,3,1,22);R(GLD3[2],1,24,2*TILE-4,1);R(GLD3[2],2*TILE-4,4,1,21);
+  MAYO.forEach((m,i)=>{R(m.col,5,6+i*4,4,3);R(m.lt||m.col,5,6+i*4,2,1);R('#9aa2b6',11,7+i*4,Math.round(30*(1-i*.15)),1);R('#5a6278',11,8+i*4,Math.round(30*(1-i*.15)),1)});
+  snowCap(R,1,0,2*TILE-2,161,2);
+  return addOutline(c,.55);
+}
+function makeRacePost(){   // 경마장 안내판: 분홍 판 + 노랑 마요
+  const c=mkCanvas(24,28),x=c.getContext('2d'),R=pR(x);
+  R(WDN[2],11,13,3,14);R(WDN[1],11,13,1,14);R(WDN[4],13,13,1,14);R(SNW[1],9,26,7,1);
+  box3(R,1,2,20,12,1,{top:PNK4[0],front:PNK4[1],frontE:'#ffffff',frontD:PNK4[3],side:PNK4[3]});
+  R(PNK4[2],1,12,20,1);snowCap(R,1,0,22,171,1);
+  x.drawImage(mayoImg('y',0),3,1);
+  return addOutline(c,.55);
+}
 function buildVillageScene(){
   const objs=[],add=(base,X,img,dx,dy)=>objs.push({base,x:X,draw:c=>c.drawImage(img,dx,dy)});
   const ICO={shop:ICONS.harvest,
@@ -1756,22 +1982,7 @@ function buildVillageScene(){
 /* ===== 가구 그림 ===== */
 const FURN_IMG=(()=>{const memo={},mk=(k,f)=>()=>memo[k]||(memo[k]=f());const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   return {
-  stand:mk('stand',()=>{const cv=mkCanvas(32,40),q=cv.getContext('2d');   // 판매대: 줄무늬 차양 + 나무 매대 + 채소 상자
-    R2(q,'#6b4428',3,12,3,28);R2(q,'#6b4428',26,12,3,28);
-    for(let i=0;i<8;i++)R2(q,i%2?'#ffffff':'#e8394f',i*4,4,4,8);R2(q,'#c02a3c',0,11,32,2);for(let i=0;i<8;i++)R2(q,i%2?'#ffffff':'#e8394f',i*4+1,13,2,2);
-    R2(q,'#8a5a34',1,24,30,12);R2(q,'#a8713f',1,24,30,2);R2(q,'#5a3a20',1,35,30,2);for(let i=4;i<30;i+=7)R2(q,'#6b4428',i,27,1,8);
-    R2(q,'#a8713f',4,18,10,6);R2(q,'#a8713f',18,18,10,6);
-    for(const [a,b,c] of [[5,16,'#ff8a1f'],[8,15,'#ff8a1f'],[11,16,'#3fa34d'],[19,16,'#e8394f'],[22,15,'#e8394f'],[25,16,'#c9a24a']])R2(q,c,a,b,3,3);
-    R2(q,'#fff3d6',10,28,12,6);R2(q,'#3a2418',12,30,8,1);R2(q,'#3a2418',12,32,6,1);   // 가격표
-    return addOutline(cv,.6)}),
-  cellar:mk('cellar',()=>{const cv=mkCanvas(28,30),q=cv.getContext('2d');   // 지하실: 돌 테두리 + 나무 덮개 문 + 눈
-    R2(q,'#5c5d69',1,8,26,21);R2(q,'#7a7c88',2,9,24,2);R2(q,'#41424c',1,26,26,3);for(const [a,b] of [[3,12],[21,14],[4,22],[22,22]])R2(q,'#8c8e99',a,b,3,2);
-    R2(q,'#3d2414',5,11,18,15);R2(q,'#83552f',6,12,16,13);for(let i=0;i<4;i++)R2(q,'#5f3b20',6+i*4,12,1,13);R2(q,'#a87240',6,12,16,1);
-    R2(q,'#3a3f48',6,15,16,2);R2(q,'#3a3f48',6,21,16,2);R2(q,'#b9c2cf',7,15,2,1);R2(q,'#b9c2cf',7,21,2,1);   // 쇠띠
-    R2(q,'#c9a24a',13,17,3,3);R2(q,'#fff2b0',13,17,1,1);   // 손잡이
-    R2(q,'#f6f9fd',1,6,26,3);R2(q,'#dfe7f2',2,9,8,1);R2(q,'#dfe7f2',18,9,7,1);   // 눈
-    R2(q,'#0e0b09',10,0,8,2);R2(q,'#3a8fd0',11,1,6,5);R2(q,'#9fd0f5',12,2,3,2);R2(q,'#0e0b09',13,6,2,2);   // 바다로 가는 표지(물방울)
-    return addOutline(cv,.6)}),
+  stand:mk('stand',makeStand),cellar:mk('cellar',makeCellar),
   fridge:mk('fridge',()=>{const cv=mkCanvas(TILE-2,46),q=cv.getContext('2d');   // 크림색 레트로 냉장고
     R2(q,'#cfd8e6',1,1,TILE-4,44);R2(q,'#f4f7fb',2,2,TILE-7,42);R2(q,'#e2e8f2',TILE-6,2,2,42);R2(q,'#9fb0c8',1,16,TILE-4,1);R2(q,'#b8c6da',2,17,TILE-7,1);
     R2(q,'#8a98b0',TILE-9,6,2,7);R2(q,'#8a98b0',TILE-9,21,2,12);R2(q,'#ffffff',3,3,2,10);R2(q,'#ffffff',3,19,2,18);
@@ -3091,8 +3302,7 @@ function buildBeachScene(){
   add(4*TILE,3*TILE,hut,3*TILE-8,4*TILE-104);
   x.fillStyle='rgba(70,90,140,.2)';x.fillRect(3*TILE+2,4*TILE,70,3);for(let j=0;j<10;j++)x.fillRect(6*TILE-8+j,4*TILE-6-Math.floor(j/2),6,8);   // 오두막 그림자
   const rock=makeBoulder(22,16,5);
-  const boat=(()=>{const cv=mkCanvas(2*TILE,18),q=cv.getContext('2d');R2(q,'#7a4a2a',4,6,40,8);R2(q,'#9a6238',2,4,44,3);R2(q,'#5a3a20',8,13,32,3);R2(q,'#e8394f',2,4,44,1);R2(q,'#c98f4e',10,7,2,6);R2(q,'#c98f4e',36,7,2,6);R2(q,'#ffffff',6,3,12,1);R2(q,'#ffffff',26,3,14,1);R2(q,'#8a5a34',20,0,2,8);R2(q,'#c9a878',22,0,10,2);return addOutline(cv,.6)})();
-  const sign=(()=>{const cv=mkCanvas(24,28),q=cv.getContext('2d');R2(q,'#5a3a24',11,12,3,15);R2(q,'#9a6a40',1,1,22,13);R2(q,'#b07a48',1,1,22,2);R2(q,'#5a3a24',1,13,22,1);q.drawImage(fishArt('mackerel'),3,2);R2(q,'#ffffff',2,0,20,1);return addOutline(cv,.6)})();
+  const boat=makeBoat(),sign=makeFishSign();   // 시즌2: 입체 도트
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],base=(ty+1)*TILE,X=tx*TILE;
     if(ch==='T'){const tr=TREES[Math.floor(hash3(tx,ty,64)*2)];add(base,X,tr.img,X+12-tr.ax,base-tr.ay)}
     if(ch==='r'){add(base,X,rock,X+1,base-17);shadowEll(x,X+14,base-3,10,2)}
@@ -3763,23 +3973,7 @@ function makeMayoMom(){
   ],{H:'#6b3a2a',F:'#f6d2b0',e:'#2b2230',p:'#ff9db4',m:'#c0504a',A:'#ff9db4',W:'#ffffff',D:'#6b3a2a',L:'#5a4a6a',b:'#3a2a30'});
 }
 let _momImg=null;const MOM_IMG=()=>_momImg||(_momImg=makeMayoMom());
-function makeMayoSign(){   // 마을 → 경마요장 표지판
-  const c=mkCanvas(46,36),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  R('#5a3a24',21,16,4,20);R('#7a5434',21,16,1,20);
-  R('#c07a8a',1,2,44,17);R('#ffe6ef',2,3,42,15);R('#ff9db4',2,3,42,2);R('#ffffff',1,0,44,3);
-  x.fillStyle='#8a3048';x.font='bold 10px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('경마요장',23,12);
-  R('#8a3048',41,20,3,5);R('#8a3048',39,24,7,2);R('#8a3048',40,26,5,1);R('#8a3048',41,27,3,1);   // 아래 화살표
-  return addOutline(c,.65);
-}
-function makeArch(){
-  const c=mkCanvas(32,50),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  for(const a of [3,24]){R('#8a5a32',a,10,5,38);R('#a8713f',a,10,1,38);R('#664024',a+4,10,1,38)}
-  R('#7a4a2a',1,3,30,4);R('#ffffff',1,1,30,3);R('#a8713f',0,7,32,5);R('#cf9558',0,7,32,1);
-  R('#6b6b6b',10,12,1,3);R('#6b6b6b',21,12,1,3);R('#ffe6ef',8,15,16,10);R('#ff9db4',8,15,16,1);R('#c07a8a',8,24,16,1);
-  for(const [a,b] of [[11,17],[14,16],[17,16],[20,17]])R('#6b3a2a',a,b,2,2);R('#6b3a2a',13,20,6,3);   // 발바닥
-  return addOutline(c,.65);
-}
-
+// 경마요장 표지판·아치 문은 위쪽 "시즌2 바깥 물건"에서 그림
 /* ----- 경마장 지도 -----  N 마을로, Y 마요맘, C 접수대, M 경주판, u 안내판, # 울타리, L 경주로, h 벤치, y 화분, o 눈사람 */
 const TRACK_MAP=[
   "TTTTTTTTTNTTTTTTTTTT",
@@ -3825,12 +4019,7 @@ function buildTrackScene(){
     for(let px=TILE;px<19*TILE;px++){P('#ffffff',px,y+8,1,1);P('#eef3fa',px,y+9,1,1);P('#bccbe2',px,y+10,1,1);P('#ffffff',px,y+15,1,1);P('#d3deed',px,y+16,1,1);P('#9fb0d0',px,y+17,1,1)}
     for(let px=TILE+2;px<19*TILE;px+=12){P('#9a6039',px,y+5,3,15);P('#c98a52',px,y+5,1,15);P('#6d4029',px+2,y+5,1,15);P('#ffffff',px,y+3,3,2);P('#bccbe2',px+3,y+5,1,14)}}
   const objs=[],add=(base,X,im,dx,dy)=>objs.push({base,x:X,draw:cx=>cx.drawImage(im,dx,dy)}),R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
-  const counter=(()=>{const CW=3*TILE+2,T=14,cv=mkCanvas(CW,30+T),q=cv.getContext('2d');R2(q,'#c07a8a',1,8+T,CW-2,20);for(let i=4;i<CW-6;i+=24)R2(q,'#e8a0b0',i,11+T,20,14);R2(q,'#fff3f6',0,3+T,CW,6);R2(q,'#ff9db4',0,3+T,CW,1);R2(q,'#c9a24a',1,27+T,CW-2,2);
-    R2(q,'#ffe6ef',30,T-2,14,5);R2(q,'#c07a8a',30,T+2,14,1);q.fillStyle='#8a3048';q.font='bold 6px sans-serif';q.textAlign='center';q.fillText('접수',37,T+1);
-    q.drawImage(mayoImg('r',0),5,T-10);q.drawImage(mayoImg('b',0),CW-23,T-10);return addOutline(cv,.6)})();
-  const board=(()=>{const cv=mkCanvas(2*TILE,40),q=cv.getContext('2d');R2(q,'#5a3a24',6,22,3,18);R2(q,'#5a3a24',2*TILE-9,22,3,18);R2(q,'#2a3040',1,1,2*TILE-2,24);R2(q,'#c9a24a',1,1,2*TILE-2,2);
-    MAYO.forEach((m,i)=>{R2(q,m.col,5,5+i*4,4,3);R2(q,'#8a909c',11,6+i*4,30*(1-i*.15),1)});R2(q,'#ffffff',0,0,2*TILE,1);return addOutline(cv,.6)})();
-  const sign=(()=>{const cv=mkCanvas(24,28),q=cv.getContext('2d');R2(q,'#5a3a24',11,12,3,15);R2(q,'#ffe6ef',1,1,22,13);R2(q,'#ff9db4',1,1,22,2);q.drawImage(mayoImg('y',0),3,1);return addOutline(cv,.6)})();
+  const counter=makeRaceCounter(),board=makeRaceBoard(),sign=makeRacePost();   // 시즌2: 입체 도트
   const BENCH=makeBench(),PLANTER=makePlanter(),SNOWMAN=makeSnowman(),TLAMP=makeLamp();
   add(3*TILE,3*TILE,counter,3*TILE-1,3*TILE-42);
   add(3*TILE,13*TILE,board,13*TILE,3*TILE-40);
@@ -5449,33 +5638,7 @@ function drawBang(cx,mx,bottom){   // 할 일 있음 표시: 통통 튀는 빨�
   cx.fillStyle='#ff7a7f';cx.fillRect(x+1,y+1,6,1);cx.fillRect(x+1,y+2,1,2);
   cx.fillStyle='#fff';cx.fillRect(x+4,y+3,1,5);cx.fillRect(x+4,y+9,1,1);
 }
-function makeQuestBoard(){   // 임무 게시판: 나무 게시판 + 종이 쪽지 + 압정
-  const c=mkCanvas(30,40),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  R('#6b4428',4,22,3,16);R('#6b4428',23,22,3,16);
-  R('#7a4a2a',1,5,28,21);R('#a8723e',3,7,24,17);R('#8a5a32',3,15,24,1);R('#f6f9fd',0,3,30,3);
-  R('#fff6dc',5,8,8,6);R('#c9b48a',6,10,6,1);R('#c9b48a',6,12,5,1);R('#e8394f',8,8,2,1);
-  R('#f2ead9',16,9,8,5);R('#c9b48a',17,11,6,1);R('#3d7bff',19,9,2,1);
-  R('#fff6dc',9,16,10,7);R('#c9b48a',10,18,8,1);R('#c9b48a',10,20,6,1);R('#2fc46b',13,16,2,1);
-  R('#ffd84d',23,17,3,3);R('#fff6cc',23,17,1,1);
-  return addOutline(c,.6);
-}
-function makeFkBoard(){   // 낚시왕 게시판: 나무 판 + 왕관 쓴 물고기
-  const c=mkCanvas(30,40),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  R('#6b4428',4,22,3,16);R('#6b4428',23,22,3,16);
-  R('#5a3820',1,4,28,22);R('#2f5f7a',3,6,24,18);R('#ffffff',0,2,30,3);
-  x.drawImage(fishArt('tuna'),6,11);
-  R('#ffd84d',10,7,9,3);R('#ffd84d',10,5,2,2);R('#ffd84d',14,4,2,3);R('#ffd84d',17,5,2,2);R('#fff6cc',11,8,2,1);R('#e0394f',14,8,2,1);
-  R('#ffffff',5,22,20,1);
-  return addOutline(c,.6);
-}
-function makeRankBoard(){
-  const c=mkCanvas(30,40),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  R('#6b4428',4,22,3,16);R('#6b4428',23,22,3,16);
-  R('#5a3820',1,4,28,22);R('#2d3a4a',3,6,24,18);R('#ffffff',0,2,30,3);
-  R('#ffd84d',11,8,8,5);R('#ffd84d',13,13,4,3);R('#ffd84d',11,16,8,2);R('#fff6cc',12,9,2,2);R('#c99a22',9,9,2,3);R('#c99a22',19,9,2,3);
-  R('#c0c6cf',6,20,4,2);R('#d49158',20,20,4,2);R('#f2ead9',13,20,4,2);
-  return addOutline(c,.6);
-}
+// 임무·낚시왕·순위 게시판은 위쪽 "시즌2 바깥 물건"에서 그림
 
 /* ===== 일요일: 마을 입구 안내원 (오리지널) ===== */
 function makeSunday(){   // 민트색 DK 유니폼
