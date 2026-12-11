@@ -1356,18 +1356,19 @@ function makeGate(){
   R('#5a3820',11,19,8,1);[[17,17],[18,18],[19,19],[18,20],[17,21]].forEach(([a,b])=>R('#5a3820',a,b,1,1));
   return addOutline(c,.65);
 }
-function makeHouse(){   // 시즌2: 3/4 시점 입체 농장 집 (빛은 왼쪽 위, 오른쪽 옆벽은 그늘)
+function house3D(cfg){   // 시즌2: 3/4 시점 입체 건물 (농장 집·마을 가게·바닷가 오두막 공용). 빛은 왼쪽 위, 오른쪽 옆벽은 그늘
   const W=92,H=110,c=mkCanvas(W,H),x=c.getContext('2d');
   const buf=new Array(W*H).fill(null),put=(u,v,col)=>{u|=0;v|=0;if(col&&u>=0&&v>=0&&u<W&&v<H)buf[v*W+u]=col};
   // 색 단계 (어두운 쪽은 보라·파랑으로, 밝은 쪽은 노랑으로 살짝 돌림)
-  const RF=['#f4a07a','#e06a4a','#c44c3a','#a03733','#762737','#4d1b33'];          // 기와
+  const RF=cfg.roof;                                                                // 기와 6단계
   const SN=['#ffffff','#eef3fb','#d8e2f1','#b7c4df','#93a1c7'];                     // 눈
-  const CR=['#fff4d8','#f1dfb4','#dec596','#bfa27c','#957d6f','#6c5a6c'];          // 벽(크림)
+  const CR=cfg.wall;                                                                // 벽 6단계
+  const TR=cfg.trim,DR=cfg.door;                                                    // 모서리 기둥 4단계, 문 판자 3단계
   const WD=['#d29455','#ad6c3c','#8a5231','#633a29','#40261f'];                     // 나무
   const ST=['#d2d6de','#aeb4c0','#8d92a4','#6a6e85','#4c4d66'];                     // 돌
   const LT=['#fff7cf','#ffdf86','#f7b955','#dc8f3f'];                               // 창 불빛
-  const TL=['#6fb2ab','#4b8c89','#33666d','#24474f'];                               // 청록 덧문
-  const BR=['#d48469','#b2604c','#894544','#5f2f3b'];                               // 굴뚝 벽돌
+  const TL=cfg.shutter;                                                              // 덧문 4단계
+  const BR=cfg.chimney;                                                             // 굴뚝 4단계 (없으면 굴뚝 없음)
   // 3D → 화면: x(가로) d(깊이, 뒤로) h(높이)
   const P=(X,D,Hh)=>[8+X+D,104-Hh-D*.5];
   // 평행사변형 면: O + a*A + b*B. ok(a,b)로 모양을 깎고, sh(a,b,u,v)가 색을 정함
@@ -1399,7 +1400,7 @@ function makeHouse(){   // 시즌2: 3/4 시점 입체 농장 집 (빛은 왼쪽 
   // 3) 오른쪽 옆벽 (그늘) + 작은 창
   face([WX,0,FH],[0,WD_,0],[0,0,WH-FH],(a,b,u,v)=>{
     const d=a*WD_,hh=FH+b*(WH-FH);
-    if(d>=3&&d<8&&hh>=17&&hh<30){                                  // 옆 창 (비스듬)
+    if(cfg.sideWin&&d>=3&&d<8&&hh>=17&&hh<30){                                  // 옆 창 (비스듬)
       if(d<4||d>=7||hh<18||hh>=29)return WD[4];
       if(Math.abs(d-5.5)<.5||Math.abs(hh-23.5)<.5)return WD[4];
       return hh>26?LT[2]:LT[3];
@@ -1411,8 +1412,8 @@ function makeHouse(){   // 시즌2: 3/4 시점 입체 농장 집 (빛은 왼쪽 
   // 4) 앞 벽 (크림색 판자) + 기초돌
   face([0,0,FH],[WX,0,0],[0,0,WH-FH],(a,b)=>{
     const X=a*WX,hh=FH+b*(WH-FH);
-    if(X<2)return X<1?WD[1]:WD[2];                                 // 모서리 기둥
-    if(X>=WX-2)return X>=WX-1?WD[4]:WD[3];
+    if(X<2)return X<1?TR[0]:TR[1];                                 // 모서리 기둥
+    if(X>=WX-2)return X>=WX-1?TR[3]:TR[2];
     const r=Math.floor(hh-FH)%4;
     let col=r===3?CR[0]:r===0?CR[3]:CR[1];
     if(r!==0&&r!==3&&N(X/7,(hh-FH)/4,3)<.18)col=CR[2];             // 판자 결
@@ -1449,6 +1450,7 @@ function makeHouse(){   // 시즌2: 3/4 시점 입체 농장 집 (빛은 왼쪽 
   {const [u0,v0]=P(-OV,RD,RH);for(let u=Math.round(u0)-1;u<=u0+WX+2*OV+1;u++){const t=2+(N(u>>2,0,13)<.5?1:0);
     for(let k=1;k<=t;k++)put(u,Math.floor(v0)-k,k===t?SN[2]:(u<u0+8?SN[0]:SN[1]));
     if(u>u0+WX+2*OV-2)for(let k=1;k<=t;k++)put(u,Math.floor(v0)-k,SN[3])}}
+  if(BR){
   // 7) 굴뚝 (앞 지붕면에 박힘)
   const CX0=44,CX1=53,CD0=1,CD1=5,CT=82;
   face([CX0,CD0,slopeH(CD0)],[CX1-CX0,0,0],[0,0,CT-slopeH(CD0)],(a,b)=>{const hh=b*(CT-slopeH(CD0)),r=Math.floor(hh)%3,X=a*(CX1-CX0);
@@ -1458,16 +1460,18 @@ function makeHouse(){   // 시즌2: 3/4 시점 입체 농장 집 (빛은 왼쪽 
   face([CX0-1,CD0-1,CT],[CX1-CX0+2,0,0],[0,CD1-CD0+2,0],(a,b)=>a>.85?SN[2]:SN[0]);   // 굴뚝 위 눈
   {const [u,v]=P(CX0-1,CD0-1,CT);for(let i=0;i<CX1-CX0+4;i++){put(u+i,v,i<3?SN[0]:SN[1]);if(i>1&&i<CX1-CX0+1&&N(i,1,77)<.5)put(u+i,v-1,SN[1])}
     for(let i=0;i<CX1-CX0+2;i++)put(u+i,v+1,SN[3])}
+  }
   // 8) 처마 끝 눈 덮개 + 고드름
   {const [u0,v0]=P(-OV,-OV,EH);for(let u=Math.round(u0)-1;u<=u0+WX+2*OV;u++){
       const bump=N(u>>2,2,5)<.5?0:1;put(u,Math.floor(v0)-1-bump,SN[0]);put(u,Math.floor(v0)-bump,SN[1]);if(!bump)put(u,Math.floor(v0)+1,SN[2]);
       if(u>u0+WX)put(u,Math.floor(v0)-bump,SN[2]);}
     for(let u=Math.round(u0)+3;u<u0+WX+2*OV-2;u+=3+(N(u,9,3)<.4?1:0)){const L=1+Math.floor(N(u,1,2)*4);for(let k=0;k<L;k++)put(u,Math.floor(v0)+2+k,k===0?SN[1]:k===L-1?'#bfe0ff':'#dcefff')}}
   // 9) 창문 2개 (오목하게 파인 창틀 + 따뜻한 불빛 + 청록 덧문 + 눈 쌓인 창턱)
-  const win=(X0)=>{const X1=X0+13,H0=14,H1=30;
+  const win=(X0,sign)=>{const X1=X0+13,H0=14,H1=30;
     face([X0-4,0,H0],[4,0,0],[0,0,H1-H0],(a,b)=>{const hh=b*(H1-H0);return a<.25?TL[0]:(Math.floor(hh)%3===0?TL[2]:TL[1])});        // 왼쪽 덧문
     face([X1,0,H0],[4,0,0],[0,0,H1-H0],(a,b)=>{const hh=b*(H1-H0);return a>.75?TL[3]:(Math.floor(hh)%3===0?TL[3]:TL[2])});         // 오른쪽 덧문
     face([X0,0,H0],[X1-X0,0,0],[0,0,H1-H0],(a,b)=>{const X=a*(X1-X0),hh=b*(H1-H0);
+      if(sign){if(X<1||X>=X1-X0-1||hh<1||hh>=H1-H0-1)return WD[3];if(hh>=H1-H0-2||X<2)return '#d8c49c';return X>X1-X0-3||hh<2.5?'#e6d4ae':'#f3e6c8'}   // 간판 판
       if(X<1||X>=X1-X0-1||hh<1||hh>=H1-H0-1)return WD[3];                                          // 창틀
       if(hh>=H1-H0-3||X<2)return WD[4];                                                            // 안쪽 그늘(위·왼쪽)
       if(Math.abs(X-(X1-X0)/2)<.6||Math.abs(hh-8.5)<.6)return WD[3];                               // 창살
@@ -1477,7 +1481,7 @@ function makeHouse(){   // 시즌2: 3/4 시점 입체 농장 집 (빛은 왼쪽 
     const [su,sv]=P(X0-1,0,H0);for(let i=0;i<X1-X0+2;i++){put(su+i,sv,WD[1]);put(su+i,sv+1,WD[3]);put(su+i,sv-1,i<4?SN[0]:SN[1]);if(N(i,X0,4)<.4)put(su+i,sv-2,SN[0])}   // 창턱 + 눈
     put(su+2,sv+2,'#dcefff');put(su+X1-X0-2,sv+2,'#dcefff');
   };
-  win(7);win(44);
+  win(7,!!cfg.icon);win(44,false);
   // 10) 문 (문틀 + 판자 문 + 작은 창 + 화환 + 손잡이)
   const DX0=26,DX1=40,DH=26;
   face([DX0-1,0,FH],[DX1-DX0+2,0,0],[0,0,DH-FH+1],(a,b)=>{const X=a*(DX1-DX0+2),hh=FH+b*(DH-FH+1);
@@ -1485,9 +1489,14 @@ function makeHouse(){   // 시즌2: 3/4 시점 입체 농장 집 (빛은 왼쪽 
     const ix=X-1;if(ix<1||hh>=DH-1)return '#2c2230';                                               // 안쪽 깊이 그림자
     if(hh>=DH-8&&hh<DH-3&&ix>=4&&ix<10)return(ix<5||hh>=DH-4)?WD[4]:(hh>DH-6?LT[0]:LT[1]);         // 문 창
     if(ix>=9.5&&ix<11&&hh>=13&&hh<15)return ix<10.3?'#fff2a8':'#e0a93a';                            // 손잡이
-    const pl=Math.floor(ix)%4;return pl===0?WD[3]:pl===1?WD[1]:WD[2]});
-  {const [cu,cv]=P(DX0+7,0,15);for(let t=0;t<24;t++){const ang=t/24*Math.PI*2,u=cu+Math.cos(ang)*3.6,v=cv+Math.sin(ang)*3.6;put(u,v,ang>3.4&&ang<5.6?'#6fae5c':'#3e7a45');put(u,v+1,'#2a5039')}
+    const pl=Math.floor(ix)%4;return pl===0?DR[2]:pl===1?DR[0]:DR[1]});
+  if(cfg.wreath){const [cu,cv]=P(DX0+7,0,15);for(let t=0;t<24;t++){const ang=t/24*Math.PI*2,u=cu+Math.cos(ang)*3.6,v=cv+Math.sin(ang)*3.6;put(u,v,ang>3.4&&ang<5.6?'#6fae5c':'#3e7a45');put(u,v+1,'#2a5039')}
     put(cu-1,cv+3,'#e5484d');put(cu,cv+3,'#e5484d');put(cu-1,cv+4,'#a72b3d');put(cu+1,cv+4,'#a72b3d');put(cu+2,cv-3,'#e5484d');put(cu-3,cv-1,'#e5484d')}
+  // 10-1) 줄무늬 차양 (가게): 벽에서 앞으로 비스듬히
+  if(cfg.awning){const AW=cfg.awning,AWd=mix(AW,'#2a1d48',.35),WT='#f6f1ea',WTd='#c9c3d6';
+    face([2,-5,31],[WX-4,0,0],[0,5,5],(a,b)=>{const X=a*(WX-4),st=Math.floor(X/5)%2;if(b>.82)return SN[1];return st?(b<.25?WTd:WT):(b<.25?AWd:AW)});
+    face([2,-5,31],[WX-4,0,0],[0,0,-2.5],(a,b,u)=>{const X=a*(WX-4),st=Math.floor(X/5)%2,sc=(X%5);if(b>.6&&(sc<1||sc>=4))return null;return st?WTd:AWd});
+    face([WX-2,-5,31],[0,5,5],[0,0,-2.5],()=>AWd)}
   // 11) 디딤돌 (문 앞, 땅 위)
   face([DX0-3,-4,1],[DX1-DX0+6,0,0],[0,4,0],(a,b)=>b<.3?ST[1]:ST[0]);
   face([DX0-3,-4,0],[DX1-DX0+6,0,0],[0,0,1],(a,b)=>ST[3]);
@@ -1496,7 +1505,15 @@ function makeHouse(){   // 시즌2: 3/4 시점 입체 농장 집 (빛은 왼쪽 
   for(let D=0;D<WD_;D++){const [u,v]=P(WX,D,0);const hgt=1+Math.floor(N(D,4,8)*2);for(let k=0;k<hgt;k++)put(u+(D%2),v-1-k,SN[3])}
   // 버퍼 → 캔버스
   for(let v=0;v<H;v++)for(let u=0;u<W;u++){const col=buf[v*W+u];if(col){x.fillStyle=col;x.fillRect(u,v,1,1)}}
+  if(cfg.icon){const [iu,iv]=P(7+6.5,0,22);x.drawImage(cfg.icon,Math.round(iu-cfg.icon.width/2),Math.round(iv-cfg.icon.height/2))}   // 간판 그림
   return addOutline(c,.65);
+}
+// 색 하나로 6단계 만들기 (밝은 쪽은 노랑, 어두운 쪽은 보라로 살짝 돌림)
+const ramp6=b=>[mix(b,'#fff8e0',.45),b,mix(b,'#5a3c6a',.14),mix(b,'#4a3466',.32),mix(b,'#2e2148',.5),mix(b,'#1e1630',.66)];
+function makeHouse(){   // 농장 집
+  const WD=['#d29455','#ad6c3c','#8a5231','#633a29','#40261f'];
+  return house3D({roof:['#f4a07a','#e06a4a','#c44c3a','#a03733','#762737','#4d1b33'],wall:['#fff4d8','#f1dfb4','#dec596','#bfa27c','#957d6f','#6c5a6c'],
+    trim:[WD[1],WD[2],WD[3],WD[4]],door:[WD[1],WD[2],WD[3]],shutter:['#6fb2ab','#4b8c89','#33666d','#24474f'],chimney:['#d48469','#b2604c','#894544','#5f2f3b'],wreath:true,sideWin:true});
 }
 const TREES=[{img:makePine(1),ax:16,ay:47},{img:makePine(2),ax:16,ay:47},{img:makeTree(3),ax:18,ay:44}],BUSHES=[makeBush(1),makeBush(2)];
 function makeWell(){   // 눈 덮인 돌우물
@@ -1558,35 +1575,10 @@ const BUILDINGS={
   bout: {name:'플러리 부티크',door:'e',x:8,y:2}
 };
 const DOOR_BLD=Object.fromEntries(Object.entries(BUILDINGS).map(([k,b])=>[b.door,k]));
-function makeBuilding(cfg){   // 집 그림을 바탕으로 색·간판만 바꾼 가게 건물
-  const c=mkCanvas(86,102),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a+1,b+1,w,h)};
-  if(cfg.chimney){R('#6f7787',60,0,10,22);for(let y=4;y<22;y+=4)R('#5a6170',60,y,10,1);R('#ffffff',58,-1,14,3)}
-  R(cfg.wall,6,56,72,34);
-  for(let y=56;y<90;y+=6){R(mix(cfg.wall,'#ffffff',.25),6,y,72,1);R(mix(cfg.wall,'#2a2030',.15),6,y+5,72,1)}
-  R(cfg.trim,6,56,4,34);R(cfg.trim,74,56,4,34);
-  R('#9c958a',6,90,72,6);R('#b8b2a6',6,90,72,1);R('#7a7369',6,95,72,1);
-  // 왼쪽: 간판 창, 오른쪽: 불 켜진 창
-  R('#5a3820',12,60,20,18);R('#f3e6c8',14,62,16,14);x.drawImage(cfg.icon,15+Math.round((14-cfg.icon.width)/2),63+Math.round((14-cfg.icon.height)/2));
-  R('#6b4428',54,62,16,15);R('#ffcf6e',56,64,12,11);R('#ffe6a8',56,64,12,3);R('#6b4428',61,64,2,11);R('#6b4428',56,69,12,1);R('#ffffff',53,75,18,2);
-  // 문
-  R('#5a3820',33,64,18,32);R(cfg.door,35,66,14,30);R(mix(cfg.door,'#ffffff',.2),35,66,1,30);R(mix(cfg.door,'#000000',.2),41,66,1,30);
-  R('#ffd84d',46,81,2,2);R('#b8b2a6',31,96,22,3);R('#d0cbc0',31,96,22,1);
-  if(cfg.awning){for(let i=0;i<9;i++)R(i%2?'#ffffff':cfg.awning,6+i*8,56,8,6);R('#00000030',6,62,72,2)}
-  x.fillStyle='rgba(30,20,40,.28)';x.fillRect(7,57,72,3);
-  for(let y=8;y<=57;y++){
-    const left=Math.round(18-(y-8)*16/49),right=84-left,course=Math.floor((y-8)/5),row=(y-8)%5,off=course%2*4;
-    for(let i=left;i<right;i++){
-      const col=Math.floor((i+off)/8);let cc=row===4?cfg.roof[0]:row===0?cfg.roof[2]:cfg.roof[1];
-      if((i+off)%8===0&&row<4) cc=cfg.roof[0];
-      if(i>=right-3&&row!==4) cc=mix(cc,'#1d1424',.25);
-      if(y<15+(hash3(i,0,4)<.5?1:0)) cc=y>=13?'#dbe5f3':'#ffffff';
-      else if(row===0&&hash3(col,course,9)<.5) cc='#eef4fb';
-      R(cc,i,y,1,1);
-    }
-  }
-  R('#ffffff',17,4,50,4);R(mix(cfg.roof[0],'#000000',.3),2,57,80,2);
-  for(let i=6;i<80;i+=5){R('#cfe6ff',i,59,1,1+Math.floor(hash3(i,1,2)*3))}
-  return addOutline(c,.65);
+function makeBuilding(cfg){   // 마을 가게·바닷가 오두막: 농장 집과 같은 입체 모양에 색·간판·차양만 바꿈
+  const r=cfg.roof,roof=[mix(r[2],'#fff3d0',.35),r[2],r[1],mix(r[1],r[0],.5),r[0],mix(r[0],'#1a1030',.45)],tr=ramp6(cfg.trim),dr=ramp6(cfg.door);
+  return house3D({roof,wall:ramp6(cfg.wall),trim:[tr[0],tr[1],tr[3],tr[4]],door:[dr[0],dr[1],dr[3]],shutter:[roof[1],roof[2],roof[3],roof[4]],
+    chimney:cfg.chimney?['#a3abbb','#7a8292','#5a6170','#3e4352']:null,awning:cfg.awning||null,icon:cfg.icon,wreath:true,sideWin:true});
 }
 function makeLamp(){
   const c=mkCanvas(12,34),x=c.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
@@ -1644,7 +1636,7 @@ function buildVillageScene(){
     furn:{roof:['#8a4f24','#b0703a','#d49158'],wall:'#f3e2c4',trim:'#7a4a2a',door:'#9a6238'},
     bout:{roof:['#141018','#2a2230','#433848'],wall:'#3a2430',trim:'#ffd84d',door:'#8e2a3a',awning:'#8e2a3a'}
   };
-  for(const [k,b] of Object.entries(BUILDINGS)){const img=makeBuilding({...STY[k],icon:ICO[k]});add((b.y+3)*TILE,b.x*TILE,img,b.x*TILE-7,(b.y+3)*TILE-97)}
+  for(const [k,b] of Object.entries(BUILDINGS)){const img=makeBuilding({...STY[k],icon:ICO[k]});add((b.y+3)*TILE,b.x*TILE,img,b.x*TILE-8,(b.y+3)*TILE-104)}
   const BENCH=makeBench(),PLANTER=makePlanter(),SNOWMAN=makeSnowman(),CRATES=makeCrates(),WOODPILE=makeWoodpile();
   const LAMP=makeLamp(),XT=makeXmasTree(),VGATE=flipH(GATE_IMG),DW=makeDwol(),RB=makeRankBoard(),SU=SUN_IMG();
   add(6*TILE,7*TILE,RB,7*TILE-3,6*TILE-40);
@@ -1671,7 +1663,7 @@ function buildVillageScene(){
   }
   objs.sort((a,b)=>a.base-b.base||a.x-b.x);
   const ground=buildGround(VMAP,{cobble:true,after:(x,shadow)=>{
-    x.fillStyle='rgba(70,90,140,.2)';for(const b of Object.values(BUILDINGS)) x.fillRect(b.x*TILE+4,(b.y+3)*TILE,72,4);
+    x.fillStyle='rgba(70,90,140,.2)';for(const b of Object.values(BUILDINGS)){x.fillRect(b.x*TILE+2,(b.y+3)*TILE,70,3);for(let j=0;j<10;j++)x.fillRect((b.x+3)*TILE-8+j,(b.y+3)*TILE-6-Math.floor(j/2),6,8)}   // 건물 그림자 (아래·오른쪽)
     for(let ty=0;ty<MAP_H;ty++)for(let tx=0;tx<MAP_W;tx++){const ch=VMAP[ty][tx];if(ch==='X')shadow(tx*TILE+15,(ty+1)*TILE-3,14,4);if('yo'.includes(ch))shadow(tx*TILE+12,(ty+1)*TILE-2,9,3);if(ch==='h'&&VMAP[ty][tx-1]!=='h')shadow(tx*TILE+24,(ty+1)*TILE-2,22,3);if(ch==='L')shadow(tx*TILE+14,(ty+1)*TILE-2,5,2)}
   }});
   return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','5','L','X','Q','V','U','h','y','o','r','w','K','J'])};
@@ -2989,7 +2981,8 @@ function buildBeachScene(){
   objs.push({base:-1e9,x:0,always:true,draw:cx=>{const t=performance.now()/1000;cx.fillStyle='rgba(255,255,255,.55)';for(let k=0;k<water.length;k+=3){const [a,b]=water[k];if(Math.sin(t*1.6+a*.13+b*.07)>.82)cx.fillRect(a+Math.round(Math.sin(t+b)*2),b,3,1)}}});
   const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   const hut=makeBuilding({roof:['#2f6e7a','#3f8f9a','#5fb0ba'],wall:'#c9a878',trim:'#6b4a2e',door:'#3f7f8a',awning:'#e8394f',icon:fishArt('mackerel')});
-  add(4*TILE,3*TILE,hut,3*TILE-7,4*TILE-97);
+  add(4*TILE,3*TILE,hut,3*TILE-8,4*TILE-104);
+  x.fillStyle='rgba(70,90,140,.2)';x.fillRect(3*TILE+2,4*TILE,70,3);for(let j=0;j<10;j++)x.fillRect(6*TILE-8+j,4*TILE-6-Math.floor(j/2),6,8);   // 오두막 그림자
   const rock=(()=>{const cv=mkCanvas(22,16),q=cv.getContext('2d');R2(q,'#6a707c',2,5,18,10);R2(q,'#8a909c',4,4,12,6);R2(q,'#a3a9b4',6,4,6,2);R2(q,'#ffffff',5,3,10,2);R2(q,'#4a4e58',2,13,18,2);return addOutline(cv,.6)})();
   const boat=(()=>{const cv=mkCanvas(2*TILE,18),q=cv.getContext('2d');R2(q,'#7a4a2a',4,6,40,8);R2(q,'#9a6238',2,4,44,3);R2(q,'#5a3a20',8,13,32,3);R2(q,'#e8394f',2,4,44,1);R2(q,'#c98f4e',10,7,2,6);R2(q,'#c98f4e',36,7,2,6);R2(q,'#ffffff',6,3,12,1);R2(q,'#ffffff',26,3,14,1);R2(q,'#8a5a34',20,0,2,8);R2(q,'#c9a878',22,0,10,2);return addOutline(cv,.6)})();
   const sign=(()=>{const cv=mkCanvas(24,28),q=cv.getContext('2d');R2(q,'#5a3a24',11,12,3,15);R2(q,'#9a6a40',1,1,22,13);R2(q,'#b07a48',1,1,22,2);R2(q,'#5a3a24',1,13,22,1);q.drawImage(fishArt('mackerel'),3,2);R2(q,'#ffffff',2,0,20,1);return addOutline(cv,.6)})();
@@ -4203,7 +4196,7 @@ function lightsOf(sc){   // 장소마다 고정된 불빛 위치(월드 좌표)
   if(sceneLights[sc.id])return sceneLights[sc.id];const L=[];
   if(sc.id==='village'){
     for(let ty=0;ty<VMAP.length;ty++)for(let tx=0;tx<VMAP[ty].length;tx++)if(VMAP[ty][tx]==='L')L.push({x:tx*TILE+12,y:(ty+1)*TILE-27,r:30,f:1});
-    for(const k in BUILDINGS){const b=BUILDINGS[k],ox=b.x*TILE-7,oy=(b.y+3)*TILE-97;L.push({x:ox+62,y:oy+70,r:20},{x:ox+42,y:oy+84,r:18},{x:ox+22,y:oy+70,r:14})}
+    for(const k in BUILDINGS){const b=BUILDINGS[k],ox=b.x*TILE-8,oy=(b.y+3)*TILE-104;L.push({x:ox+58,y:oy+82,r:20},{x:ox+41,y:oy+88,r:18},{x:ox+21,y:oy+82,r:14},{x:ox+77,y:oy+77,r:10})}
   }
   if(sc.id==='beach'){for(let ty=0;ty<BEACH_MAP.length;ty++)for(let tx=0;tx<BEACH_MAP[ty].length;tx++)if(BEACH_MAP[ty][tx]==='Z')L.push({x:tx*TILE+12,y:(ty+1)*TILE-27,r:34,f:1})}
   if(sc.id==='track'){for(let ty=0;ty<TRACK_MAP.length;ty++)for(let tx=0;tx<TRACK_MAP[ty].length;tx++)if(TRACK_MAP[ty][tx]==='Q')L.push({x:tx*TILE+12,y:(ty+1)*TILE-27,r:34,f:1})}
