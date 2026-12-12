@@ -8916,7 +8916,7 @@ const TTL=[
   {id:'game1', n:10,cat:'game', name:'게이머',      k:'game',   goal:50,  how:'게임장 미니게임 50판 (간식 받기·짝 맞추기·야바위·슬롯 한 번 돌리기)'},
   {id:'game2', n:11,cat:'game', name:'잭팟 포로',   k:'jackpot',goal:1,   how:'포로 슬롯에서 잭팟 터뜨리기 (딸기나 인삼 3개)',hid:1},
   {id:'duel1', n:12,cat:'duel', name:'무패의 챔피언',k:'win',   goal:10,  how:'대결 10연승 (무승부는 연승을 끊지 않아요)',hid:1},
-  {id:'sp1',   n:13,cat:'sp',   name:'컨트롤의 신', k:'gem',    goal:100, how:'일일보스 한 판에 보석을 100번 맞히기',hid:1},
+  {id:'sp1',   n:13,cat:'sp',   name:'컨트롤의 신', k:'gem',    goal:150, how:'일일보스 한 판에 보석 150번, 한 번도 안 맞고',hid:1},
   {id:'sp2',   n:14,cat:'sp',   name:'불사신',      k:'nohit',  goal:3,   how:'일일보스 3판 연속으로 한 대도 안 맞고 끝까지 버티기',hid:1},
   {id:'sp3',   n:15,cat:'sp',   name:'야바위 피해자',k:'shell', goal:5,   how:'야바위 5판 연속 지기',hid:1},
   {id:'god',   n:16,cat:'king', name:'포로농장의 신',k:'god',  goal:1,   how:'지난 시즌 골드 순위 1등 (다음 시즌이 끝날 때까지 써요)',shine:1}
@@ -8950,8 +8950,9 @@ function ttlBest(k,v){const s=ttlS();if(v>(s.st[k+'B']|0))s.st[k+'B']=v;ttlCheck
 function ttlStreak(k,res){const s=ttlS();s.st[k]=res>0?(s.st[k]|0)+1:res<0?0:(s.st[k]|0);ttlCheck()}   // res: 1 이어감, -1 끊김, 0 그대로
 function ttlFan(uid){const s=ttlS();if(typeof uid!=='string'||!uid||s.fans.length>=20||s.fans.includes(uid))return;s.fans.push(uid);save();ttlCheck()}
 function ttlBossRun(g){   // 일일보스 한 판이 끝났을 때 (보석 명중 · 안 맞고 버티기)
-  ttlBest('gem',g.gem|0);
-  ttlStreak('nohit',(g.over==='time'||g.over==='kill')&&g.lives>=BOSS_LIVES?1:-1);
+  const clean=(g.over==='time'||g.over==='kill')&&g.lives>=BOSS_LIVES;   // 끝까지 목숨 3개 그대로
+  if(clean)ttlBest('gem',g.gem|0);   // 컨트롤의 신: 한 대도 안 맞은 판의 보석 수만 셈
+  ttlStreak('nohit',clean?1:-1);
 }
 
 /* --- 칭호 띠 그리기 (머리 위 · 메뉴 공용). 6px 글씨, 높이 9px, 왼쪽에 분류 아이콘. 숨겨진 칭호는 금빛 모서리 + 반짝 지나가는 빛 --- */
