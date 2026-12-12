@@ -1069,119 +1069,82 @@ function buildPaidEditor(mount){
 
 /* ===== 농작물 그림 (타일 1칸 = 24도트, 1:1로 그림) ===== */
 const LEAF={L:'#5cb84a',l:'#3e8a3a',K:'#97dc6e'};
-const CROP_ART={
-  radish:strSprite([
-    "..K.K.K...",
-    "..LKLKL...",
-    "...lLl....",
-    "...hWWw...",
-    "..hWWWWw..",
-    "..WWWWWw..",
-    "...WWWw...",
-    "....Ww....",
-    ".....w...."],{...LEAF,W:'#f4f1e6',w:'#c9c0ae',h:'#ffffff'}),
-  lettuce:strSprite([
-    "...hKKh....",
-    "..hKLLKh...",
-    ".hKLLlLLK..",
-    ".KLLlLlLLK.",
-    "KLlLLLLlLLK",
-    ".LLlLLlLLl.",
-    "..llLLLll.."],{...LEAF,h:'#c8f0a8'}),
-  corn:strSprite([
-    "....L.....",
-    "...LKL....",
-    "..LhYYL...",
-    "..LYyYl...",
-    ".LlhYYYL..",
-    ".LlYyYyL..",
-    ".lLhYYYl..",
-    "..lYyYYl..",
-    "..lLYyLl..",
-    "...lLLl..."],{...LEAF,Y:'#ffd84d',y:'#e0a82a',h:'#fff2a0'}),
-  pepper:strSprite([
-    ".....lK...",
-    "....LLl...",
-    "...hRRl...",
-    "..hRRRr...",
-    "..RRRRr...",
-    "..RRRr....",
-    "...RRr....",
-    "...Rr.....",
-    "....r....."],{...LEAF,R:'#e2263c',r:'#9e1a2c',h:'#ff8a96'}),
-  grape:strSprite([
-    "....sKL...",
-    "...LsLl...",
-    "..hPhPP...",
-    ".hPPhPPp..",
-    ".PPpPPpP..",
-    "..PPpPPp..",
-    "...PpPp...",
-    "....Pp...."],{...LEAF,P:'#8a3ac0',p:'#57207e',h:'#c48ae8',s:'#6b4a2a'}),
-  carrot:strSprite([
-    "..K..K..K..",
-    "..LK.L.KL..",
-    "...LlLlL...",
-    "....lLl....",
-    "...hOOOO...",
-    "...OOOOo...",
-    "....OOo....",
-    "....Oo....."],{...LEAF,O:'#ff8a1f',o:'#d0601a',h:'#ffb870'}),
-  potato:strSprite([
-    "...K.K.K....",
-    "..LLKLLKL...",
-    ".LlLLLlLLL..",
-    "..LlLLLlL...",
-    "..hPPp.hPp..",
-    ".hPPPPphPPp.",
-    "..PPpp.Ppp.."],{...LEAF,P:'#d9a65e',p:'#a5743a',h:'#f0cb8c'}),
-  tomato:strSprite([
-    "....KL.....",
-    "...LLlK....",
-    "..hRRlL.K..",
-    ".hRRRrLLl..",
-    ".RRRrr.hRR.",
-    "..rrr.hRRRr",
-    "......RRrr.",
-    ".......rr.."],{...LEAF,R:'#ea4a3d',r:'#ad2a2a',h:'#ff9282'}),
-  pumpkin:strSprite([
-    "......sK...",
-    ".....sL....",
-    "..hPPpPPP..",
-    ".hPPpPPpPP.",
-    "hPPpPPPpPPp",
-    "PPPpPPPpPPp",
-    ".PPpPPPpPp.",
-    "..ppPPPpp.."],{...LEAF,P:'#f39a2b',p:'#c4661a',h:'#ffc56b',s:'#6b4a2a'}),
-  berry:strSprite([
-    "..K.K..K.K..",
-    ".LLKL..LKLL.",
-    "..LlLLLLlL..",
-    "...lLLLLl...",
-    ".hR..l..hR..",
-    "hRyR...hRyR.",
-    ".RRr...RyRr.",
-    "..r.....rr.."],{...LEAF,R:'#e8304f',r:'#a31c38',h:'#ff8296',y:'#ffe27a'}),
-  watermelon:strSprite([
-    "....lL.......",
-    "...L..lL.....",
-    "..hGGgGGgGG..",
-    ".hGgGGgGGgGG.",
-    "GGgGGgGGgGGgG",
-    "GGgGGgGGgGGgG",
-    ".GgGGgGGgGGg.",
-    "..ggggggggg.."],{...LEAF,G:'#3fa34d',g:'#1f6b30',h:'#7fd07a'}),
-  ginseng:strSprite([
-    "...rr.K.rr..",
-    "..rRrLKLrRr.",
-    "...KLLlLLK..",
-    "....lLLLl...",
-    ".....YY.....",
-    "....YYYy....",
-    "...YyYYYy...",
-    "..y.YYy.y...",
-    ".y...y...y.."],{...LEAF,R:'#e8304f',r:'#a31c38',Y:'#f0d3a0',y:'#c9a46a'})
+/* 시즌2 작물: 둥근 명암(왼쪽 위 빛) 입체 도트. 큰 그림 16×16 (밭·가방·도감), 작은 그림 12×12 (가게 선반·통 같은 소품) */
+const CRP={
+  red:['#901a26','#d6303c','#f2604e','#ffc0a8'],orange:['#a8460c','#e8741a','#ffa244','#ffdc9e'],
+  leaf:['#24602a','#3f9a3a','#72c84a','#c4ee86'],leafD:['#1c4a24','#2e7a32','#4ea23c','#8ad25c'],
+  brown:['#74441e','#a8743e','#cc9a60','#eed0a0'],corn:['#b8820e','#eebc24','#ffe05e','#fff4bc'],
+  white:['#b8aec4','#e2dbe6','#faf6fa','#ffffff'],beige:['#a0703e','#d8aa70','#f0cc94','#fff0cc'],
+  stem:['#4a3418','#6e5024','#8e6c34','#b08e50'],grape:['#3a1658','#6a2a96','#9a52c8','#d6a8f0'],
+  melon:['#2a7a34','#46a446','#74c85e','#bcec98'],pepper:['#7a0e1a','#c81e30','#ee4a48','#ffb0a0']
 };
+function cropArt(id,W){
+  const k=W/20,E=(cx,cy,rx,ry,r=0)=>['e',cx*k,cy*k,rx*k,ry*k,r],Pg=a=>['p',a.map(v=>v*k)];
+  const at=(x,y,list)=>list.some(([a,b])=>Math.floor(a*k)===x&&Math.floor(b*k)===y);
+  const U=v=>(v+.5)/k;   // 칸 → 20칸 기준 좌표
+  const D={
+    radish:[
+      {sh:[E(6.6,4.8,2,4.4,-.55),E(13.4,4.8,2,4.4,.55)],ramp:CRP.leafD,depth:1.3,o:'#123a1a'},
+      {sh:[E(10,4,2.1,4.2)],ramp:CRP.leaf,depth:1.4,o:'#123a1a'},
+      {sh:[E(10,12.2,5.8,6.6),Pg([8.6,16,11.6,16,10.6,19.6,9.8,19.6])],ramp:CRP.white,depth:4,o:'#4a3c58',
+       pat:(x,y,t)=>U(y)<=8.6?['#7aa860','#9cc87a','#c4e6a0','#e6f8d0'][t]:(Math.abs(U(y)-9.6)<.7&&(x%2)?['#9cb88a','#c4dca8','#e6f2d4','#f4fbee'][t]:(Math.abs(U(y)-14)<.6&&x%3===0?'#c9bfd2':null))}],
+    carrot:[
+      {sh:[E(4.6,4.4,1.3,3.6,-.75),E(7.6,3,1.3,3,-.2)],ramp:CRP.leaf,depth:1.1,o:'#123a1a'},
+      {sh:[E(3,7.6,1.2,2.8,-1.2)],ramp:CRP.leafD,depth:1,o:'#123a1a'},
+      {sh:[Pg([5.2,9.8,9.8,5.2,17.8,18.4]),E(8,8.2,3.4,3.4)],ramp:CRP.orange,depth:3,o:'#4e1e04',
+       pat:(x,y)=>{const s=U(x)+U(y),d=U(x)-U(y);return [19,24,29].some(L=>Math.abs(s-L)<.7/k)&&Math.abs(d)<3-(s-19)/5?CRP.orange[0]:null}}],
+    lettuce:[
+      {sh:[E(5,10.6,4.8,5.6,-.3),E(15,10.6,4.8,5.6,.3)],ramp:CRP.leafD,depth:2.4,o:'#123a1a'},
+      {sh:[E(10,7.4,5.8,4.6)],ramp:CRP.leafD,depth:2.4,o:'#123a1a',bias:.06},
+      {sh:[E(10,13.2,7,5.6)],ramp:CRP.leaf,depth:3,o:'#123a1a',
+       pat:(x,y)=>{const u=U(x),v=U(y);return (Math.abs(u-10)<.6/k&&v>=10&&v<=17.5)||(Math.abs((v-u)-3)<.7/k&&u>=6.5&&u<10)||(Math.abs((u+v)-23)<.7/k&&u>10&&u<=13.5)?'#d6f6a2':null}}],
+    potato:[
+      {sh:[E(10,11,8.6,6.4,-.32)],ramp:CRP.brown,depth:4,o:'#3a200c',
+       pat:(x,y)=>at(x,y,[[6,8],[13,7],[11,13],[15.5,11],[5,12.5]])?'#5a3214':at(x,y,[[7.4,8],[14.4,7],[12.4,13]])?'#d8aa70':null}],
+    corn:[
+      {sh:[E(10,9.4,4.4,8.4)],ramp:CRP.corn,depth:3,o:'#5a3606',
+       pat:(x,y,t)=>(x+y)%2===0&&y%2===0?CRP.corn[Math.max(0,t-1)]:(x%2===1&&y%2===1&&t===2?CRP.corn[3]:null)},
+      {sh:[E(5.8,15.6,2,4.4,.5),E(14.2,15.6,2,4.4,-.5)],ramp:CRP.leaf,depth:1.4,o:'#123a1a'},
+      {sh:[Pg([9,0.4,11,0.4,10.6,2.6,9.4,2.6])],ramp:CRP.beige,depth:1,o:'#5a3606'}],
+    tomato:[
+      {sh:[E(10,11.6,8.2,7.4)],ramp:CRP.red,depth:4.5,o:'#4a0c16'},
+      {sh:[Pg([3.5,5.6,8,6.4,10,3.6,12,6.4,16.5,5.6,13.2,8.4,10.4,7.6,6.8,8.6])],ramp:CRP.leaf,depth:1.2,o:'#123a1a',bias:.1},
+      {sh:[Pg([9.2,1,11.2,1,11.2,5.4,9.2,5.4])],ramp:CRP.leafD,depth:1,o:'#123a1a'}],
+    pumpkin:[
+      {sh:[E(5.4,12.2,4.8,6)],ramp:CRP.orange,depth:3,o:'#4e1e04'},
+      {sh:[E(14.6,12.2,4.8,6)],ramp:CRP.orange,depth:3,o:'#4e1e04'},
+      {sh:[E(10,12.4,4.6,6.6)],ramp:CRP.orange,depth:3.4,o:'#4e1e04'},
+      {sh:[Pg([8.8,2.4,12.4,1.4,12.2,6.6,9.2,6.6])],ramp:CRP.stem,depth:1,o:'#2a1a08'},
+      {sh:[E(15,4,2.6,1.6,-.4)],ramp:CRP.leaf,depth:1,o:'#123a1a'}],
+    pepper:[
+      {sh:[Pg([11.8,6,15.2,6.2,15.4,9,14.6,13,13,16.6,10.6,19.6,10,19.2,11.6,15.6,12.6,11.6,12.4,8.4])],ramp:CRP.pepper,depth:1.8,o:'#4a0812'},
+      {sh:[Pg([4.2,5.2,7.8,5,8.6,8.4,8.6,12.6,7.6,16.2,5.4,19.6,4.8,19.2,5.8,15.6,5.8,11.6,4.6,8.2])],ramp:CRP.pepper,depth:1.9,o:'#4a0812'},
+      {sh:[E(6,5,2.6,1.3),E(13.4,6.2,2.4,1.2,.2)],ramp:CRP.leaf,depth:1,o:'#123a1a'},
+      {sh:[Pg([5.4,0.6,6.8,0.6,6.6,4.6,5.8,4.6]),Pg([13.4,2,14.6,2.4,14.2,6,13.4,6])],ramp:CRP.leafD,depth:1,o:'#123a1a'}],
+    berry:[
+      {sh:[E(10,9.6,7.4,5),E(10,12.6,5.6,4.8),Pg([5.2,13,14.8,13,10.4,19.2,9.6,19.2])],ramp:CRP.red,depth:4,o:'#4a0c16',
+       pat:(x,y)=>U(y)>=7&&(x*3+y*5)%7===0?'#ffe27a':null},
+      {sh:[Pg([4,5,8.4,5.8,10,3.2,11.6,5.8,16,5,12.8,7.8,10,7,7.2,7.8])],ramp:CRP.leaf,depth:1.2,o:'#123a1a',bias:.1}],
+    grape:[
+      {sh:[E(14.2,4.4,4,2.6,-.35)],ramp:CRP.leaf,depth:1.4,o:'#123a1a'},
+      {sh:[Pg([9.4,1,10.8,1,10.8,5,9.4,5])],ramp:CRP.stem,depth:1,o:'#2a1a08'},
+      ...[[6.4,7.2],[10.2,6.6],[14,7.2],[4.8,10.8],[8.4,10.4],[12,10.4],[15.4,10.8],[6.6,14],[10.2,14],[13.6,14],[8.4,17.2],[11.8,17.2],[10,19.4]].reverse().map(([a,b])=>
+        ({sh:[E(a,b,2.3,2.3)],ramp:CRP.grape,depth:2.2,o:'#22082e',bias:.04}))],
+    watermelon:[
+      {sh:[E(10,11.4,9.2,7.4)],ramp:CRP.melon,depth:5,o:'#0c3416',
+       pat:(x,y,t)=>{const u=U(x),v=U(y),r=Math.sqrt(Math.max(.05,1-((v-11.4)/7.4)**2)),ph=Math.asin(Math.max(-1,Math.min(1,(u-10)/(9.2*r)))),z=(ph/Math.PI*5+10.25)%1;return z<.42&&v>4.2?['#0e3a18','#155022','#1f6a2c','#2f7a34'][t]:null}},
+      {sh:[Pg([9.4,1.6,11,1.4,11.2,4.8,9.6,4.8])],ramp:CRP.stem,depth:1,o:'#2a1a08'},
+      {sh:[E(13.4,3.2,2.6,1.6,.3)],ramp:CRP.leaf,depth:1,o:'#123a1a'}],
+    ginseng:[
+      {sh:[E(6.6,4.4,1.8,3.4,-.6),E(13.4,4.4,1.8,3.4,.6)],ramp:CRP.leaf,depth:1.2,o:'#123a1a'},
+      {sh:[E(10,3.2,2,2)],ramp:CRP.red,depth:1.2,o:'#4a0c16'},
+      {sh:[E(10,10.8,3.4,4.8),E(7.6,15.6,1.6,3.6,.3),E(12.4,15.6,1.6,3.6,-.3),E(5.8,11.2,1.2,3,1),E(14.2,11.2,1.2,3,-1)],ramp:CRP.beige,depth:2,o:'#4a2a12',
+       pat:(x,y)=>{const v=U(y),u=U(x);return (Math.abs(v-9)<.6/k||Math.abs(v-12)<.6/k)&&u>=7.6&&u<=12&&(x+y)%2?'#b88452':null}}]
+  };
+  return pxArt(W,W,D[id]);
+}
+const CROP_ART={},CROP_SM={};
+for(const id of ['radish','carrot','lettuce','potato','corn','tomato','pumpkin','pepper','berry','grape','watermelon','ginseng']){CROP_ART[id]=cropArt(id,16);CROP_SM[id]=cropArt(id,12)}
 /* 시즌2 밭: 두둑·고랑이 보이는 입체 이랑, 물 준 흙 윤기, 목마른 밭 갈라짐 */
 function makeSoil(kind){   // kind: 0 마른 밭, 1 물 준 밭, 2 물이 필요한 밭(갈라짐)
   const c=mkCanvas(24,24),x=c.getContext('2d'),img=x.createImageData(24,24);
@@ -1886,7 +1849,7 @@ function makeCrates(){   // 나무 상자 2개(윗면·옆면이 보이는 입�
     R(IRN[2],x+1,y+1);R(IRN[2],x+w-2,y+1);R(IRN[2],x+1,y+h-2);R(IRN[2],x+w-2,y+h-2)};
   crate(1,16,17,12,2,1);crate(4,7,12,9,2,2);
   snowCap(R,1,10,4,51,1);snowCap(R,17,11,4,52,1);snowCap(R,16,2,4,53,1);
-  if(typeof CROP_ART!=='undefined'&&CROP_ART.pumpkin)c.getContext('2d').drawImage(CROP_ART.pumpkin,8,-1);
+  if(typeof CROP_SM!=='undefined'&&CROP_SM.pumpkin)c.getContext('2d').drawImage(CROP_SM.pumpkin,8,-1);
   return addOutline(c,.55);
 }
 function makeWoodpile(){   // 장작더미: 나이테가 보이는 통나무 끝 + 껍질, 위에 눈
@@ -2383,7 +2346,7 @@ function buildShopInterior(){
     if(ch==='s'){   // 월넛 선반 2단 + 황동 받침
       P('#3a2418',ox,oy+11,TILE,2);P('#5a3a24',ox,oy+10,TILE,1);P('#c9a24a',ox+3,oy+13,2,2);P('#c9a24a',ox+TILE-5,oy+13,2,2);
       P('#3a2418',ox,oy+20,TILE,2);P('#5a3a24',ox,oy+19,TILE,1);
-      const a=CROP_ART[CROPS[tx%CROPS.length].id],b2=CROP_ART[CROPS[(tx+3)%CROPS.length].id];
+      const a=CROP_SM[CROPS[tx%CROPS.length].id],b2=CROP_SM[CROPS[(tx+3)%CROPS.length].id];
       x.drawImage(a,ox+Math.round((TILE-a.width)/2),oy+10-a.height+2);
       P('#b07a45',ox+5,oy+15,14,4);P('#8a5a32',ox+5,oy+17,14,1);P('#c98f4e',ox+5,oy+15,14,1);   // 바구니
       x.save();x.beginPath();x.rect(ox,oy+9,TILE,6);x.clip();x.drawImage(b2,ox+Math.round((TILE-b2.width)/2),oy+16-b2.height);x.restore();
@@ -2407,11 +2370,11 @@ function buildShopInterior(){
     R2(q,'#c9a24a',122,1,5,3);R2(q,'#e0bf5a',123,0,3,1);R2(q,'#a8823a',121,4,7,1);   // 종
     q.drawImage(ICONS.harvest,30,-4);return addOutline(cv,.6)})();
   const barrel=(()=>{const cv=mkCanvas(20,26),q=cv.getContext('2d');R2(q,'#5a3220',2,6,16,18);R2(q,'#7f4a2c',3,6,4,18);R2(q,'#c9a24a',2,9,16,2);R2(q,'#c9a24a',2,19,16,2);R2(q,'#e0bf5a',2,9,16,1);R2(q,'#3a2010',3,4,14,3);
-    const a=CROP_ART.carrot||CROP_ART[CROPS[0].id];q.drawImage(a,10-Math.round(a.width/2),6-a.height+2);return addOutline(cv,.6)})();
+    const a=CROP_SM.carrot;q.drawImage(a,10-Math.round(a.width/2),6-a.height+2);return addOutline(cv,.6)})();
   const plant=(()=>{const cv=mkCanvas(18,28),q=cv.getContext('2d');R2(q,'#c9a24a',4,17,10,9);R2(q,'#e0bf5a',4,17,3,9);R2(q,'#a8823a',3,16,12,2);R2(q,'#a8823a',5,25,8,2);
     [[9,8,6],[5,12,4],[13,12,4]].forEach(([a,b,r])=>{for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r){q.fillStyle=(i+j)<-2?'#5cb84a':'#3e8a3a';q.fillRect(a+i,b+j,1,1)}});return addOutline(cv,.6)})();
   const crate=(()=>{const cv=mkCanvas(22,22),q=cv.getContext('2d');R2(q,'#c98f4e',1,6,20,15);for(let j=7;j<20;j+=3)for(let i=1;i<21;i+=4)R2(q,'#a8713f',i+((j/3|0)%2)*2,j,2,1);R2(q,'#8a5a32',1,6,20,2);R2(q,'#8a5a32',1,19,20,2);R2(q,'#c9a24a',9,3,4,4);
-    q.drawImage(CROP_ART.potato,4,-1);return addOutline(cv,.6)})();
+    q.drawImage(CROP_SM.potato,4,-1);return addOutline(cv,.6)})();
   add(4*TILE,TILE,counter,TILE-1,3*TILE-10);
   // 입구 쪽 세움 시세판: 금박 액자 칠판 + 이젤 다리, 화면은 움직이는 그래프
   const easel=(()=>{const EW=2*TILE+2,cv=mkCanvas(EW,48),q=cv.getContext('2d');
@@ -3821,7 +3784,7 @@ function shellDraw(){
     x.drawImage(cup,cx-15,top);
     if(g.phase==='pick'){const b=Math.round(Math.sin(g.rt*5+c)*1);arcText(x,String(g.pos[c]+1),cx,Math.round(cy)+16+b,'#ffd84d',10)}}
   // 이겼을 때 상품이 컵에서 튀어나옴
-  if(g.pz&&g.phase==='reveal'&&(g.lift[g.pick]||0)>=1){const t=Math.min(1,(performance.now()-g.t0-850)/600);if(t>0){const [px]=shellCupX(g,g.pick),py=Math.round(SHELL_Y-30-t*46),c=CBY[g.pz.id],im=g.pz.kind==='seeds'?seedIcon(c):CROP_ART[g.pz.id];
+  if(g.pz&&g.phase==='reveal'&&(g.lift[g.pick]||0)>=1){const t=Math.min(1,(performance.now()-g.t0-850)/600);if(t>0){const [px]=shellCupX(g,g.pick),py=Math.round(SHELL_Y-30-t*46),c=CBY[g.pz.id],im=g.pz.kind==='seeds'?seedIcon(c):CROP_SM[g.pz.id];
     x.globalAlpha=.3+.2*Math.sin(g.rt*10);pxDisc(x,Math.round(px),py,14,'#fff6b0');x.globalAlpha=1;
     for(let r=0;r<8;r++){const a=r/8*Math.PI*2+g.rt*1.5;x.fillStyle='rgba(255,246,176,.6)';x.fillRect(Math.round(px+Math.cos(a)*18),Math.round(py+Math.sin(a)*18),2,2)}
     if(im){const s2=im.width<=14?2:1;x.drawImage(im,Math.round(px-im.width*s2/2),Math.round(py-im.height*s2/2),im.width*s2,im.height*s2)}
@@ -5773,7 +5736,7 @@ function seedIcon(c){   // 씨앗 봉투: 종이 봉투 + 가운데 작물 그�
   const cv=mkCanvas(20,22),x=cv.getContext('2d'),R=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
   R('#ead6ab',2,3,16,17);R('#f6e8c8',2,3,1,17);R('#c9b088',17,3,1,17);R('#b8996a',2,2,16,2);
   R(c.color,2,16,16,3);R(mix(c.color,'#ffffff',.4),2,16,16,1);
-  const a=CROP_ART[c.id];x.drawImage(a,Math.round(10-a.width/2),4);
+  const a=CROP_SM[c.id];x.drawImage(a,Math.round(10-a.width/2),4);
   return seedIconCache[c.id]=addOutline(cv,.65);
 }
 function gearIcon(g){   // 시즌2: 장비 아이콘 (내 장비 색 + 빛은 왼쪽 위)
