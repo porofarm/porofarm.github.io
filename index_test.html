@@ -1182,37 +1182,89 @@ const CROP_ART={
     "..y.YYy.y...",
     ".y...y...y.."],{...LEAF,R:'#e8304f',r:'#a31c38',Y:'#f0d3a0',y:'#c9a46a'})
 };
-const STAGE_ART=[
-  strSprite([".s...s.","...s...","s.....s"],{s:'#efd9a0'},false),
-  strSprite(["K...K","LK.KL",".lLl.","..l..","..l.."],LEAF),
-  strSprite(["...K.K...",".KLK.KLK.","LLlL.LlLL",".LlLKLlL.","...lLl...","....l...."],LEAF)
-];
-function makeSoil(wet){
+/* 시즌2 밭: 두둑·고랑이 보이는 입체 이랑, 물 준 흙 윤기, 목마른 밭 갈라짐 */
+function makeSoil(kind){   // kind: 0 마른 밭, 1 물 준 밭, 2 물이 필요한 밭(갈라짐)
   const c=mkCanvas(24,24),x=c.getContext('2d'),img=x.createImageData(24,24);
+  const DRY=['#cf9a62','#b47c48','#98643a','#74482a','#5a361f'],WET=['#9c6a44','#7f5235','#674028','#4a2c1c','#3a2216'],
+        THR=['#dcb07c','#c4945e','#a87a4a','#8a6038','#70492b'];
+  const P=kind===1?WET:kind===2?THR:DRY,seed=kind===1?9:kind===2?7:8;
+  const RIDGE=[0,1,1,2,3,4];   // 한 이랑(5줄)+고랑: 밝은 윗면 → 앞 비탈 → 고랑 그늘
   for(let j=0;j<24;j++)for(let i=0;i<24;i++){
     let col;
-    if(i===0||j===0||i===23||j===23) col='#4a2c18';
-    else if(j===1) col='#ab7746';
-    else if(j===22) col='#5c3820';
-    else{const b=(j-2)%5;col=['#a26e3e','#8d5d35','#8d5d35','#77492a','#5f3a22'][b];if(hash3(i,j,wet?9:8)<.07)col=b<2?'#77492a':'#a26e3e'}
-    if(wet) col=mix(col,'#2a160c',.3);
+    if(i===0||j===0||i===23||j===23) col=kind===1?'#2e1a10':'#3d2414';                       // 둑 바깥 테두리
+    else if(j===1||i===1) col=(j===1&&i===1)?P[0]:mix(P[0],'#fff3dc',.18);                  // 왼쪽·위 둑 (빛 받음)
+    else if(j===22||i===22) col=mix(P[4],'#000',.15);                                      // 오른쪽·아래 둑 (그늘)
+    else{
+      const r=(j-2)%5;let v=[0,1,2,3,4][r];
+      if(r<3&&(i===2||i===21)) v=r===0?2:3;                                                  // 이랑 끝은 둥글게 (둔덕 모양)
+      else if(r===0&&(i===3||i===20)) v=1;
+      if(r===0&&v===0&&(i+j)%2) v=1;                                                         // 윗면 흙 알갱이 (디더)
+      if(i>=17&&r<3&&v<3) v++;                                                               // 오른쪽은 그늘
+      const h=hash3(i,j,seed);
+      if(r===1&&h<.08) v=0;                                                                  // 흙덩이 반짝임
+      else if(r===2&&h>.9) v=3;
+      col=P[v];
+      if(r===1&&h>.4&&h<.43) col=kind===1?'#8d8f9a':'#c9c2b4';                               // 작은 자갈
+      if(kind===1&&r===1&&h>.55&&h<.6) col='#c7a88a';                                       // 젖은 흙 윤기
+      if(kind===1&&r===4&&h<.12) col='#3a2a30';                                               // 고랑에 고인 물
+      if(kind===1&&r===4&&h>.3&&h<.34) col='#7f93ad';
+      if(kind===2){const cr=hash3(i>>1,j,3);if(r<=2&&((i+j*3)%7===0&&cr<.5||(i-j)%9===0&&cr>.7)) col=P[4]}   // 갈라진 금
+    }
     const [r,g,b]=hex2rgb(col),o=(j*24+i)*4;img.data[o]=r;img.data[o+1]=g;img.data[o+2]=b;img.data[o+3]=255;
   }
   x.putImageData(img,0,0);return c;
 }
-const SOIL_DRY=makeSoil(false),SOIL_WET=makeSoil(true);
+const SOIL_DRY=makeSoil(0),SOIL_WET=makeSoil(1),SOIL_THIRST=makeSoil(2);
+const SPROUT={L:'#6cc95a',l:'#3e8a3a',K:'#b4ec8a',d:'#2a6630',s:'#5a361f',S:'#8a5a34',n:'#e9d3a0'};
+const STAGE_ART=[
+  strSprite([".SSS.....SSS.","SsnsS...SsnsS",".sss.....sss."],SPROUT,false),                                // 1단계: 씨앗 심은 흙무덤
+  strSprite(["KK...KK","KLK.KLl",".LLlLl.","..lLl..","...l...","...d..."],SPROUT),                        // 2단계: 떡잎
+  strSprite(["....K.K....","..KKL.LKK..",".KLLLlLLlL.","KLLlLKLlLLl",".lLlLLLlLl.","..lllLlll..","....dld....","....d.d...."],SPROUT),   // 3단계: 큰 잎
+];
+const BUD_ART={};
+function budArt(col){   // 4단계: 잎이 무성해지고 작물 색 꽃봉오리가 맺힘
+  if(BUD_ART[col]) return BUD_ART[col];const [r0,g0,b0]=hex2rgb(col),fc=g0>r0&&g0>=b0?'#ffe066':col;   // 초록 작물은 노란 꽃
+  return BUD_ART[col]=strSprite([
+    "...B....B....",
+    "..BbK..KbB...",
+    "...KLKKLK..B.",
+    ".KKLLLlLLK.bK",
+    "KLLlLLKLlLLL.",
+    ".LLLlLLLLlLl.",
+    "KLlLLlLLlLLlK",
+    ".llLLlLlLLll.",
+    "..llLlllLll..",
+    ".....dld.....",
+    ".....d.d....."],{...SPROUT,B:mix(fc,'#ffffff',.35),b:mix(fc,'#000000',.15)});
+}
+const DROP_IC=strSprite([   // 물이 필요할 때 밭 위에 뜨는 말풍선 물방울
+  ".WWWWWWW.",
+  "WWWWwWWWW",
+  "WWWhBWWWW",
+  "WWhBBBWWW",
+  "WWBBBBdWW",
+  "WWBBBBdWW",
+  "WWWddddWW",
+  ".WWWWWWW.",
+  "...WW....",
+  "...W....."],{W:'#ffffff',w:'#ffffff',h:'#d8f0ff',B:'#3ea6ff',d:'#1f6fc4'});
 function drawPlot(ctx,ox,oy,plot,t,i){
-  ctx.drawImage(plot&&plot.at!==null?SOIL_WET:SOIL_DRY,ox,oy);
+  const thirsty=plot&&plot.at===null;
+  ctx.drawImage(thirsty?SOIL_THIRST:plot?SOIL_WET:SOIL_DRY,ox,oy);
   const lv=plotLv(i);
-  if(lv>=1){ctx.fillStyle='#5ab0ff';ctx.fillRect(ox+1,oy+1,2,2);ctx.fillRect(ox+21,oy+1,2,2);ctx.fillRect(ox+1,oy+21,2,2);ctx.fillRect(ox+21,oy+21,2,2);   // 자동 물주기 꼭지
+  if(lv>=1){ctx.fillStyle='#2f6e9a';for(const [a,b] of [[1,1],[21,1],[1,21],[21,21]])ctx.fillRect(ox+a,oy+b,2,2);ctx.fillStyle='#7fc4ff';for(const [a,b] of [[1,1],[21,1],[1,21],[21,21]])ctx.fillRect(ox+a,oy+b,1,1);   // 자동 물주기 꼭지
     if(Math.floor(t/700)%4===0){ctx.fillStyle='#bfe3ff';ctx.fillRect(ox+11,oy+1,2,1)}}
-  if(lv>=2){ctx.fillStyle='#c9a24a';ctx.fillRect(ox,oy,24,1);ctx.fillRect(ox,oy+23,24,1);ctx.fillRect(ox,oy,1,24);ctx.fillRect(ox+23,oy,1,24)}   // 금테
+  if(lv>=2){ctx.fillStyle='#c9a24a';ctx.fillRect(ox,oy,24,1);ctx.fillRect(ox,oy+23,24,1);ctx.fillRect(ox,oy,1,24);ctx.fillRect(ox+23,oy,1,24);   // 금테
+    ctx.fillStyle='#ffe58a';ctx.fillRect(ox,oy,8,1);ctx.fillRect(ox,oy,1,8);ctx.fillStyle='#8a6a28';ctx.fillRect(ox+16,oy+23,8,1);ctx.fillRect(ox+23,oy+16,1,8)}
   if(!plot) return;
   const c=CBY[plot.crop],p=plot.at===null?0:(t-plot.at)/(growOf(plot)*1000);
   if(plot.fert){ctx.fillStyle='#5cb84a';for(const [a,b] of [[3,19],[6,21],[18,20],[20,17],[4,15]])ctx.fillRect(ox+a,oy+b,1,1);ctx.fillStyle='#c9e88a';ctx.fillRect(ox+19,oy+20,1,1)}   // 비료 준 밭: 초록 알갱이
-  if(plot.at===null&&Math.floor(t/600)%2){ctx.fillStyle='#7fc4ff';ctx.fillRect(ox+18,oy+3,2,3);ctx.fillRect(ox+17,oy+5,4,2)}   // 물 필요 표시
-  const sp=p>=1?CROP_ART[c.id]:STAGE_ART[p<.34?0:p<.67?1:2];
-  ctx.drawImage(sp,ox+12-Math.floor(sp.width/2),oy+(p<.34?15:22)-sp.height+(p<.34?4:0));
+  const st=p>=1?4:p<.25?0:p<.5?1:p<.75?2:3;
+  const sp=st===4?CROP_ART[c.id]:st===3?budArt(c.color):STAGE_ART[st];
+  ctx.drawImage(sp,ox+12-Math.floor(sp.width/2),oy+(st===0?18:st===4?22:21)-sp.height);
+  if(thirsty){   // 물 필요: 통통 튀는 물방울 말풍선 + 깜빡이는 테두리
+    const by=Math.round(Math.sin(t/180)*1.5);ctx.drawImage(DROP_IC,ox+12,oy-9+by);
+    if(Math.floor(t/500)%2){ctx.fillStyle='rgba(90,176,255,.9)';ctx.fillRect(ox,oy,24,1);ctx.fillRect(ox,oy+23,24,1);ctx.fillRect(ox,oy,1,24);ctx.fillRect(ox+23,oy,1,24)}}
   if(p>=1){
     const k=Math.floor(t/400)%3,[sx,sy]=[[3,3],[19,5],[17,15]][k];
     ctx.fillStyle='#fff';ctx.fillRect(ox+sx,oy+sy-1,1,3);ctx.fillRect(ox+sx-1,oy+sy,3,1);
