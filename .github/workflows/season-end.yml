@@ -21,7 +21,7 @@ permissions:
 concurrency: { group: season-end, cancel-in-progress: false }
 env:
   GOLIVE_DATE: '2026-12-13'                        # 시즌2 공개하는 일요일 (KST)
-  GOLIVE_SHA: '46019d722c139e3a276307ce186616c9759dc298'                    # season2 브랜치에서 검사 끝난 커밋
+  GOLIVE_SHA: '9ee178df63b869a07c4cda4c8e7f64a77010fc76'                    # season2 브랜치에서 검사 끝난 커밋
 jobs:
   season-end:
     runs-on: ubuntu-latest
