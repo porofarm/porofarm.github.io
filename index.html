@@ -3186,6 +3186,104 @@ function catchDraw(){
   if(arc.phase==='end') arcBanner(x,g.hp<=0?'으앗, 꽁꽁!':'시간 끝!',g.hp<=0?'#a8e0ff':'#ffd84d',`${g.score}점 · +${won(g.score*4)}골드`);
 }
 
+/* ----- 시즌2: 1배 도트 아이콘 (카드 앞면·슬롯 릴용) -----
+   작물 그림을 2배로 키우면 큰 네모 점과 1칸 점이 섞여 지저분해 보여서,
+   카드·릴 크기에 맞는 20×20 그림을 1칸 점으로 직접 만들어요. 빛은 늘 왼쪽 위에서. */
+function pxMix(a,b,t){const p=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16)),A=p(a),B=p(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+function pxArt(W,H,parts){
+  const S=4,SW=W*S,SH=H*S,N=W*H,col=new Array(N).fill(null),pid=new Int16Array(N).fill(-1),tone=new Int8Array(N);
+  const L=[-.52,-.62,.59];
+  const inShape=(sh,x,y)=>{
+    if(sh[0]==='e'){const [,cx,cy,rx,ry,rot]=sh,c=Math.cos(-(rot||0)),s=Math.sin(-(rot||0)),dx=x-cx,dy=y-cy,u=(dx*c-dy*s)/rx,v=(dx*s+dy*c)/ry;return u*u+v*v<=1}
+    const P=sh[1];let ins=false;for(let i=0,j=P.length-2;i<P.length;j=i,i+=2){const xi=P[i],yi=P[i+1],xj=P[j],yj=P[j+1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)ins=!ins}return ins};
+  parts.forEach((pt,k)=>{
+    // 4배 촘촘한 격자에서 모양 → 가장자리까지 거리 → 둥근 높이 → 왼쪽 위 빛으로 명암
+    const m=new Uint8Array(SW*SH);for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){const fx=(x+.5)/S,fy=(y+.5)/S;if(pt.sh.some(s=>inShape(s,fx,fy)))m[y*SW+x]=1}
+    const ed=[];for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){const i=y*SW+x;if(!m[i])continue;if(x===0||y===0||x===SW-1||y===SH-1||!m[i-1]||!m[i+1]||!m[i-SW]||!m[i+SW])ed.push(x,y)}
+    const z=new Float32Array(SW*SH),dm=(pt.depth||3)*S;
+    for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){const i=y*SW+x;if(!m[i])continue;let b=1e9;for(let e=0;e<ed.length;e+=2){const dx=ed[e]-x,dy=ed[e+1]-y,d=dx*dx+dy*dy;if(d<b)b=d}
+      const d=Math.min(1,(Math.sqrt(b)+.5)/dm);z[i]=Math.sqrt(1-(1-d)*(1-d))*dm}
+    const Z=(x,y)=>x<0||y<0||x>=SW||y>=SH?0:z[y*SW+x];
+    for(let py=0;py<H;py++)for(let px=0;px<W;px++){let n=0,sum=0;
+      for(let sy=0;sy<S;sy++)for(let sx=0;sx<S;sx++){const x=px*S+sx,y=py*S+sy;if(!m[y*SW+x])continue;n++;
+        const gx=(Z(x+1,y)-Z(x-1,y))/2,gy=(Z(x,y+1)-Z(x,y-1))/2,l=Math.hypot(gx,gy,1);sum+=(-gx*L[0]-gy*L[1]+L[2])/l}
+      if(n<S*S/2)continue;const d=sum/n+(pt.bias||0),i=py*W+px;
+      const t=d>=(pt.hi||.87)?3:d>=.69?2:d>=.42?1:0;tone[i]=t;col[i]=pt.ramp[t];pid[i]=k}
+  });
+  // 뒤에 있는 조각은 앞 조각과 맞닿은 곳을 어둡게 → 겹친 경계가 또렷
+  const c2=col.slice();
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,k=pid[i];if(k<0||parts[k].sep===false)continue;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(pid[j]>k){c2[i]=parts[k].o||pxMix(parts[k].ramp[0],'#000000',.35);break}}}
+  // 무늬(씨, 낟알, 눈 등): f(x,y,톤)이 색을 돌려주면 그 칸만 바꿈
+  parts.forEach((pt,k)=>{if(!pt.pat)return;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(pid[i]!==k||c2[i]!==col[i])continue;const r=pt.pat(x,y,tone[i]);if(r)c2[i]=r}});
+  // 바깥 테두리: 빛 받는 왼쪽 위는 조금 밝게, 오른쪽 아래는 진하게
+  const c=mkCanvas(W,H),x=c.getContext('2d');
+  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx;if(c2[i]){x.fillStyle=c2[i];x.fillRect(xx,y,1,1);continue}
+    let k=-1,lit=false;for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){const X=xx+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(pid[j]>=0&&(k<0||pid[j]>k)){k=pid[j];lit=dx>0||dy>0}}
+    if(k<0)continue;const o=parts[k].o||pxMix(parts[k].ramp[0],'#000000',.45);x.fillStyle=lit?pxMix(o,parts[k].ramp[0],.45):o;x.fillRect(xx,y,1,1)}
+  for(const pt of parts)if(pt.dots)for(const [X,Y,C] of pt.dots){x.fillStyle=C;x.fillRect(X,Y,1,1)}
+  return c;
+}
+const PXR={
+  red:['#901a26','#d6303c','#f2604e','#ffc0a8'],
+  orange:['#a8460c','#e8741a','#ffa244','#ffdc9e'],
+  leaf:['#24602a','#3f9a3a','#72c84a','#c4ee86'],
+  leafD:['#1c4a24','#2e7a32','#4ea23c','#8ad25c'],
+  brown:['#74441e','#a8743e','#cc9a60','#eed0a0'],
+  corn:['#b8820e','#eebc24','#ffe05e','#fff4bc'],
+  white:['#b8aec4','#e2dbe6','#faf6fa','#ffffff'],
+  cookie:['#8e5222','#cf8a40','#eeb262','#ffdca2'],
+  beige:['#a0703e','#d8aa70','#f0cc94','#fff0cc'],
+  stem:['#4a3418','#6e5024','#8e6c34','#b08e50']
+};
+const _pxIcon={};
+const PX_ICON_DEF={
+  tomato:()=>pxArt(20,20,[
+    {sh:[['e',10,11.6,8.2,7.4]],ramp:PXR.red,depth:4.5,o:'#4a0c16'},
+    {sh:[['p',[3.5,5.6,8,6.4,10,3.6,12,6.4,16.5,5.6,13.2,8.4,10.4,7.6,6.8,8.6]]],ramp:PXR.leaf,depth:1.2,o:'#123a1a',bias:.1},
+    {sh:[['p',[9.2,1,11.2,1,11.2,5.4,9.2,5.4]]],ramp:PXR.leafD,depth:1,o:'#123a1a'}]),
+  pumpkin:()=>pxArt(20,20,[
+    {sh:[['e',5.4,12.2,4.8,6]],ramp:PXR.orange,depth:3,o:'#4e1e04'},
+    {sh:[['e',14.6,12.2,4.8,6]],ramp:PXR.orange,depth:3,o:'#4e1e04'},
+    {sh:[['e',10,12.4,4.6,6.6]],ramp:PXR.orange,depth:3.4,o:'#4e1e04'},
+    {sh:[['p',[8.8,2.4,12.4,1.4,12.2,6.6,9.2,6.6]]],ramp:PXR.stem,depth:1,o:'#2a1a08'}]),
+  potato:()=>pxArt(20,20,[
+    {sh:[['e',10,11,8.6,6.4,-.32]],ramp:PXR.brown,depth:4,o:'#3a200c',
+     pat:(x,y)=>({'6,8':'#5a3214','7,8':'#cc9a60','13,7':'#5a3214','14,7':'#cc9a60','11,13':'#5a3214','12,13':'#a8743e','15,11':'#5a3214','5,12':'#5a3214'})[x+','+y]||null}]),
+  carrot:()=>pxArt(20,20,[
+    {sh:[['e',4.6,4.4,1.3,3.6,-.75],['e',7.6,3,1.3,3,-.2]],ramp:PXR.leaf,depth:1.1,o:'#123a1a'},
+    {sh:[['e',3,7.6,1.2,2.8,-1.2]],ramp:PXR.leafD,depth:1,o:'#123a1a'},
+    {sh:[['p',[5.2,9.8,9.8,5.2,17.8,18.4]],['e',8,8.2,3.4,3.4]],ramp:PXR.orange,depth:3,o:'#4e1e04',
+     pat:(x,y,t)=>{const u=x+y,v=x-y;return (u===19||u===24||u===29)&&Math.abs(v)<=2-((u-19)/6|0)?PXR.orange[0]:null}}]),
+  radish:()=>pxArt(20,20,[
+    {sh:[['e',6.6,4.8,2,4.4,-.55],['e',13.4,4.8,2,4.4,.55]],ramp:PXR.leafD,depth:1.3,o:'#123a1a'},
+    {sh:[['e',10,4,2.1,4.2]],ramp:PXR.leaf,depth:1.4,o:'#123a1a'},
+    {sh:[['e',10,12.2,5.8,6.6],['p',[8.6,16,11.6,16,10.6,19.6,9.8,19.6]]],ramp:PXR.white,depth:4,o:'#4a3c58',
+     pat:(x,y,t)=>y<=8?['#7aa860','#9cc87a','#c4e6a0','#e6f8d0'][t]:(y===9&&(x%2)?['#9cb88a','#c4dca8','#e6f2d4','#f4fbee'][t]:null)}]),
+  lettuce:()=>pxArt(20,20,[
+    {sh:[['e',5,10.6,4.8,5.6,-.3],['e',15,10.6,4.8,5.6,.3]],ramp:PXR.leafD,depth:2.4,o:'#123a1a'},
+    {sh:[['e',10,7.4,5.8,4.6]],ramp:PXR.leafD,depth:2.4,o:'#123a1a',bias:.06},
+    {sh:[['e',10,13.2,7,5.6]],ramp:PXR.leaf,depth:3,o:'#123a1a',
+     pat:(x,y)=>(x===10&&y>=10&&y<=17)||(y-x===3&&x>=7&&x<10)||(x+y===23&&x>10&&x<=13)?'#d6f6a2':null}]),
+  corn:()=>pxArt(20,20,[
+    {sh:[['e',10,9.4,4.4,8.4]],ramp:PXR.corn,depth:3,o:'#5a3606',
+     pat:(x,y,t)=>(x+y)%2===0&&y%2===0?PXR.corn[Math.max(0,t-1)]:(x%2===1&&y%2===1&&t===2?PXR.corn[3]:null)},
+    {sh:[['e',5.8,15.6,2,4.4,.5],['e',14.2,15.6,2,4.4,-.5]],ramp:PXR.leaf,depth:1.4,o:'#123a1a'}]),
+  berry:()=>pxArt(20,20,[
+    {sh:[['e',10,9.6,7.4,5],['e',10,12.6,5.6,4.8],['p',[5.2,13,14.8,13,10.4,19.2,9.6,19.2]]],ramp:PXR.red,depth:4,o:'#4a0c16',
+     pat:(x,y)=>y>=7&&(x*3+y*5)%7===0?'#ffe27a':null},
+    {sh:[['p',[4,5,8.4,5.8,10,3.2,11.6,5.8,16,5,12.8,7.8,10,7,7.2,7.8]]],ramp:PXR.leaf,depth:1.2,o:'#123a1a',bias:.1}]),
+  ginseng:()=>pxArt(20,20,[
+    {sh:[['e',6.6,4.4,1.8,3.4,-.6],['e',13.4,4.4,1.8,3.4,.6]],ramp:PXR.leaf,depth:1.2,o:'#123a1a'},
+    {sh:[['e',10,3.2,2,2]],ramp:PXR.red,depth:1.2,o:'#4a0c16'},
+    {sh:[['e',10,10.8,3.4,4.8],['e',7.6,15.6,1.6,3.6,.3],['e',12.4,15.6,1.6,3.6,-.3],['e',5.8,11.2,1.2,3,1],['e',14.2,11.2,1.2,3,-1]],ramp:PXR.beige,depth:2,o:'#4a2a12',
+     pat:(x,y)=>(y===9||y===12)&&x>=8&&x<=11&&(x+y)%2?'#b88452':null}]),
+  snack:()=>pxArt(20,20,[
+    {sh:[['e',10,10.6,8.4,7.8]],ramp:PXR.cookie,depth:2.4,o:'#3e1e0a',
+     pat:(x,y)=>({'6,7':1,'7,7':1,'6,8':1,'12,5':1,'13,5':1,'13,10':1,'14,10':1,'14,11':1,'8,13':1,'9,13':1,'9,14':1,'12,15':1,'13,15':1,'4,11':1,'16,13':1,'10,9':1})[x+','+y]?'#4a2416':null}])
+};
+function pxIcon(id){if(_pxIcon[id])return _pxIcon[id];const f=PX_ICON_DEF[id];return _pxIcon[id]=f?f():null}
+
 /* ----- 2. 포로 슬롯 (시즌2: 진짜 릴 회전 · 리치 연출 · 대박 동전 분수) ----- */
 const SLOT_SYM=[{id:'carrot',w:6,m:3},{id:'potato',w:5,m:5},{id:'tomato',w:4,m:8},{id:'pumpkin',w:3,m:12},{id:'berry',w:2,m:25},{id:'ginseng',w:1,m:50}];
 const SLOT_BETS=[50,100];
@@ -3194,33 +3292,130 @@ const SLOT_RX=[29,67,105],SLOT_RY=56,SLOT_RW=34,SLOT_RH=60,SLOT_CELL=28;
 function slotPick(){let r=Math.random()*SLOT_SYM.reduce((s,a)=>s+a.w,0);for(const a of SLOT_SYM){if((r-=a.w)<0)return a}return SLOT_SYM[0]}
 const slotIdx=id=>Math.max(0,SLOT_STRIP.indexOf(id));
 let _slotBg=null;
+/* ----- 포로 슬롯 기계 (시즌2 2차: 3/4 시점 입체 · 금속 테·유리 반사) ----- */
+const SLOT_GOLD=['#4a300c','#8a6020','#c8982e','#ecc65a','#fff0a8'];
+const SLOT_RED={o:'#2a0614',dd:'#4a0a22',d:'#6c1230',m:'#961c40',l:'#bc2e54',h:'#de5678'};
+let SLOT_BULBS=[];
+function slotBevel(x,X,Y,W,H,m,l,d){x.fillStyle=m;x.fillRect(X,Y,W,H);x.fillStyle=l;x.fillRect(X,Y,W,1);x.fillRect(X,Y,1,H);x.fillStyle=d;x.fillRect(X,Y+H-1,W,1);x.fillRect(X+W-1,Y,1,H)}
+function slotTrim(x,X,Y,W,H,t,inset){   // 금속 테: 바깥은 빛 받는 위·왼쪽이 밝고, 안쪽(움푹)은 반대
+  const G=SLOT_GOLD;for(let k=0;k<t;k++){const a=k<t/2;const top=inset?(a?G[3]:G[1]):(a?G[4]:G[2]),bot=inset?(a?G[1]:G[3]):(a?G[1]:G[2]);
+    x.fillStyle=top;x.fillRect(X+k,Y+k,W-k*2,1);x.fillRect(X+k,Y+k,1,H-k*2);x.fillStyle=bot;x.fillRect(X+k,Y+H-1-k,W-k*2,1);x.fillRect(X+W-1-k,Y+k,1,H-k*2)}
+  x.fillStyle=G[0];x.fillRect(X,Y+H,W,1)}
 function slotBg(){
-  if(_slotBg) return _slotBg;const c=mkCanvas(AW,AH),x=c.getContext('2d');
-  // 벽: 어두운 보라 벽돌, 바닥: 체크
+  if(_slotBg) return _slotBg;const c=mkCanvas(AW,AH),x=c.getContext('2d'),R=SLOT_RED;
+  // 벽: 어두운 보라 벽돌 + 위에서 내려오는 조명
   x.fillStyle='#1c1236';x.fillRect(0,0,AW,AH);
-  for(let yy=0;yy<190;yy+=6)for(let xx=-((yy/6)%2)*6;xx<AW;xx+=12){x.fillStyle='#241844';x.fillRect(xx+1,yy+1,10,4);x.fillStyle='#2a1d50';x.fillRect(xx+1,yy+1,10,1)}
-  for(let yy=190;yy<AH;yy+=5)for(let xx=0;xx<AW;xx+=10){x.fillStyle=((xx+yy)/5)%2?'#2a1a3e':'#33204a';x.fillRect(xx+((yy/5)%2?5:0),yy,5,5)}
-  x.fillStyle='rgba(0,0,0,.35)';x.fillRect(14,196,150,6);
-  // 기계 옆면 (3/4 시점, 오른쪽 어둡게)
-  x.fillStyle='#4a0f26';x.beginPath();x.moveTo(152,20);x.lineTo(160,26);x.lineTo(160,198);x.lineTo(152,198);x.fill();
-  // 몸통 앞면
-  x.fillStyle='#8a1838';x.fillRect(18,18,134,180);x.fillStyle='#a8244a';x.fillRect(18,18,3,180);x.fillStyle='#6a1030';x.fillRect(149,18,3,180);
-  // 금색 테두리
-  x.fillStyle='#c9a24a';x.fillRect(18,18,134,2);x.fillRect(18,48,134,2);x.fillRect(18,196,134,2);x.fillStyle='#ffe08a';x.fillRect(18,18,60,1);
-  // 간판
-  x.fillStyle='#2a0a20';x.fillRect(26,24,118,20);x.fillStyle='#3a1030';x.fillRect(26,24,118,2);
-  // 릴 창 (안으로 들어간 테두리)
-  x.fillStyle='#c9a24a';x.fillRect(24,52,122,68);x.fillStyle='#ffe08a';x.fillRect(24,52,122,1);x.fillRect(24,52,1,68);x.fillStyle='#8a6a2a';x.fillRect(24,119,122,1);x.fillRect(145,52,1,68);
-  x.fillStyle='#14081a';x.fillRect(27,54,116,64);
-  // 화면(점수판)
-  x.fillStyle='#c9a24a';x.fillRect(40,126,90,17);x.fillStyle='#0a0612';x.fillRect(42,128,86,13);x.fillStyle='#1a1028';x.fillRect(42,128,86,1);
-  // 버튼판
-  x.fillStyle='#6a1030';x.fillRect(22,150,126,16);x.fillStyle='#b8305a';x.fillRect(22,150,126,1);
-  // 동전 받침
-  x.fillStyle='#c9a24a';x.fillRect(46,172,78,18);x.fillStyle='#1a0a14';x.fillRect(49,175,72,13);x.fillStyle='#30122a';x.fillRect(49,175,72,3);
-  // 손잡이 받침
-  x.fillStyle='#8a8aa8';x.fillRect(156,96,8,16);x.fillStyle='#c8c8e0';x.fillRect(156,96,8,2);x.fillStyle='#5a5a78';x.fillRect(162,96,2,16);
+  for(let yy=0;yy<192;yy+=6)for(let xx=-((yy/6)%2)*6;xx<AW;xx+=12){x.fillStyle='#241844';x.fillRect(xx+1,yy+1,10,4);x.fillStyle='#2c1e52';x.fillRect(xx+1,yy+1,10,1)}
+  for(let r=6;r>=1;r--){x.globalAlpha=.045;x.fillStyle='#ffd0f0';x.beginPath();x.ellipse(88,40,r*16,r*20,0,0,7);x.fill()}x.globalAlpha=1;
+  for(let yy=192;yy<AH;yy+=5)for(let xx=0;xx<AW;xx+=10){x.fillStyle=((xx+yy)/5)%2?'#2a1a3e':'#33204a';x.fillRect(xx+((yy/5)%2?5:0),yy,5,5)}
+  x.fillStyle='#160c26';x.fillRect(0,192,AW,1);
+  // 바닥 그림자 (오른쪽 뒤로 길게)
+  x.fillStyle='rgba(6,2,14,.55)';x.fillRect(12,203,160,5);x.fillStyle='rgba(6,2,14,.3)';x.fillRect(16,208,156,3);x.fillRect(164,196,12,8);
+  // 윗면 (뒤로 물러나는 평행사변형, 위에서 빛 받아 밝음)
+  const top=(y0,x0,x1,dx,dy,cTop,cEdge)=>{for(let k=0;k<dy;k++){const o=Math.round(k*dx/dy);x.fillStyle=k===dy-1?cEdge:cTop;x.fillRect(x0+o,y0-k,x1-x0,1)}};
+  // 오른쪽 옆면 (그늘)
+  const side=(xa,y0,y1,dx,dy)=>{for(let k=0;k<dx;k++){const o=Math.round(k*dy/dx);x.fillStyle=k===0?R.dd:k<dx-1?R.d:R.o;x.fillRect(xa+k,y0-o,1,y1-y0+o)}};
+  // 받침대
+  slotBevel(x,12,194,148,9,'#3a1a2a','#5a2a42','#1a0812');x.fillStyle=SLOT_GOLD[2];x.fillRect(13,195,146,1);x.fillStyle=SLOT_GOLD[4];x.fillRect(13,195,50,1);
+  for(let k=0;k<6;k++){x.fillStyle='#24101c';x.fillRect(160+k,194-k,1,9)}
+  // 몸통
+  side(154,18,194,8,6);
+  x.fillStyle=R.o;x.fillRect(15,17,140,178);
+  x.fillStyle=R.m;x.fillRect(16,18,138,176);
+  x.fillStyle=R.l;x.fillRect(16,18,3,176);x.fillStyle=R.h;x.fillRect(16,18,1,176);    // 빛 받는 왼쪽 모서리
+  x.fillStyle=R.d;x.fillRect(150,18,4,176);x.fillStyle=R.dd;x.fillRect(153,18,1,176); // 그늘진 오른쪽 모서리
+  top(17,16,154,8,6,R.h,'#f08aa0');
+  // 간판 상자: 앞으로 튀어나온 등근 상자 (금속 테 + 전구)
+  x.fillStyle=R.o;x.fillRect(19,8,132,40);x.fillRect(21,6,128,2);
+  for(let k=0;k<4;k++){x.fillStyle=k<2?SLOT_GOLD[3]:SLOT_GOLD[1];x.fillRect(150+k,8-k,1,40)}
+  top(8,20,150,4,3,SLOT_GOLD[4],SLOT_GOLD[3]);
+  slotTrim(x,20,8,130,39,3,false);
+  x.fillStyle='#24061a';x.fillRect(23,11,124,33);x.fillStyle='#3a0c28';x.fillRect(23,11,124,2);x.fillStyle='#160410';x.fillRect(23,42,124,2);
+  for(let yy=14;yy<41;yy+=3){x.fillStyle='#2c0820';x.fillRect(25,yy,120,1)}
+  SLOT_BULBS=[];for(let i=0;i<16;i++)SLOT_BULBS.push([23+i*8,9]);for(let i=0;i<16;i++)SLOT_BULBS.push([23+i*8,45]);
+  // 릴 창: 두꺼운 금속 테 + 안쪽으로 들어간 깊이 (위·왼쪽 안쪽 그늘)
+  x.fillStyle=R.dd;x.fillRect(21,51,129,73);
+  slotTrim(x,22,51,126,71,4,false);
+  x.fillStyle='#0c0410';x.fillRect(26,55,118,63);
+  x.fillStyle='#000000';x.fillRect(26,55,118,2);x.fillRect(26,55,2,63);
+  // 점수판 받침 (살짝 튀어나온 판)
+  slotBevel(x,24,124,122,22,R.l,R.h,R.dd);x.fillStyle=R.m;x.fillRect(25,126,120,18);
+  for(const sx of [28,140]){x.fillStyle=SLOT_GOLD[1];x.fillRect(sx,133,3,3);x.fillStyle=SLOT_GOLD[4];x.fillRect(sx,133,1,1)}
+  slotTrim(x,38,126,94,18,2,true);x.fillStyle='#06040c';x.fillRect(40,128,90,14);
+  for(let xx=41;xx<130;xx+=3){x.fillStyle='#0e0a18';x.fillRect(xx,129,1,12)}
+  // 버튼 선반: 앞으로 튀어나온 턱 (윗면 밝게, 앞면, 아래 그늘)
+  x.fillStyle='rgba(20,0,10,.45)';x.fillRect(16,166,138,3);
+  x.fillStyle=R.o;x.fillRect(17,147,138,19);
+  top(151,18,154,3,3,'#f08aa0',R.h);
+  x.fillStyle=R.l;x.fillRect(18,151,136,2);x.fillStyle=R.m;x.fillRect(18,153,136,11);x.fillStyle=R.d;x.fillRect(18,164,136,1);
+  x.fillStyle=SLOT_GOLD[2];x.fillRect(18,153,136,1);
+  // 동전 받침: 깊게 파인 구멍 + 금속 입술
+  slotTrim(x,42,170,86,22,3,false);
+  x.fillStyle='#14060e';x.fillRect(45,173,80,16);x.fillStyle='#000000';x.fillRect(45,173,80,4);x.fillStyle='#2a0e1e';x.fillRect(45,186,80,3);
+  x.fillStyle=SLOT_GOLD[3];x.fillRect(45,188,80,1);
+  // 손잡이 상자 (오른쪽 옆면에 붙음)
+  slotBevel(x,158,94,10,22,'#9a9ab4','#e8e8f8','#4a4a62');x.fillStyle='#c8c8dc';x.fillRect(159,95,2,20);x.fillStyle='#6a6a84';x.fillRect(166,95,1,20);
+  x.fillStyle='#2a2a3a';x.fillRect(162,97,3,15);x.fillStyle='#000000';x.fillRect(162,97,1,15);
   return _slotBg=c;
+}
+function slotReel(x,i,g,ts){
+  const rx=SLOT_RX[i],ry=SLOT_RY,L=SLOT_STRIP.length,cy=ry+SLOT_RH/2,Rr=31;
+  // 종이 원통: 가운데 밝고 위아래로 둥글게 어두워짐
+  const band=['#5a4a5a','#8a7a88','#b8acb4','#ddd4d4','#f4eee6','#fffaf0'];
+  for(let yy=0;yy<SLOT_RH;yy++){const a=Math.abs((yy+.5-SLOT_RH/2)/(SLOT_RH/2)),k=a>.95?0:a>.86?1:a>.74?2:a>.56?3:a>.3?4:5;x.fillStyle=band[k];x.fillRect(rx,ry+yy,SLOT_RW,1)}
+  x.save();x.beginPath();x.rect(rx,ry,SLOT_RW,SLOT_RH);x.clip();
+  const p=g.pos[i],base=Math.floor(p),fr=p-base,blur=g.spin[i]>.5;
+  for(let k=-2;k<=2;k++){const id=SLOT_STRIP[(((base-k)%L)+L)%L],im=pxIcon(id)||CROP_ART[id];if(!im)continue;
+    const th=(k+fr)*SLOT_CELL/Rr;if(Math.abs(th)>1.45)continue;
+    const yy=Math.round(cy+Math.sin(th)*Rr),h=Math.max(2,Math.round(im.height*Math.cos(th))),X=Math.round(rx+SLOT_RW/2-im.width/2);
+    if(blur){x.globalAlpha=.3;x.drawImage(im,X,yy-h/2-7|0,im.width,h);x.drawImage(im,X,yy-h/2+7|0,im.width,h);x.globalAlpha=.75}
+    x.drawImage(im,X,Math.round(yy-h/2),im.width,h);x.globalAlpha=1}
+  x.restore();
+  // 원통 위아래 그늘 (계단 3칸)
+  for(let s=0;s<3;s++){x.fillStyle=`rgba(30,10,30,${.45-s*.14})`;x.fillRect(rx,ry+s*2,SLOT_RW,2);x.fillRect(rx,ry+SLOT_RH-2-s*2,SLOT_RW,2)}
+  x.fillStyle='rgba(0,0,0,.25)';x.fillRect(rx+SLOT_RW-2,ry,2,SLOT_RH);x.fillStyle='rgba(255,255,255,.35)';x.fillRect(rx,ry,1,SLOT_RH);
+  // 칸 사이 기둥 (금속)
+  if(i<2){const px=rx+SLOT_RW;x.fillStyle='#1a0a14';x.fillRect(px,ry,4,SLOT_RH);x.fillStyle=SLOT_GOLD[1];x.fillRect(px+1,ry,2,SLOT_RH);x.fillStyle=SLOT_GOLD[3];x.fillRect(px+1,ry,1,SLOT_RH)}
+}
+function slotGlass(x){   // 유리 반사: 왼쪽 위에서 비스듬히 지나가는 밝은 띠 두 줄
+  x.fillStyle='rgba(255,255,255,.16)';for(let yy=0;yy<63;yy++){const o=Math.round(yy*.55);x.fillRect(44-o+26,55+yy,10,1);x.fillRect(60-o+26,55+yy,3,1)}
+  x.fillStyle='rgba(255,255,255,.28)';x.fillRect(28,57,112,1);
+}
+function slotDraw(ts){
+  const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;ts=ts||performance.now();
+  x.drawImage(slotBg(),0,0);
+  afxBegin(x);
+  const spinning=arc.phase==='spin',winning=g.win>0&&ts-g.winT<3000,bt=Math.floor(ts/(winning?70:spinning?110:260));
+  // 간판 전구: 유리알 + 빛 번짐 (돌아가며 깜빡임)
+  SLOT_BULBS.forEach(([bx,by],i)=>{const on=winning?(bt+i)%2===0:(bt+i)%3===0;
+    if(on){x.fillStyle='rgba(255,236,150,.28)';x.fillRect(bx-1,by-1,6,5)}
+    x.fillStyle=on?'#ffb020':'#5a3a12';x.fillRect(bx,by,4,3);x.fillStyle=on?'#fff6c0':'#8a6a2a';x.fillRect(bx,by,3,2);x.fillStyle=on?'#ffffff':'#a88a4a';x.fillRect(bx,by,1,1)});
+  arcText(x,'포로 슬롯',85,34,winning&&bt%2?'#ffffff':'#ffd84d',13,'center','#3a0818');
+  for(let i=0;i<3;i++)slotReel(x,i,g,ts);
+  slotGlass(x);
+  for(let i=0;i<3;i++){const rx=SLOT_RX[i],ry=SLOT_RY;   // 리치: 마지막 릴 테두리 번쩍
+    if(g.sp&&g.sp.reach&&i===2&&g.spin[2]&&g.spin[1]===0){const on=Math.floor(ts/120)%2;x.fillStyle=on?'#ff3a5a':'#ffd84d';x.fillRect(rx-1,ry-1,SLOT_RW+2,2);x.fillRect(rx-1,ry+SLOT_RH-1,SLOT_RW+2,2);x.fillRect(rx-1,ry,2,SLOT_RH);x.fillRect(rx+SLOT_RW-1,ry,2,SLOT_RH)}
+    if(winning&&g.reels&&bt%2===0){x.fillStyle='#fff6b0';x.fillRect(rx,ry,SLOT_RW,1);x.fillRect(rx,ry+SLOT_RH-1,SLOT_RW,1)}}
+  // 가운데 당첨줄 + 양쪽 화살표
+  const lineOn=winning&&bt%2===0;x.fillStyle=lineOn?'#ffffff':'rgba(255,58,90,.7)';x.fillRect(28,86,114,1);
+  for(let k=0;k<4;k++){x.fillStyle=lineOn?'#ffffff':'#ff3a5a';x.fillRect(22+k,83+k,1,7-k*2);x.fillRect(147-k,83+k,1,7-k*2)}
+  // 점수판
+  const txt=winning||g.show>0&&!spinning?`+${won(Math.round(g.show))}`:spinning?(g.sp&&g.sp.reach&&g.spin[1]===0?'리치!':'···'):`${won(state.gold)}`;
+  arcText(x,txt,85,139,winning?'#ffd84d':g.sp&&g.sp.reach&&g.spin[1]===0?'#ff6b81':'#7dffcf',10,'center','#000000');
+  // 버튼: 윗면 + 앞면이 보이는 누름 단추, 고른 쪽은 눌려 있고 불이 들어옴
+  for(let k=0;k<2;k++){const on=g.bet===SLOT_BETS[k],bx=36+k*56,dn=on?1:0;
+    x.fillStyle='#1a0610';x.fillRect(bx-1,152,44,13);
+    x.fillStyle=on?'#fff6c0':'#c89a5a';x.fillRect(bx,152+dn,42,3);
+    x.fillStyle=on?'#ffd84d':'#8a5a2a';x.fillRect(bx,155+dn,42,8-dn);x.fillStyle=on?'#c88a10':'#5a3418';x.fillRect(bx,162,42,1);
+    if(on){x.fillStyle='rgba(255,230,120,.25)';x.fillRect(bx-2,150,46,2)}
+    arcText(x,`${SLOT_BETS[k]}`,bx+21,161+dn,on?'#5a2a10':'#f0d090',8,'center',on?'#fff6b0':'#3a1a08')}
+  // 동전 받침 속 동전
+  if(winning||g.show>0&&!spinning){const n=Math.min(14,Math.round(g.show/Math.max(1,g.bet)*3));for(let k=0;k<n;k++){const cx=50+((k*13)%66),cy=185-((k/5)|0)*2;x.fillStyle='#8a5a12';x.fillRect(cx,cy,7,3);x.fillStyle='#ffd84d';x.fillRect(cx,cy-1,7,3);x.fillStyle='#fff6b0';x.fillRect(cx+1,cy-1,3,1)}}
+  // 손잡이: 금속 막대 + 빨간 공 (당기면 아래로)
+  const lv=g.lever,ky=Math.round(58+lv*46),top=Math.min(ky,104),hgt=Math.abs(104-ky)+2;
+  x.fillStyle='#4a4a62';x.fillRect(162,top,4,hgt);x.fillStyle='#c8c8e0';x.fillRect(162,top,2,hgt);x.fillStyle='#ffffff';x.fillRect(162,top,1,hgt);
+  pxDisc(x,164,ky,5,'#3a0612');pxDisc(x,164,ky,4,'#a8142a');pxDisc(x,163,ky-1,3,'#e8394f');x.fillStyle='#ff9aa6';x.fillRect(161,ky-3,2,2);x.fillStyle='#ffffff';x.fillRect(161,ky-3,1,1);
+  afxEnd(x);
 }
 function slotIntro(){
   if(!arc.g||!arc.g.reels) arc.g={reels:[SLOT_SYM[0],SLOT_SYM[1],SLOT_SYM[2]],pos:[slotIdx('carrot'),slotIdx('potato'),slotIdx('tomato')],spin:[0,0,0],bet:SLOT_BETS[0],win:0,show:0,winT:0,sp:null,lever:0,last:performance.now(),rt:0,big:0};
@@ -3276,47 +3471,6 @@ function slotSpin(bet){
   const backup=setInterval(()=>{if(done||arc.id!=='slot'){clearInterval(backup);return}if(performance.now()-(g.lastDraw||0)>90){try{slotTick(performance.now())}catch(e){console.error(e)}}},60);   // 화면 갱신이 멈춰도 릴은 계속 돌게
   if(arc.id==='slot'&&performance.now()-(g.lastDraw||0)>200)slotLoopStart();
 }
-function slotDraw(ts){
-  const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;ts=ts||performance.now();
-  x.drawImage(slotBg(),0,0);
-  afxBegin(x);
-  const spinning=arc.phase==='spin',winning=g.win>0&&ts-g.winT<3000,bt=Math.floor(ts/(winning?70:spinning?110:260));
-  // 간판 전구 (돌아가며 깜빡임)
-  for(let i=0;i<17;i++){const on=winning?(bt+i)%2===0:(bt+i)%3===0,bx=24+i*7.4|0;for(const by of [21,45]){x.fillStyle=on?'#fff6b0':'#7a5a2a';x.fillRect(bx,by,3,2);if(on){x.fillStyle='rgba(255,246,176,.35)';x.fillRect(bx-1,by-1,5,4)}}}
-  arcText(x,'포로 슬롯',85,39,winning&&bt%2?'#ffffff':'#ffd84d',13,'center','#3a0818');
-  // 릴
-  const L=SLOT_STRIP.length;
-  for(let i=0;i<3;i++){const rx=SLOT_RX[i],ry=SLOT_RY;x.fillStyle='#fbf7ee';x.fillRect(rx,ry,SLOT_RW,SLOT_RH);
-    x.save();x.beginPath();x.rect(rx,ry,SLOT_RW,SLOT_RH);x.clip();
-    const p=g.pos[i],base=Math.floor(p),fr=p-base,cy=ry+SLOT_RH/2,blur=g.spin[i]>.5;
-    for(let k=-2;k<=2;k++){const id=SLOT_STRIP[(((base-k)%L)+L)%L],im=CROP_ART[id];if(!im)continue;const yy=Math.round(cy+(k+fr)*SLOT_CELL),w=im.width*2,h=im.height*2;
-      if(blur){x.globalAlpha=.35;x.drawImage(im,rx+SLOT_RW/2-w/2,yy-h/2-6,w,h);x.drawImage(im,rx+SLOT_RW/2-w/2,yy-h/2+6,w,h);x.globalAlpha=.7}
-      x.drawImage(im,rx+SLOT_RW/2-w/2,yy-h/2,w,h);x.globalAlpha=1}
-    x.restore();
-    // 원통 그늘: 위·아래로 갈수록 어둡게 (계단)
-    for(let s=0;s<4;s++){x.fillStyle=`rgba(40,20,40,${.42-s*.1})`;x.fillRect(rx,ry+s*3,SLOT_RW,3);x.fillRect(rx,ry+SLOT_RH-3-s*3,SLOT_RW,3)}
-    x.fillStyle='rgba(255,255,255,.5)';x.fillRect(rx+2,ry+14,2,SLOT_RH-28);
-    // 칸 사이 기둥
-    if(i<2){x.fillStyle='#2a1020';x.fillRect(rx+SLOT_RW,ry,4,SLOT_RH);x.fillStyle='#4a2038';x.fillRect(rx+SLOT_RW,ry,1,SLOT_RH)}
-    // 리치: 마지막 릴 테두리 번쩍
-    if(g.sp&&g.sp.reach&&i===2&&g.spin[2]&&g.spin[1]===0){const on=Math.floor(ts/120)%2;x.fillStyle=on?'#ff3a5a':'#ffd84d';x.fillRect(rx-1,ry-1,SLOT_RW+2,2);x.fillRect(rx-1,ry+SLOT_RH-1,SLOT_RW+2,2);x.fillRect(rx-1,ry,2,SLOT_RH);x.fillRect(rx+SLOT_RW-1,ry,2,SLOT_RH)}
-  }
-  // 가운데 당첨줄
-  const lineOn=winning&&bt%2===0;x.fillStyle=lineOn?'#ffffff':'rgba(255,58,90,.75)';x.fillRect(27,86,116,1);
-  x.fillStyle=lineOn?'#ffffff':'#ff3a5a';for(let k=0;k<4;k++){x.fillRect(22+k,83+k,1,7-k*2);x.fillRect(147-k,83+k,1,7-k*2)}
-  // 점수판
-  const txt=winning||g.show>0&&!spinning?`+${won(Math.round(g.show))}`:spinning?(g.sp&&g.sp.reach&&g.spin[1]===0?'리치!':'···'):`${won(state.gold)}`;
-  arcText(x,txt,85,139,winning?'#ffd84d':g.sp&&g.sp.reach&&g.spin[1]===0?'#ff6b81':'#7dffcf',10,'center','#000000');
-  // 버튼판: 건 돈 표시 등
-  for(let k=0;k<2;k++){const on=g.bet===SLOT_BETS[k],bx=36+k*56;x.fillStyle=on?'#ffd84d':'#5a3a2a';x.fillRect(bx,154,42,9);x.fillStyle=on?'#fff6b0':'#7a5a3a';x.fillRect(bx,154,42,1);arcText(x,`${SLOT_BETS[k]}`,bx+21,162,on?'#5a2a10':'#c9a24a',8,'center',on?'#ffe890':'#2a1010')}
-  // 동전 받침 속 동전
-  if(winning||g.show>0&&!spinning){const n=Math.min(14,Math.round(g.show/Math.max(1,g.bet)*3));for(let k=0;k<n;k++){const cx=54+((k*13)%60),cy=184-((k/5)|0)*2;x.fillStyle='#8a5a12';x.fillRect(cx,cy,7,3);x.fillStyle='#ffd84d';x.fillRect(cx,cy-1,7,3);x.fillStyle='#fff6b0';x.fillRect(cx+1,cy-1,2,1)}}
-  // 손잡이 (당기면 아래로)
-  const lv=g.lever,ky=Math.round(60+lv*44);x.fillStyle='#9a9ab8';x.fillRect(159,Math.min(ky,98),3,Math.abs(98-ky)+2);x.fillStyle='#dcdcf0';x.fillRect(159,Math.min(ky,98),1,Math.abs(98-ky)+2);
-  pxDisc(x,160,ky,4,'#8a1020');pxDisc(x,160,ky,3,'#e8394f');x.fillStyle='#ffb0b8';x.fillRect(158,ky-2,2,2);
-  afxEnd(x);
-}
-
 /* ----- 3. 짝 맞추기 (시즌2: 카드 뒤집기 · 연속 성공 보너스 · 시간 막대) ----- */
 const MEM_X=10,MEM_Y=30,MEM_W=38,MEM_H=44,MEM_GAP=2,MEM_STREAK=5;
 let _memBg=null,_memBack=null;const _memFace={};
