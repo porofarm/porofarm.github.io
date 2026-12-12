@@ -1217,22 +1217,21 @@ function makeSoil(kind){   // kind: 0 마른 밭, 1 물 준 밭, 2 물이 필요
 const SOIL_DRY=makeSoil(0),SOIL_WET=makeSoil(1),SOIL_THIRST=makeSoil(2);
 function makePlotFrame(lv){   // 밭 테두리 (가운데는 비어 있음)
   const c=mkCanvas(24,24),R=pR(c.getContext('2d'));
-  const P=lv===1?['#e8b67e','#c98a52','#9a6039','#6d4029','#3d2414']:lv===2?['#e4e7ee','#bfc4d0','#959cae','#6a7184','#3e4250']:['#fff1a8','#ffd84d','#d9a62e','#9a6a1c','#5e3e10'];
+  const P=lv===1?['#e8b67e','#c98a52','#9a6039','#6d4029','#3d2414']:['#fff1a8','#ffd84d','#d9a62e','#9a6a1c','#5e3e10'];   // 1 나무, 2·3 금
   R(P[4],0,0,24,1);R(P[4],0,23,24,1);R(P[4],0,0,1,24);R(P[4],23,0,1,24);                 // 바깥 선
   R(P[1],1,1,22,1);R(P[1],1,1,1,22);R(P[2],1,22,22,1);R(P[2],22,1,1,22);                   // 2칸 테 (위·왼쪽 밝게)
   R(P[0],1,1,22,1);R(P[0],1,1,1,22);R(P[3],1,22,22,1);R(P[3],22,1,1,22);
   if(lv===1){for(const a of [7,13,19]){R(P[3],a,1,1,1);R(P[4],a,22,1,1);R(P[3],1,a,1,1);R(P[4],22,a,1,1)}}   // 나무 이음매
-  if(lv===2){for(let a=3;a<22;a+=4){R(P[3],a,1,1,1);R(P[4],a+2,22,1,1);R(P[3],1,a+2,1,1);R(P[4],22,a,1,1);R(P[1],a+1,1,1,1)}}   // 돌 사이 줄눈
-  if(lv>=3){for(let a=4;a<21;a+=4){R('#fff8d8',a,1,1,1);R(P[4],a,22,1,1)}}              // 금 테 광택
+  if(lv>=2){for(let a=4;a<21;a+=4){R('#fff8d8',a,1,1,1);R(P[4],a,22,1,1)}}              // 금 테 광택
   for(const [x,y] of [[0,0],[20,0],[0,20],[20,20]]){                                       // 모서리 기둥 + 자동 물주기 꼭지
     R(P[4],x,y,4,4);R(P[1],x+1,y,3,3);R(P[0],x+1,y,2,1);R(P[0],x,y+1,1,2);R(P[3],x+3,y+1,1,3);R(P[3],x+1,y+3,3,1);
-    if(lv<4){R('#2f6e9a',x+1,y+1,2,2);R('#7fc4ff',x+1,y+1,1,1)}
+    if(lv<3){R('#2f6e9a',x+1,y+1,2,2);R('#7fc4ff',x+1,y+1,1,1)}
     else{const g=[['#ff8a96','#e8394f','#9e1a2c'],['#9fd0ff','#3ea6ff','#1f5f9a'],['#9ff0b0','#3fbf6a','#1f6a3a'],['#e0b0ff','#a85ae0','#5e2a8a']][(x?1:0)+(y?2:0)];
-      R(g[1],x+1,y+1,2,2);R(g[0],x+1,y+1,1,1);R(g[2],x+2,y+2,1,1)}}                         // Lv4: 모서리 보석
-  if(lv===4){for(const [x,y] of [[11,0],[0,11],[22,11],[11,22]]){R(P[4],x,y,2,2);R('#3ea6ff',x,y,2,2);R('#d8f0ff',x,y,1,1)}}   // 가운데 작은 보석
+      R(g[1],x+1,y+1,2,2);R(g[0],x+1,y+1,1,1);R(g[2],x+2,y+2,1,1)}}                         // 마지막 단계: 모서리 보석
+  if(lv===3){for(const [x,y] of [[11,0],[0,11],[22,11],[11,22]]){R(P[4],x,y,2,2);R('#3ea6ff',x,y,2,2);R('#d8f0ff',x,y,1,1)}}   // 가운데 작은 보석
   return c;
 }
-const PLOT_FRAME=[1,2,3,4].map(makePlotFrame);
+const PLOT_FRAME=[1,2,3].map(makePlotFrame);   // 화면 Lv2 나무 · Lv3 금 · Lv4 보석 (기본 밭이 Lv1)
 const SPROUT={L:'#6cc95a',l:'#3e8a3a',K:'#b4ec8a',d:'#2a6630',s:'#5a361f',S:'#8a5a34',n:'#e9d3a0'};
 const STAGE_ART=[
   strSprite([".SSS.....SSS.","SsnsS...SsnsS",".sss.....sss."],SPROUT,false),                                // 1단계: 씨앗 심은 흙무덤
@@ -1270,9 +1269,9 @@ function drawPlot(ctx,ox,oy,plot,t,i){
   const thirsty=plot&&plot.at===null;
   ctx.drawImage(thirsty?SOIL_THIRST:plot?SOIL_WET:SOIL_DRY,ox,oy);
   const lv=plotLv(i);
-  if(lv>=1){ctx.drawImage(PLOT_FRAME[Math.min(lv,4)-1],ox,oy);   // 밭 레벨 테두리: Lv1 나무 · Lv2 돌 · Lv3 금 · Lv4 보석
+  if(lv>=1){ctx.drawImage(PLOT_FRAME[Math.min(lv,3)-1],ox,oy);   // 밭 레벨 테두리 (화면 표시: 기본 Lv1, 나무 Lv2, 금 Lv3, 보석 Lv4)
     if(Math.floor(t/700)%4===0){ctx.fillStyle='#bfe3ff';ctx.fillRect(ox+11,oy+2,2,1)}   // 자동 물주기 물방울
-    if(lv>=4){const k=Math.floor(t/90)%40,q=k<10?[2+k*2,0]:k<20?[23,2+(k-10)*2]:k<30?[21-(k-20)*2,23]:[0,21-(k-30)*2];   // 테두리를 도는 반짝임
+    if(lv>=3){const k=Math.floor(t/90)%40,q=k<10?[2+k*2,0]:k<20?[23,2+(k-10)*2]:k<30?[21-(k-20)*2,23]:[0,21-(k-30)*2];   // 테두리를 도는 반짝임
       ctx.fillStyle='#ffffff';ctx.fillRect(ox+q[0],oy+q[1],1,1);ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(ox+q[0]-1,oy+q[1],3,1);ctx.fillRect(ox+q[0],oy+q[1]-1,1,3)}}
   if(!plot) return;
   const c=CBY[plot.crop],p=plot.at===null?0:(t-plot.at)/(growOf(plot)*1000);
@@ -5789,14 +5788,14 @@ function upgradeField(){
   if(state.gold<nx.price){toast(`골드가 부족해요 (${won(nx.price)}골드 필요)`);return}
   if(!Array.isArray(state.plotLv)) state.plotLv=Array(PLOT_COUNT).fill(0);
   state.gold-=nx.price;state.plotLv[i]=lv+1;save();refresh();
-  toast(`이 밭이 Lv${lv+1}이 됐어요! 자라는 시간 ${Math.round(fieldCut(i)*100)}% 단축 + 자동 물주기`);
+  toast(`이 밭이 Lv${lv+2}이 됐어요! 자라는 시간 ${Math.round(fieldCut(i)*100)}% 단축 + 자동 물주기`);
   if(pickerOpen) openPicker(i);
 }
 function fieldUpBox(){
   const i=pickerPlot,lv=plotLv(i),nx=FIELD_UP[lv],cutNow=Math.round(fieldCut(i)*100);
   const box=el('div',{class:'fieldup'},
-    el('div',{},el('b',{text:`이 밭 Lv${lv}`}),el('span',{class:'small',text:lv?` · 자라는 시간 ${cutNow}% 단축 · 자동 물주기`:' · 기본 밭'})));
-  if(nx){const b=el('button',{class:'btn on',type:'button',text:`이 밭만 Lv${lv+1}로 업그레이드 (${won(nx.price)}골드)`});b.addEventListener('click',upgradeField);
+    el('div',{},el('b',{text:`이 밭 Lv${lv+1}`}),el('span',{class:'small',text:lv?` · 자라는 시간 ${cutNow}% 단축 · 자동 물주기`:' · 기본 밭'})));
+  if(nx){const b=el('button',{class:'btn on',type:'button',text:`이 밭만 Lv${lv+2}로 업그레이드 (${won(nx.price)}골드)`});b.addEventListener('click',upgradeField);
     box.append(el('div',{class:'small',text:`다음 단계: 이 밭 한 칸의 자라는 시간 ${Math.round(nx.cut*100)}% 단축${nx.auto?' + 자동 물주기':''} (밭마다 따로 업그레이드해요)`}),b)}
   else box.append(el('div',{class:'small',text:'이 밭은 최고 단계예요!'}));
   return box;
