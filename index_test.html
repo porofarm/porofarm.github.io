@@ -364,11 +364,12 @@ const CAN_LEVELS=[{cap:1,price:0},{cap:2,price:300},{cap:3,price:800},{cap:5,pri
 const canCap=lv=>CAN_LEVELS[lv-1].cap;
 // 밭 늘리기 가격 (임시값): 3번째 밭 150골드부터 1.6배씩 오름
 // 밭 늘리기 가격 (임시값): 3번째 칸 500골드부터 칸마다 2.2배, 앞 두 자리만 남기고 반올림
-// 밭 업그레이드 (모든 밭에 적용): Lv1 1000골드 성장 5% 단축 + 자동 물주기, Lv2 5000골드 성장 20% 단축(총)
-const FIELD_UP=[{price:1000,cut:.05,auto:true},{price:5000,cut:.20,auto:true}];
+// 밭 업그레이드 (밭 한 칸마다): 화면 Lv2 1000골드 5% 단축 + 자동 물주기, Lv3 5000골드 20%, Lv4 10000골드 30% + 비료 자동 뿌리기
+const FIELD_UP=[{price:1000,cut:.05,auto:true},{price:5000,cut:.20,auto:true},{price:10000,cut:.30,auto:true,fert:true}];   // 화면 Lv2·Lv3·Lv4 (기본 밭이 Lv1). Lv4는 비료 자동 뿌리기
 const plotLv=i=>(state.plotLv&&state.plotLv[i])|0;   // 밭 업그레이드는 밭 한 칸마다 따로
 const fieldCut=i=>plotLv(i)>0?FIELD_UP[plotLv(i)-1].cut:0;
 const fieldAuto=i=>plotLv(i)>0&&FIELD_UP[plotLv(i)-1].auto;
+const fieldFert=i=>plotLv(i)>0&&!!FIELD_UP[plotLv(i)-1].fert;   // 심을 때 비료가 저절로 뿌려짐 (가진 비료는 안 씀)
 const plotPrice=n=>{const v=500*Math.pow(2.2,n-START_PLOTS),p=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/p)*p};
 /* 시즌2 작물표: 짧을수록 시간당 이익이 크고(노동한 만큼), 길수록 조금씩 줄어듦. kind = 시세 성격 */
 const CROPS=[
@@ -5787,16 +5788,18 @@ function upgradeField(){
   const lv=plotLv(i),nx=FIELD_UP[lv];if(!nx){toast('이 밭은 이미 최고 단계예요!');return}
   if(state.gold<nx.price){toast(`골드가 부족해요 (${won(nx.price)}골드 필요)`);return}
   if(!Array.isArray(state.plotLv)) state.plotLv=Array(PLOT_COUNT).fill(0);
-  state.gold-=nx.price;state.plotLv[i]=lv+1;save();refresh();
-  toast(`이 밭이 Lv${lv+2}이 됐어요! 자라는 시간 ${Math.round(fieldCut(i)*100)}% 단축 + 자동 물주기`);
+  state.gold-=nx.price;state.plotLv[i]=lv+1;
+  const p=state.plots[i];if(nx.fert&&p&&!p.fert){p.fert=1;addSplash(i)}   // 이미 심어 둔 작물에도 바로 비료
+  save();refresh();
+  toast(`이 밭이 Lv${lv+2}이 됐어요! 자라는 시간 ${Math.round(fieldCut(i)*100)}% 단축 + 자동 물주기${nx.fert?' + 비료 자동 뿌리기':''}`);
   if(pickerOpen) openPicker(i);
 }
 function fieldUpBox(){
   const i=pickerPlot,lv=plotLv(i),nx=FIELD_UP[lv],cutNow=Math.round(fieldCut(i)*100);
   const box=el('div',{class:'fieldup'},
-    el('div',{},el('b',{text:`이 밭 Lv${lv+1}`}),el('span',{class:'small',text:lv?` · 자라는 시간 ${cutNow}% 단축 · 자동 물주기`:' · 기본 밭'})));
+    el('div',{},el('b',{text:`이 밭 Lv${lv+1}`}),el('span',{class:'small',text:lv?` · 자라는 시간 ${cutNow}% 단축 · 자동 물주기${fieldFert(i)?' · 비료 자동':''}`:' · 기본 밭'})));
   if(nx){const b=el('button',{class:'btn on',type:'button',text:`이 밭만 Lv${lv+2}로 업그레이드 (${won(nx.price)}골드)`});b.addEventListener('click',upgradeField);
-    box.append(el('div',{class:'small',text:`다음 단계: 이 밭 한 칸의 자라는 시간 ${Math.round(nx.cut*100)}% 단축${nx.auto?' + 자동 물주기':''} (밭마다 따로 업그레이드해요)`}),b)}
+    box.append(el('div',{class:'small',text:`다음 단계: 이 밭 한 칸의 자라는 시간 ${Math.round(nx.cut*100)}% 단축${nx.auto?' + 자동 물주기':''}${nx.fert?' + 심을 때 비료 자동 뿌리기 (가진 비료는 안 써요)':''} (밭마다 따로 업그레이드해요)`}),b)}
   else box.append(el('div',{class:'small',text:'이 밭은 최고 단계예요!'}));
   return box;
 }
@@ -5804,10 +5807,10 @@ function closePicker(){pickerOpen=false;pickerPlot=-1;$('picker').hidden=true}
 function pickSeed(id){
   const i=pickerPlot;closePicker();
   if(i<0||state.plots[i]||state.seeds[id]<=0) return;
-  const auto=fieldAuto(i);
-  state.seeds[id]--;state.plots[i]={crop:id,at:auto?now():null,dur:Math.round(CBY[id].grow*(1-fieldCut(i)))};save();refresh();if(auto)addSplash(i);
+  const auto=fieldAuto(i),af=fieldFert(i);
+  state.seeds[id]--;state.plots[i]={crop:id,at:auto?now():null,dur:Math.round(CBY[id].grow*(1-fieldCut(i)))};if(af)state.plots[i].fert=1;save();refresh();if(auto)addSplash(i);
   const nm=CBY[id].name,code=nm.charCodeAt(nm.length-1)-0xAC00;
-  toast(auto?`${nm}${code>=0&&code%28?'을':'를'} 심었어요! 자동 물주기로 바로 자라기 시작해요`:`${nm}${code>=0&&code%28?'을':'를'} 심었어요! 물을 주면 자라기 시작해요`);
+  toast(auto?`${nm}${code>=0&&code%28?'을':'를'} 심었어요! 자동 물주기${af?'와 비료 자동 뿌리기':''}로 바로 자라기 시작해요`:`${nm}${code>=0&&code%28?'을':'를'} 심었어요! 물을 주면 자라기 시작해요`);
 }
 function fillCan(){
   const cap=canCap(state.can.level);
