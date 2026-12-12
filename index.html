@@ -362,14 +362,14 @@ const PLOT_COUNT=12, START_PLOTS=2;
 // 물뿌리개: 레벨마다 한 번 물을 떠서 줄 수 있는 횟수 (강화 가격은 임시값)
 const CAN_LEVELS=[{cap:1,price:0},{cap:2,price:300},{cap:3,price:800},{cap:5,price:2000}];
 const canCap=lv=>CAN_LEVELS[lv-1].cap;
-// 밭 늘리기 가격 (임시값): 3번째 칸 1000골드부터 칸마다 1.55배, 앞 두 자리만 남기고 반올림 (12번째 칸 52000)
+// 밭 늘리기 가격 (임시값): 3번째 칸 1000골드부터 칸마다 1.8배, 앞 두 자리만 남기고 반올림 (12번째 칸 200000)
 // 밭 업그레이드 (밭 한 칸마다): 화면 Lv2 1000골드 5% 단축 + 자동 물주기, Lv3 5000골드 20%, Lv4 10000골드 30% + 비료 자동 뿌리기
 const FIELD_UP=[{price:1000,cut:.05,auto:true},{price:5000,cut:.20,auto:true},{price:10000,cut:.30,auto:true,fert:true}];   // 화면 Lv2·Lv3·Lv4 (기본 밭이 Lv1). Lv4는 비료 자동 뿌리기
 const plotLv=i=>(state.plotLv&&state.plotLv[i])|0;   // 밭 업그레이드는 밭 한 칸마다 따로
 const fieldCut=i=>plotLv(i)>0?FIELD_UP[plotLv(i)-1].cut:0;
 const fieldAuto=i=>plotLv(i)>0&&FIELD_UP[plotLv(i)-1].auto;
 const fieldFert=i=>plotLv(i)>0&&!!FIELD_UP[plotLv(i)-1].fert;   // 심을 때 비료가 저절로 뿌려짐 (가진 비료는 안 씀)
-const plotPrice=n=>{const v=1000*Math.pow(1.55,n-START_PLOTS),p=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/p)*p};
+const plotPrice=n=>{const v=1000*Math.pow(1.8,n-START_PLOTS),p=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/p)*p};
 /* 시즌2 작물표: 짧을수록 시간당 이익이 크고(노동한 만큼), 길수록 조금씩 줄어듦. kind = 시세 성격 */
 const CROPS=[
   {id:'radish',    name:'무',    seed:5,    base:12,    grow:30,    kind:'stable', vol:.04, color:'#f4f1e6'},
