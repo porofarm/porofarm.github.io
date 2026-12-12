@@ -179,6 +179,7 @@ summary{color:var(--sub)}
 #duelScore{font-size:15px;font-weight:bold;margin-top:4px}#duelRps{display:flex;gap:8px;margin-top:10px}#duelRps[hidden]{display:none}.rpsb{flex:1;min-height:96px;font-size:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;touch-action:manipulation}.rpsb span{font-size:13px}.rpsb.sel{background:#ffd84d;color:#2a2030}.rpsb:disabled{opacity:.45}.rpsb.sel:disabled{opacity:1}
 #newsBar{position:fixed;left:50%;top:calc(78px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;max-width:92vw;padding:10px 16px;background:linear-gradient(90deg,#7a4fb0,#c0392b);color:#fff8e6;font-weight:bold;text-align:center;box-shadow:0 -3px 0 0 #ffd84d,0 3px 0 0 #ffd84d,-3px 0 0 0 #ffd84d,3px 0 0 0 #ffd84d;pointer-events:none;animation:newsIn .35s ease-out}#newsBar[hidden]{display:none}@keyframes newsIn{from{transform:translate(-50%,-30px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 #duelTrade .box{text-align:left}
+#duelStage{display:block;margin:8px auto 0;image-rendering:pixelated;background:#1a1230;box-shadow:0 0 0 2px #120c1c}#duelStage[hidden]{display:none}.rpsimg{width:80px;height:62px;image-rendering:pixelated}
 #arc{position:fixed;inset:0;z-index:14;display:flex;align-items:center;justify-content:center;background:rgba(8,12,20,.5);padding:10px}
 #arc[hidden]{display:none}
 .arcbox{width:min(380px,100%);text-align:center;max-height:96vh}
@@ -325,6 +326,7 @@ summary{color:var(--sub)}
 <div id="duel" hidden><div class="pkbox px duelbox">
   <div class="pkhead"><b id="duelTitle">대결</b></div>
   <div id="duelMsg" class="dlgtext"></div>
+  <canvas id="duelStage" width="180" height="84" hidden></canvas>
   <div class="knitbar"><div id="duelBar"></div></div>
   <div id="duelScore" class="small"></div>
   <div id="duelTrade"></div>
@@ -6777,7 +6779,97 @@ function openDuelUI(){
   $('duelClose').hidden=true;$('duelScore').textContent='';$('duelBar').style.width='0%';$('duelMsg').textContent='';$('duelTrade').replaceChildren();
   const isRps=mp.duel.d.type==='rps';$('duelBar').parentElement.hidden=isTrade||isRps;
   btn.hidden=isTrade||isRps;$('duelRps').hidden=!isRps;document.querySelectorAll('.rpsb').forEach(b=>{b.disabled=true;b.classList.remove('sel')});
-  updateDuelUI();
+  updateDuelUI();try{duelStageStart()}catch(e){console.error(e)}
+}
+/* ----- 대결 무대 그림 (시즌2 3차) -----
+   보기만 함: mp.duel·서버 값을 읽어서 그림만 그려요. 판정·점수·골드·동기화(서버 쓰기)는 하나도 바꾸지 않아요 */
+const DST={raf:0,parts:[],taps:0,last:0,res:null,hand:null,init:false};
+const DUEL_SKIN=['#a0563a','#d88c62','#f2b88c','#ffdcbc'];
+function duelHands(){   // 바위·가위·보 손 (40×31, 1배 도트, 오른쪽을 봄)
+  if(DST.hand)return DST.hand;const SC=1.42,pxArt_=(w,h,parts)=>pxArt(Math.round(w*SC),Math.round(h*SC),parts.map(q=>({...q,depth:(q.depth||3)*SC,sh:q.sh.map(e=>e[0]==='e'?['e',e[1]*SC,e[2]*SC,e[3]*SC,e[4]*SC,e[5]||0]:['p',e[1].map(v=>v*SC)])})));const S=DUEL_SKIN,o='#4a2418',sl=['#2a4a8a','#3f6fc8','#6a98e8','#a8c8ff'];
+  const sleeve={sh:[['p',[0,6,7,6,7,17,0,17]]],ramp:sl,depth:1.6,o:'#16264a'};
+  const k=(cx,cy,rx,ry,r)=>({sh:[['e',cx,cy,rx,ry,r||0]],ramp:S,depth:1.3,o});
+  const H={
+    r:()=>pxArt_(28,22,[sleeve,{sh:[['e',13,11.5,7,6]],ramp:S,depth:3,o},k(19,6.6,2.8,2),k(20,10,2.8,2),k(19.8,13.4,2.8,2),k(18.6,16.6,2.6,1.8),k(12.5,15.5,4.5,2,-.1)]),
+    s:()=>pxArt_(28,22,[sleeve,{sh:[['e',12.5,12,6.5,5.8]],ramp:S,depth:3,o},{sh:[['e',21.5,6.5,6,1.7,-.35]],ramp:S,depth:1.2,o},{sh:[['e',22,11.5,6,1.7,.12]],ramp:S,depth:1.2,o},k(18.2,15,2.6,1.9),k(17,17.6,2.4,1.7),k(11.5,16.4,4.2,1.9,-.1)]),
+    p:()=>pxArt_(28,22,[sleeve,{sh:[['e',12,11.5,6.2,6]],ramp:S,depth:3,o},{sh:[['e',21,5.2,5.6,1.6,-.18]],ramp:S,depth:1.2,o},{sh:[['e',22.2,9.2,5.8,1.6,-.04]],ramp:S,depth:1.2,o},{sh:[['e',22,13.2,5.6,1.6,.08]],ramp:S,depth:1.2,o},{sh:[['e',20.6,17,4.8,1.5,.2]],ramp:S,depth:1.2,o},{sh:[['e',10,4.6,1.7,3.6,-.5]],ramp:S,depth:1.2,o}])};
+  const out={};for(const p of ['r','s','p']){const c=H[p]();out[p]=c;
+    // 상대 손: 좌우 뒤집고 소매는 빨강
+    const m=mkCanvas(c.width,c.height),q=m.getContext('2d');q.translate(c.width,0);q.scale(-1,1);q.drawImage(c,0,0);const d=q.getImageData(0,0,m.width,m.height),a=d.data;
+    const h2=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16)),F=[...sl,'#16264a',pxMix('#16264a',sl[0],.45)].map(h2),T=[...['#7a1a26','#c83a4a','#f06a74','#ffb0b8'],'#4a0c16',pxMix('#4a0c16','#7a1a26',.45)].map(h2);
+    for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;for(let j=0;j<F.length;j++)if(a[i]===F[j][0]&&a[i+1]===F[j][1]&&a[i+2]===F[j][2]){a[i]=T[j][0];a[i+1]=T[j][1];a[i+2]=T[j][2];break}}
+    q.setTransform(1,0,0,1,0,0);q.putImageData(d,0,0);out[p+'R']=m}
+  return DST.hand=out;
+}
+function duelStageInit(){
+  if(DST.init)return;DST.init=true;const H=duelHands();
+  document.querySelectorAll('.rpsb').forEach(b=>{const p=b.dataset.p;if(!H[p])return;for(const n of [...b.childNodes])if(n.nodeType===3)n.remove();   // 이모지 글자 → 도트 손 그림
+    const c=mkCanvas(H[p].width,H[p].height);c.className='rpsimg';c.getContext('2d').drawImage(H[p],0,0);b.prepend(c)});
+}
+function duelStageFit(){const cv=$('duelStage'),w=cv.parentElement.clientWidth||300,dpr=window.devicePixelRatio||1,k=Math.max(1,Math.floor(w*dpr/180));cv.style.width=(180*k/dpr)+'px';cv.style.height=(84*k/dpr)+'px'}
+function duelStageStart(){
+  duelStageInit();const cv=$('duelStage'),me=mp.duel;cancelAnimationFrame(DST.raf);
+  cv.hidden=!me||!me.d||me.d.type==='trade';if(cv.hidden)return;
+  DST.parts.length=0;DST.taps=0;DST.res=null;DST.end=null;DST.last=performance.now();duelStageFit();
+  const loop=ts=>{if($('duel').hidden||!mp.duel||!mp.duel.d||mp.duel.d.type==='trade')return;try{duelStageDraw(ts)}catch(e){console.error(e);return}DST.raf=requestAnimationFrame(loop)};
+  DST.raf=requestAnimationFrame(loop);
+}
+function dsBurst(X,Y,n,cols,sp,g,life){for(let i=0;i<n&&DST.parts.length<160;i++){const a=Math.random()*6.283,v=sp*(.4+Math.random()*.8);DST.parts.push({x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-sp*.3,g,t:0,life:life*(.6+Math.random()*.6),c:cols[i%cols.length]})}}
+function duelStageDraw(ts){
+  const cv=$('duelStage'),x=cv.getContext('2d'),me=mp.duel,d=me.d,t=srvNow(),T=ts/1000,W=180,Hh=84;x.imageSmoothingEnabled=false;
+  const dt=Math.min(.05,(ts-DST.last)/1000);DST.last=ts;
+  // 배경: 보랏빛 무대 + 조명
+  const bands=['#1a1230','#211840','#2a1e4e','#33245a'];for(let i=0;i<4;i++){x.fillStyle=bands[i];x.fillRect(0,i*14,W,14)}
+  x.fillStyle='#3a2a1c';x.fillRect(0,56,W,28);x.fillStyle='#5a4028';x.fillRect(0,56,W,2);x.fillStyle='#4a3422';for(let X=0;X<W;X+=18)x.fillRect(X,58,1,26);
+  for(let i=0;i<14;i++){const X=Math.floor(hash3(i,1,77)*W),Y=Math.floor(hash3(i,2,77)*50);if(Math.floor(T*2+i)%4===0){x.fillStyle='#8a7ad8';x.fillRect(X,Y,1,1)}}
+  const [mine,theirs]=duelNames(),applied=me.applied,win=d.winner?(d.winner==='tie'?0:d.winner===meKey()?1:-1):0;
+  arcText(x,String(mine).slice(0,8),4,10,'#a8c8ff',9,'left');arcText(x,String(theirs).slice(0,8),W-4,10,'#ffb0b8',9,'right');arcText(x,'VS',W/2,11,'#ffd84d',10);
+  let shake=0;
+  if(d.type==='arm'){
+    const their=Number(d['score'+youKey()])||0,my=me.taps,tot=Math.max(1,my+their),act=t>=d.startAt&&t<d.startAt+10000;
+    let tilt=my+their?my/tot-.5:0;if(applied)tilt=win>0?.5:win<0?-.5:0;tilt=Math.max(-.5,Math.min(.5,tilt));
+    if(my>DST.taps){DST.taps=my;dsBurst(90+tilt*64,36,3,['#ffffff','#ffe08a'],40,60,.35)}
+    shake=act?Math.round(Math.sin(T*40)*1):0;
+    const hx=Math.round(90+tilt*64)+shake,hy=Math.round(34+Math.abs(tilt)*30);
+    const arm=(ex,ey,col,lt,sx,sy)=>{const n=40;for(let i=0;i<=n;i++){const s=i/n,X=Math.round(sx+(ex-sx)*s),Y=Math.round(sy+(ey-sy)*s);x.fillStyle='#120c1c';x.fillRect(X-5,Y-5,11,11)}for(let i=0;i<=n;i++){const s=i/n,X=Math.round(sx+(ex-sx)*s),Y=Math.round(sy+(ey-sy)*s);x.fillStyle=col;x.fillRect(X-4,Y-4,9,9);x.fillStyle=lt;x.fillRect(X-4,Y-4,9,2)}for(let i=0;i<=n;i++){const s=i/n,X=Math.round(ex+(hx-ex)*s),Y=Math.round(ey+(hy-ey)*s);x.fillStyle='#120c1c';x.fillRect(X-4,Y-4,9,9)}
+      for(let i=0;i<=n;i++){const s=i/n,X=Math.round(ex+(hx-ex)*s),Y=Math.round(ey+(hy-ey)*s);x.fillStyle=s<.25?col:DUEL_SKIN[1];x.fillRect(X-3,Y-3,7,7);x.fillStyle=s<.25?lt:DUEL_SKIN[2];x.fillRect(X-3,Y-3,7,2)}};
+    arm(64,64,'#3f6fc8','#6a98e8',22,90);arm(116,64,'#c83a4a','#f06a74',158,90);x.fillStyle='#120c1c';x.fillRect(60,65,10,3);x.fillRect(110,65,10,3);
+    pxDisc(x,hx,hy,7,'#120c1c');pxDisc(x,hx,hy,6,DUEL_SKIN[1]);pxDisc(x,hx-1,hy-1,4,DUEL_SKIN[2]);x.fillStyle=DUEL_SKIN[3];x.fillRect(hx-3,hy-4,2,1);x.fillStyle=DUEL_SKIN[0];x.fillRect(hx-4,hy+1,8,1);x.fillRect(hx-4,hy+3,8,1);
+    // 힘 겨루기 막대 (위쪽 버튼 막대와 같은 값)
+    x.fillStyle='#120c1c';x.fillRect(20,16,140,7);x.fillStyle='#c83a4a';x.fillRect(21,17,138,5);x.fillStyle='#3f6fc8';x.fillRect(21,17,Math.round(138*(tilt+.5)),5);x.fillStyle='#ffffff';x.fillRect(21+Math.round(138*(tilt+.5))-1,15,2,9);
+    if(act&&Math.floor(T*3)%2){x.fillStyle='#9cd8ff';x.fillRect(hx-14,hy-12,1,2);x.fillRect(hx+13,hy-10,1,2)}
+  }else if(d.type==='rps'){
+    const H=duelHands(),pickEnd=d.startAt+RPS_PICK_MS,yp=d['pick'+youKey()],mp_=d['pick'+meKey()]||me.pick,going=t>=d.startAt&&t<pickEnd&&!me.pick;
+    const both=!!(mp_&&yp&&RPS_IC[yp]),bob=!both?Math.round(Math.abs(Math.sin(T*(going?7:3)))*5):0;
+    const L=both||applied?H[mp_]||H.r:me.pick?H[me.pick]:H.r,R=both?H[yp+'R']:H.rR;
+    const lx=26,rx=W-26-R.width,yy=40;
+    if(both||applied){x.fillStyle=win>0?'#ffd84d':win<0?'#5a5a6a':'#ffffff';x.globalAlpha=.25+.15*Math.sin(T*6);if(win>0)pxDisc(x,lx+20,yy+15,22,'#ffd84d');else if(win<0&&applied)pxDisc(x,rx+20,yy+15,22,'#ffd84d');x.globalAlpha=1}
+    x.drawImage(L,lx,yy-bob,L.width,L.height);x.drawImage(R,rx,yy-bob,R.width,R.height);
+    if(!both&&!applied){arcText(x,'?',rx+20,yy-3-bob,'#ffb0b8',12);if(going){const s=Math.floor(T*1.6)%3;arcText(x,['가위!','바위!','보!'][s],W/2,58,'#ffe08a',11)}}
+    if(both&&!DST.res){DST.res=1;dsBurst(W/2,54,18,['#ffd84d','#ffffff','#ff9db4'],70,80,.6)}
+  }else{   // 반응속도 대결: 신호등
+    const res=me.myRes,go=t>=d.goAt&&t>=d.startAt,yr=d['res'+youKey()],cx=W/2;
+    x.fillStyle='#120c1c';x.fillRect(cx-25,20,50,30);x.fillStyle='#2a2438';x.fillRect(cx-24,21,48,28);x.fillStyle='#3a3450';x.fillRect(cx-24,21,48,1);x.fillStyle='#120c1c';x.fillRect(cx-2,50,4,8);
+    const on=t<d.startAt?-1:res?(res.foul?0:1):go?1:0;
+    pxDisc(x,cx-11,35,9,'#120c1c');pxDisc(x,cx+11,35,9,'#120c1c');
+    pxDisc(x,cx-11,35,8,on===0?'#ff3a4a':'#4a1a22');pxDisc(x,cx+11,35,8,on===1?'#3fe06a':'#163a22');
+    if(on===0){pxDisc(x,cx-13,32,3,'#ff9aa4')}if(on===1){pxDisc(x,cx+9,32,3,'#b8ffcc')}
+    if(go&&!res&&Math.floor(T*10)%2){x.fillStyle='#3fe06a';x.fillRect(0,0,W,2);x.fillRect(0,Hh-2,W,2);x.fillRect(0,0,2,Hh);x.fillRect(W-2,0,2,Hh)}
+    if(go&&!DST.res&&!res){DST.res=1;dsBurst(cx+11,35,14,['#3fe06a','#ffffff'],70,0,.4)}
+    const f=r=>!r?'':r.foul?'반칙!':r.ms+'ms';
+    if(res)arcText(x,f(res),40,74,res.foul?'#ff8a96':'#a8c8ff',11);
+    if(res&&yr)arcText(x,f(yr),W-40,74,yr.foul?'#ff8a96':'#ffb0b8',11);
+    else if(res)arcText(x,'...',W-40,74,'#ffb0b8',11);
+  }
+  // 시작 전 카운트다운
+  if(t<d.startAt){const n=Math.ceil((d.startAt-t)/1000);x.fillStyle='rgba(10,8,24,.45)';x.fillRect(0,0,W,Hh);arcText(x,String(n),W/2,52,n<=1?'#ff9db4':'#ffd84d',26)}
+  // 결과
+  if(applied){if(DST.end==null){DST.end=ts;if(win>0)dsBurst(W/2,30,40,['#ffd84d','#ff9db4','#7fe8a0','#5ab0ff','#ffffff'],90,70,1.4)}
+    const k=Math.min(1,(ts-DST.end)/200);x.fillStyle='rgba(10,8,24,.7)';x.fillRect(0,14,W,24);x.fillStyle=win>0?'#ffd84d':win<0?'#8a90a8':'#ffffff';x.fillRect(0,14,W,1);x.fillRect(0,37,W,1);
+    arcText(x,win>0?'승리!':win<0?'패배...':'무승부!',W/2,32,win>0?'#ffe08a':win<0?'#b8bcd0':'#ffffff',Math.round(14+(1-k)*8));
+    if(win<0)for(let i=0;i<16;i++){const X=Math.floor(hash3(i,4,5)*W),Y=Math.floor((hash3(i,5,5)*Hh+T*60)%Hh);x.fillStyle='#6a8ab8';x.fillRect(X,Y,1,3)}}
+  else DST.end=null;
+  for(let i=DST.parts.length-1;i>=0;i--){const p=DST.parts[i];p.t+=dt;if(p.t>=p.life){DST.parts.splice(i,1);continue}p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;x.fillStyle=p.c;x.fillRect(Math.round(p.x),Math.round(p.y),2,2)}
 }
 function closeDuelUI(){$('duel').hidden=true;menuOpen=false;$('hud').style.visibility=''}
 const meKey=()=>mp.duel.role==='a'?'A':'B',youKey=()=>mp.duel.role==='a'?'B':'A';
