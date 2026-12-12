@@ -6977,55 +6977,40 @@ const DST={raf:0,fx:[],parts:[],taps:0,otaps:0,last:0,res:null,rev:null,end:null
 // 색 띠는 어두울수록 보라 쪽, 밝을수록 따뜻한(파랑은 하늘색) 쪽으로 색상을 틀어요 (도트 명암 규칙). 빛은 늘 왼쪽 위에서
 const DS_BLUE=['#1c1850','#2a3a96','#3d6ad8','#8ed4ff'],DS_RED=['#3c0f34','#981e3c','#e24848','#ffb27c'],DS_GOLD='#ffc83c',DS_GOLDR=['#6a2a0c','#c4701a','#ffc83c','#fff07a'];
 const DS_GLOVE=['#8e8cb0','#cfcfe4','#eeeef8','#ffffff'];
-// 손 도트 스프라이트: 둥근 사각형·캡슐을 한 칸씩 찍어 만든 34×28 그림 (손가락마다 외곽선, 빛은 왼쪽 위)
-// 도트 스프라이트 빌더: 모양(둥근 사각형/캡슐/타원)을 순서대로 찍고, 모양마다 1px 외곽선 + 왼쪽 위 빛 / 오른쪽 아래 그림자
-function sprBuild(W,H,shapes,OL){
-  const px=new Array(W*H).fill(null);
-  const inside=(s,x,y)=>{const X=x+.5,Y=y+.5;
-    if(s.t==='rr'){const r=s.r||0,cx=Math.min(Math.max(X,s.x+r),s.x+s.w-r),cy=Math.min(Math.max(Y,s.y+r),s.y+s.h-r);return X>=s.x&&X<=s.x+s.w&&Y>=s.y&&Y<=s.y+s.h&&((X-cx)**2+(Y-cy)**2<=r*r+.01)}
-    if(s.t==='cap'){const dx=s.x1-s.x0,dy=s.y1-s.y0,L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((X-s.x0)*dx+(Y-s.y0)*dy)/L));return (X-s.x0-dx*t)**2+(Y-s.y0-dy*t)**2<=s.r*s.r}
-    if(s.t==='el')return ((X-s.cx)/s.rx)**2+((Y-s.cy)/s.ry)**2<=1;
-    return false};
-  for(const s of shapes){
-    const m=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(inside(s,x,y))m[y*W+x]=1;
-    const M=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&m[y*W+x];const R=s.ramp;
-    if(!s.noOl)for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!m[y*W+x]&&(M(x-1,y)||M(x+1,y)||M(x,y-1)||M(x,y+1)))px[y*W+x]=s.ol||OL;
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!m[y*W+x])continue;
-      let c=R[2];
-      if(!M(x+1,y+1)||!M(x,y+1)&&!M(x+1,y))c=R[0];else if(!M(x+2,y+2)||!M(x+1,y+2)||!M(x+2,y+1))c=R[1];
-      else if(!M(x-1,y-1)||!M(x,y-1)||!M(x-1,y))c=R[3];
-      px[y*W+x]=c}
-    if(s.dots)for(const [x,y,c] of s.dots)px[y*W+x]=c;
-  }
-  return {W,H,px};
+// 손 그림: Twemoji 손 이모지 그림(CC-BY 4.0, Twitter, Inc. 및 기여자, https://github.com/jdecked/twemoji)을
+// 비율·자세 참고로 삼아 한 칸씩 다시 그린 도트예요. 글자: . 빈칸, b 살, d 상대 손 살, l 주름(진한 선)
+// 외곽선과 명암은 dsPaint가 붙여요 (빛은 왼쪽 위, 오른쪽·아래 가장자리는 그림자)
+const DS_SKIN=['#6e3348','#c26a5a','#f0b088','#ffe0c0'],DS_SKIN2=['#4a2a3a','#8a4a44','#c27c5c','#e8a882'];
+const DS_HANDG={
+ r:'..................................|..................................|..............bbb.................|.............bbbbb..bbb...........|........bbb..bbbbblbbbbb..........|.......bbbbblbbbbblbbbbb..........|.......bbbbblbbbbblbbbbb..........|..bbb..bbbbblbbbbblbbbbb..........|.bbbbblbbbbblbbbbblbbbbb..........|.bbbbblbbbbblllllllllllllll.......|.bbbbblbbbbblbbbbbbbbbbbbbbbb.....|.bbbbblbbbbblbbbbbbbbbbbbbbbbb....|.bbbbblbbbbblbbbbbbbbbbbbbbbbbb...|.bbbbblbbbbblbbbbbbbbbbbbbbbbbb...|.bbbbblbbbbblbbbbbbbbbbbbbbbbbb...|.bbbbblbbbbblbbbbbbbbbbbbbbbbbbb..|.bbbbblbbbbblllllllllllllbbbbbbb..|.blllllllllllbbbbblbbbbbbbbbbbbb..|.bbbbbbbbbbbbbbbbblbbbbbbbbbbbbbb.|.bbbbbbbbbbbbbbbblbbbbbbbbbbbbbbb.|.bbbbbbbbbbbbbbbblbbbbbbbbbbbbbbb.|.bbbbbbbbbbbbbbbblbbbbbbbbbbbbbbb.|.bbbbbbbbbbbbbbblbbbbbbbbbbbbbbbb.|..bbbbbbbbbbbbbblbbbbbbbbbbbbbbb..|..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..|..bbbbbbbbbbbbbbbbbbbbbbbbbbbbb...|...bbbbbbbbbbbbbbbbbbbbbbbbbbbb...|...bbbbbbbbbbbbbbbbbbbbbbbbbbb....|....bbbbbbbbbbbbbbbbbbbbbbbbb.....|.....bbbbbbbbbbbbbbbbbbbbbbb......|......bbbbbbbbbbbbbbbbbbbbb.......|.......bbbbbbbbbbbbbbbbbb.........|........bbbbbbbbbbbbbbb...........|..........bbbbbbbbbbb.............|..................................|..................................',
+ p:'..................................|...............bbb................|..............bbbbb...............|.........bbb..bbbbb..bbb..........|........bbbbblbbbbblbbbbb.........|........bbbbblbbbbblbbbbb.........|........bbbbblbbbbblbbbbb.........|........bbbbblbbbbblbbbbb.........|...bbb..bbbbblbbbbblbbbbb.........|..bbbbblbbbbblbbbbblbbbbb.........|..bbbbblbbbbblbbbbblbbbbb.........|..bbbbblbbbbblbbbbblbbbbb.........|..bbbbblbbbbblbbbbblbbbbb.........|..bbbbblbbbbblbbbbblbbbbb.........|..bbbbblbbbbblbbbbblbbbbb....bb...|..bbbbblbbbbblbbbbblbbbbb...bbbb..|..bbbbblbbbbblbbbbblbbbbb..bbbbb..|..bbbbbbbbbbbbbbbbbbbbbbb.bbbbbb..|..bbbbbbbbbbbbbbbbbbbbbbbbbbbbb...|..bbbbbbbbbbbbbbbbbbbbbbbbbbbbb...|..bbbbbbbbbbbbbbbbbbbbbbbbbbbb....|..bbbbbbbbbbbbbbbbbbbllbbbbbb.....|..bbbbbbbbbbbbbbbblllbbbbbbb......|..bbbbbbbbbbbbbbblbbbbbbbbb.......|..bbbbbbbbbbbbbblbbbbbbbbb........|..bbbbbbbbbbbbblbbbbbbbbbb........|...bbbbbbbbbbbblbbbbbbbbbb........|...bbbbbbbbbbblbbbbbbbbbb.........|...bbbbbbbbbbblbbbbbbbbbb.........|....bbbbbbbbbblbbbbbbbbb..........|....bbbbbbbbbbbbbbbbbbbb..........|.....bbbbbbbbbbbbbbbbbb...........|......bbbbbbbbbbbbbbbb............|.......bbbbbbbbbbbbbb.............|.........bbbbbbbbbb...............|..................................',
+ s:'..................................|..................................|..............bbb.................|.............bbbbb.......bbb......|.............bbbbb......bbbbb.....|.............bbbbb......bbbbb.....|.............bbbbb......bbbbb.....|.............bbbbb......bbbbb.....|..............bbbbb.....bbbbb.....|..............bbbbb....bbbbb......|..............bbbbb....bbbbb......|..............bbbbb....bbbbb......|..............bbbbb....bbbbb......|...........bbb.bbbbb...bbbbb......|..........bbbblbbbbb..bbbbb.......|......bbb.bbbblbbbbb..bbbbb.......|.....bbbblbbbblbbbbblbbbbb........|.....bbbblbllllllllllllllb........|.....bbbblblbbbbbbbbbbbbbbbb......|.....bbbblblbbbbbbbbbbbbbbbb......|.....bbbblblbbbbbbbbbbbbbbbbb.....|.....bbbblblbbbbbbbbbbbbbbbbb.....|.....bbbblblbbbbbbbbbbbbbbbbb.....|.....bbbbbbllllllllllbbbbbbbb.....|.....bbbbbbbbbbbbbbblbbbbbbbb.....|.....bbbbbbbbbbbbbbblbbbbbbbb.....|......bbbbbbbbbbbbblbbbbbbbbb.....|......bbbbbbbbbbbbblbbbbbbbbb.....|......bbbbbbbbbbbbblbbbbbbbb......|.......bbbbbbbbbbblbbbbbbbbb......|........bbbbbbbbbbbbbbbbbbb.......|........bbbbbbbbbbbbbbbbbb........|.........bbbbbbbbbbbbbbbb.........|...........bbbbbbbbbbbb...........|.............bbbbbbbb.............|..................................',
+ grip:'........................................|........................................|..................ddddddd......dddd.....|.....bbb........ddddddddddddddddddd.....|.....bbbbbbbbbbddddddddddddddddddddd....|....bbbbbbbbdddddddddddddddddddddddd....|...bbbbbbbbdddddddddldddddddddddddddd...|...bbbbbbbbddddddllllldddddddddddddddd..|..bbbbbbbbbllllllllbbllldddddddddddddd..|..bbbbbbbbbbllllbbbbbbblldddddddddddddd.|.bbbbbbbbbbbbbbbbbbbbbbbllddddddddddddd.|.lbbbbbbbbbbbbbbbbbbbbbbblllddddddddddd.|.llbbbddbbbbbbbbbbbbbbbbbbbllddddddddd..|..llbddddbbbbbbbbbbbbbbbbbbbllddddddd...|...lddddbbddbbbbbbbbbbbblbbbbbllddd.....|....dddllddddbbbbbbbbbbbllbbbbblld......|....ddllddddlbbbbbbbbbbbbbllbbbbl.......|....lllddddlldbbbbbbbbbbbbbllbbbb.......|......ddddlldddbbbbbbbllbbbblllbb.......|......dddllddddbbbbbbbbllbbbbblll.......|......llllddddlddbbbbbbbllbbbbb.........|.......llddddlldddbllbbbbbllbl..........|..........ldllddddbbllbbbbblll..........|..............dddlbbblllbbl.............|..............llllbbblblll..............|................bllll...................|........................................|........................................'};
+function dsPaint(str,tint){
+  const rows=str.split('|'),H=rows.length,W=rows[0].length,c=mkCanvas(W,H),q=c.getContext('2d');
+  const at=(x,y)=>x>=0&&y>=0&&x<W&&y<H?rows[y][x]:'.',fill=(x,y)=>at(x,y)!=='.';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const ch=at(x,y);let col;
+    if(ch==='.'){if(!(fill(x-1,y)||fill(x+1,y)||fill(x,y-1)||fill(x,y+1)))continue;col=OL_INK}
+    else{const R=ch==='d'?DS_SKIN2:DS_SKIN;
+      if(ch==='l')col=R[0];
+      else if(!fill(x+1,y)||!fill(x,y+1)||at(x+1,y)==='l')col=R[1];
+      else if(!fill(x,y-1)||!fill(x-1,y)||at(x,y-1)==='l'||at(x-1,y)==='l')col=R[3];
+      else col=R[2]}
+    q.fillStyle=tint||col;q.fillRect(x,y,1,1)}
+  return c;
 }
-const DS_GR=['#7a76aa','#b8b8dc','#e6e6f6','#ffffff'],DS_YR=['#6a2a0c','#c4701a','#ffc83c','#fff07a'];
-const DS_CUFF={t:'rr',x:1,y:7,w:7,h:17,r:2,ramp:DS_YR,dots:[]};
-const DS_HANDDEF={
- r:[DS_CUFF,{t:'rr',x:6,y:6,w:16,h:19,r:6,ramp:DS_GR},
-    {t:'rr',x:17,y:6,w:10,h:6,r:3,ramp:DS_GR},{t:'rr',x:18,y:11,w:10,h:6,r:3,ramp:DS_GR},{t:'rr',x:17,y:16,w:10,h:6,r:3,ramp:DS_GR},{t:'rr',x:15,y:20,w:9,h:5,r:2.5,ramp:DS_GR},
-    {t:'rr',x:8,y:17,w:13,h:6,r:3,ramp:DS_GR}],
- p:[DS_CUFF,{t:'rr',x:6,y:7,w:14,h:17,r:5,ramp:DS_GR},
-    {t:'rr',x:16,y:6,w:15,h:5,r:2.5,ramp:DS_GR},{t:'rr',x:17,y:11,w:16,h:5,r:2.5,ramp:DS_GR},{t:'rr',x:17,y:16,w:15,h:5,r:2.5,ramp:DS_GR},{t:'rr',x:15,y:21,w:13,h:4,r:2,ramp:DS_GR},
-    {t:'cap',x0:11,y0:8,x1:14.5,y1:3.6,r:2.6,ramp:DS_GR}],
- s:[DS_CUFF,{t:'rr',x:6,y:7,w:15,h:18,r:6,ramp:DS_GR},
-    {t:'cap',x0:17,y0:11,x1:30,y1:4.5,r:2.6,ramp:DS_GR},{t:'cap',x0:17,y0:14,x1:31,y1:16,r:2.6,ramp:DS_GR},
-    {t:'rr',x:16,y:17,w:8,h:5,r:2.5,ramp:DS_GR},{t:'rr',x:15,y:21,w:7,h:4,r:2,ramp:DS_GR},{t:'rr',x:8,y:17,w:11,h:6,r:3,ramp:DS_GR}],
-};
-function dsSprCanvas(S,tint){const c=mkCanvas(S.W,S.H),q=c.getContext('2d');for(let i=0;i<S.px.length;i++){const p=S.px[i];if(!p)continue;q.fillStyle=tint||p;q.fillRect(i%S.W,(i/S.W)|0,1,1)}return c}
-function dsHands(){   // 바위·가위·보 (오른쪽을 봄) + 뒤집은 것(L) + 흰 실루엣(W, 공개 순간 한 프레임)
+function dsHands(){   // 바위·가위·보 (세운 손, 앞모습) + 좌우 뒤집은 것(L) + 흰 실루엣(W, 공개 순간 한 프레임) + 팔씨름 맞잡은 손
   if(DST.cache.H)return DST.cache.H;const out={};
   const flip=c=>{const m=mkCanvas(c.width,c.height),q=m.getContext('2d');q.translate(c.width,0);q.scale(-1,1);q.drawImage(c,0,0);return m};
-  const GRIP=[{t:'rr',x:13,y:3,w:13,h:17,r:5,ramp:DS_GR},{t:'rr',x:2,y:5,w:14,h:17,r:5,ramp:DS_GR},{t:'rr',x:12,y:6,w:9,h:4,r:2,ramp:DS_GR},{t:'rr',x:13,y:10,w:9,h:4,r:2,ramp:DS_GR},{t:'rr',x:12,y:14,w:9,h:4,r:2,ramp:DS_GR},{t:'cap',x0:20,y0:5,x1:13,y1:3,r:2.2,ramp:DS_GR}];
-  out.grip=dsSprCanvas(sprBuild(28,24,GRIP,OL_INK));   // 팔씨름 맞잡은 손
-  for(const p of ['r','s','p']){const S=sprBuild(34,28,DS_HANDDEF[p],OL_INK);out[p]=dsSprCanvas(S);out[p+'L']=flip(out[p]);out[p+'W']=dsSprCanvas(S,'#ffffff');out[p+'WL']=flip(out[p+'W'])}
+  out.grip=dsPaint(DS_HANDG.grip);
+  for(const p of ['r','s','p']){out[p]=dsPaint(DS_HANDG[p]);out[p+'L']=flip(out[p]);out[p+'W']=dsPaint(DS_HANDG[p],'#ffffff');out[p+'WL']=flip(out[p+'W'])}
   return DST.cache.H=out;
 }
 function duelStageInit(){
   if(DST.init)return;DST.init=true;
   Object.assign(MFONT,{W:'101101101111101','?':'111001011000010','-':'000000111000000','.':'000000000000010',R:'110101110101101',D:'110101101101110',Y:'101101010010010',O:'111101101101111',L:'100100100100111',N:'110101101101101','!':'010010010000010',K:'101101110101101'});
   const H=dsHands();
-  document.querySelectorAll('.rpsb').forEach(b=>{const p=b.dataset.p;if(!H[p])return;for(const n of [...b.childNodes])if(n.nodeType===3)n.remove();   // 이모지 글자 → 흰 장갑 손 그림 (정확히 2배)
+  document.querySelectorAll('.rpsb').forEach(b=>{const p=b.dataset.p;if(!H[p])return;for(const n of [...b.childNodes])if(n.nodeType===3)n.remove();   // 이모지 글자 → 도트 손 그림 (정확히 2배)
     const c=mkCanvas(H[p].width,H[p].height);c.className='rpsimg';c.style.width=(H[p].width*2)+'px';c.style.height=(H[p].height*2)+'px';c.getContext('2d').drawImage(H[p],0,0);b.prepend(c)});
 }
 function duelStageFit(){const cv=$('duelStage'),w=cv.parentElement.clientWidth||300,dpr=window.devicePixelRatio||1,k=Math.max(1,Math.floor(w*dpr/DS_W));cv.style.width=(DS_W*k/dpr)+'px';cv.style.height=(DS_H*k/dpr)+'px'}
@@ -7095,10 +7080,10 @@ function duelStageDraw(ts){
       const w=58,h=56,X=cx-29,Y=31;dsBox(x,X,Y,w,h,ramp,lit);x.fillStyle=ramp[0];x.fillRect(X+5,Y+5,w-10,h-10);
       x.fillStyle=pxMix(ramp[0],ramp[1],.45);for(let yy=Y+5;yy<Y+h-5;yy++)for(let xx=X+5;xx<X+w-5;xx++)if(((xx+yy)>>2)%3===0)x.fillRect(xx,yy,1,1);
       x.fillStyle=pxMix(ramp[0],ramp[1],.7);x.fillRect(X+5,Y+5,w-10,1);x.fillRect(X+5,Y+5,1,h-10);
-      x.fillStyle='rgba(8,4,20,.5)';x.fillRect(X+8,Y+43,w-16,3);   // 손 그림자 자리
+      x.fillStyle='rgba(8,4,20,.5)';x.fillRect(X+8,Y+45,w-16,3);   // 손 그림자 자리
       return ()=>{if(dim){x.fillStyle='rgba(10,6,24,.5)';x.fillRect(X,Y,w,h)}}};
-    const hand=(cx,img,ox,oy,dust)=>{const X=Math.round(cx-17+ox),Y=Math.round(45+oy);x.drawImage(img,X,Y);
-      if(dust){x.fillStyle='#ffffff';x.fillRect(X+3,Y+27,1,1);x.fillRect(X+30,Y+27,1,1);x.fillStyle=DS_GOLD;x.fillRect(X+1,Y+26,1,1);x.fillRect(X+32,Y+26,1,1)}};
+    const hand=(cx,img,ox,oy,dust)=>{const X=Math.round(cx-17+ox),Y=Math.round(40+oy);x.drawImage(img,X,Y);
+      if(dust){x.fillStyle='#ffffff';x.fillRect(X+3,Y+34,1,1);x.fillRect(X+30,Y+34,1,1);x.fillStyle=DS_GOLD;x.fillRect(X+1,Y+33,1,1);x.fillRect(X+32,Y+33,1,1)}};
     const lit=done&&win!==0?(Math.floor(T*6)%2?DS_GOLD:'#fff2a8'):null;
     const dL=card(50,DS_BLUE,done&&win>0?lit:null,done&&win<0),dR=card(130,DS_RED,done&&win<0?lit:null,done&&win>0);
     if(!both){   // 고르는 중: 안 고른 쪽은 주먹 흔들기, 고른 내 손은 숨쉬듯 1칸
@@ -7125,7 +7110,7 @@ function duelStageDraw(ts){
       if(e>=.26&&!DST.slam&&sg){DST.slam=1;DST.shk=9;dsFx('critHit',{x:sg>0?PX+14:PX-14,y:PY+15,height:16,flip:sg<0,light:.7})}
     }else{DST.slamT=null;DST.tilt=DST.tilt==null?tilt:DST.tilt+(tilt-DST.tilt)*Math.min(1,dt*8)}const tl=DST.tilt,th=tl*2.6,R=28;
     const jig=act&&!done?(Math.floor(T*20)%2?1:0):0,gx=Math.round(PX+R*Math.sin(th))+jig,gy=Math.round(PY-R*Math.cos(th));
-    if(my>DST.taps){DST.taps=my;if(ts-DST.lastSpark>90){DST.lastSpark=ts;dsFx('hitSpark',{x:gx-2,y:gy+18,height:18,aim:-.5-Math.random()*.4,seed:my%13,palette:['#1c1850','#2a3a96','#3d6ad8','#5aa8ff','#8ed4ff','#d8f4ff','#ffffff'],light:.6})}}
+    if(my>DST.taps){DST.taps=my;if(ts-DST.lastSpark>90){DST.lastSpark=ts;dsFx('hitSpark',{x:gx-2,y:gy+16,height:18,aim:-.5-Math.random()*.4,seed:my%13,palette:['#1c1850','#2a3a96','#3d6ad8','#5aa8ff','#8ed4ff','#d8f4ff','#ffffff'],light:.6})}}
     if(their>DST.otaps){DST.otaps=their;dsBurst(gx+4,gy,2,[DS_RED[3],'#ffffff'],45,80,.28)}
     if(act&&!done&&(T*1.4)%1<dt*1.4)dsBurst(gx+(Math.random()<.5?-6:6),gy-10,1,['#9cd8ff'],30,160,.6,2);   // 땀방울
     // 힘 막대 + 횟수
@@ -7133,21 +7118,22 @@ function duelStageDraw(ts){
     const f=Math.round(bw*k);x.fillStyle=DS_BLUE[1];x.fillRect(bx,21,f,8);x.fillStyle=DS_BLUE[2];x.fillRect(bx,21,f,2);x.fillStyle='rgba(255,255,255,.35)';x.fillRect(bx+bw/2,21,1,8);
     x.fillStyle=OL_INK;x.fillRect(bx+f-3,18,6,14);x.fillStyle='#ffffff';x.fillRect(bx+f-2,19,4,12);x.fillStyle=DS_GOLD;x.fillRect(bx+f-1,20,2,10);
     mText(x,String(my),17,21,1,'#a8c8ff',OL_INK);mText(x,String(their),163,21,1,'#ffb0b8',OL_INK);
-    if(act){const left=Math.max(0,(d.startAt+10000-t)/10000);x.fillStyle=left<.3&&Math.floor(T*6)%2?'#ff5a6a':'#6a6090';x.fillRect(bx,34,Math.round(bw*left),1);mText(x,String(Math.ceil(left*10)),90,38,2,left<.3?'#ff8a96':'#ffffff',OL_INK)}
+    if(act){const left=Math.max(0,(d.startAt+10000-t)/10000);x.fillStyle=left<.3&&Math.floor(T*6)%2?'#ff5a6a':'#6a6090';x.fillRect(bx,33,Math.round(bw*left),1);mText(x,String(Math.ceil(left*10)),90,35,2,left<.3?'#ff8a96':'#ffffff',OL_INK)}
     // 탁자 + 팔 + 맞잡은 손
     // 탁자: 윗면(밝음) + 앞면(어두움) + 가운데 선, 빛은 왼쪽 위
     x.fillStyle=OL_INK;x.fillRect(20,PY-3,140,22);x.fillStyle='#6a5a96';x.fillRect(21,PY-2,138,6);x.fillStyle='#8c7cc0';x.fillRect(21,PY-2,138,1);x.fillRect(21,PY-2,1,6);
     x.fillStyle='#2c2248';x.fillRect(21,PY+4,138,1);x.fillStyle='#3e3266';x.fillRect(21,PY+5,138,13);x.fillStyle='#4a3c78';x.fillRect(21,PY+5,138,2);
     for(let i=0;i<5;i++){x.fillStyle='#342a58';x.fillRect(32+i*28,PY+9,14,6)}
     x.fillStyle=DS_GOLDR[2];x.fillRect(89,PY-2,2,6);x.fillStyle=DS_GOLDR[1];x.fillRect(89,PY+3,2,1);
-    for(const [ex,rp] of [[72,DS_BLUE],[108,DS_RED]]){x.fillStyle=OL_INK;x.fillRect(ex-9,PY-3,18,5);x.fillStyle=rp[1];x.fillRect(ex-8,PY-2,16,3);x.fillStyle=rp[2];x.fillRect(ex-8,PY-2,16,1)}
-    dsCap(x,12,PY+18,72,PY-1,6,DS_BLUE);dsCap(x,168,PY+18,108,PY-1,6,DS_RED);
-    dsCap(x,108,PY-1,gx+3,gy+2,5,DS_RED);dsCap(x,72,PY-1,gx-3,gy+2,5,DS_BLUE);
+    for(const [ex,rp] of [[62,DS_BLUE],[118,DS_RED]]){x.fillStyle=OL_INK;x.fillRect(ex-9,PY-3,18,5);x.fillStyle=rp[1];x.fillRect(ex-8,PY-2,16,3);x.fillStyle=rp[2];x.fillRect(ex-8,PY-2,16,1)}
+    dsCap(x,12,PY+18,62,PY-1,6,DS_BLUE);dsCap(x,168,PY+18,118,PY-1,6,DS_RED);   // 윗팔은 팀 색 소매
+    const LW=[gx-17,gy-6],RW=[gx+15,gy-7];   // 맞잡은 손 그림의 왼쪽·오른쪽 손목 자리
+    dsCap(x,118,PY-1,RW[0],RW[1],5,DS_SKIN2);dsCap(x,62,PY-1,LW[0],LW[1],5,DS_SKIN);   // 아랫팔은 살색
     const cuff=(cx_,cy_,rp)=>{pxDisc(x,cx_,cy_,4,OL_INK);pxDisc(x,cx_,cy_,3,rp[1]);pxDisc(x,cx_-1,cy_-1,2,rp[2]);x.fillStyle=rp[3];x.fillRect(cx_-2,cy_-2,1,1)};
-    const wr=(ex,s_)=>{const k=.72;return [Math.round(ex+(gx+s_*3-ex)*k),Math.round(PY-1+(gy+2-PY+1)*k)]};
-    const [bwx,bwy]=wr(72,-1),[rwx,rwy]=wr(108,1);cuff(rwx,rwy,DS_RED);cuff(bwx,bwy,DS_BLUE);
-    x.drawImage(dsHands().grip,gx-14,gy-12);
-    if(act&&Math.floor(T*10)%2){x.fillStyle='#ffffff';x.fillRect(gx-13,gy-10,1,3);x.fillRect(gx+13,gy-9,1,3);x.fillRect(gx-1,gy-15,2,1)}
+    const wr=(ex,w_)=>{const k=.74;return [Math.round(ex+(w_[0]-ex)*k),Math.round(PY-1+(w_[1]-PY+1)*k)]};   // 손목 밴드(팀 색)
+    const [bwx,bwy]=wr(62,LW),[rwx,rwy]=wr(118,RW);cuff(rwx,rwy,DS_RED);cuff(bwx,bwy,DS_BLUE);
+    x.drawImage(dsHands().grip,gx-20,gy-14);
+    if(act&&Math.floor(T*10)%2){x.fillStyle='#ffffff';x.fillRect(gx-23,gy-8,1,3);x.fillRect(gx+22,gy-9,1,3);x.fillRect(gx-1,gy-17,2,1)}
     bannerY=40;
   }else{   // 반응속도: 가운데 큰 신호 (초록불은 버튼과 똑같이 goAt부터)
     const res=me.myRes,go=t>=d.goAt&&t>=d.startAt,yr=d['res'+youKey()],fsh=res&&res.foul&&ts-DST.myAt<320?(Math.floor(T*30)%2?2:-2):0,cx=90+fsh,cy=52;
