@@ -1,6 +1,6 @@
 # 매주 시즌 끝 (일요일 23:59 KST) 자동 작업
 #  1) 23:59:00  (12/13 한 번만) 시즌2 게임(index.html)을 공개 주소에 올림
-#  2) 00:02:00  끝난 시즌 순위에 있는 모든 유저의 계정 기록으로 가방·창고를 23:59 시세로 정산해 최종 점수를 씀
+#  2) 00:00:00  끝난 시즌 순위에 있는 모든 유저의 계정 기록으로 가방·창고를 23:59 시세로 정산해 최종 점수를 씀
 #     - 게임이 이미 스스로 정산해 올린 사람(final)은 건드리지 않음
 #     - 계산은 그 시즌에 공개돼 있던 게임 코드 자신의 정산 함수로 함 (게임과 같은 값)
 #  필요한 것: 저장소 Secrets 에 FIREBASE_SA (Firebase 관리용 열쇠 JSON 전체)
@@ -55,10 +55,10 @@ jobs:
           gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages 빌드 요청 실패 (자동 빌드가 돌 수도 있음)"
       - name: 정산 준비
         run: cd .github/settle && npm install --no-audit --no-fund
-      - name: 00:02에 서버 정산
+      - name: 00:00에 서버 정산
         env: { FIREBASE_SA: '${{ secrets.FIREBASE_SA }}' }
         run: |
           [ -n "$FIREBASE_SA" ] || { echo "FIREBASE_SA 비밀값이 없어요"; exit 1; }
           if [ "${{ github.event.inputs.mode }}" = "check" ]; then node .github/settle/settle.js --html /tmp/season.html --sid "$SID" --readonly; exit 0; fi
-          wait=$(( (END_AT/1000) + 180 - $(date +%s) )); [ $wait -gt 0 ] && sleep $wait
+          wait=$(( (END_AT/1000) + 60 - $(date +%s) )); [ $wait -gt 0 ] && sleep $wait
           node .github/settle/settle.js --html /tmp/season.html --sid "$SID"
