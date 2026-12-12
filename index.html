@@ -6266,7 +6266,7 @@ function buildMe(){
   renderMeInfo();
 }
 let meInfoEl=null,meView=null;
-function renderMeInfo(){   // 메뉴: 이름(바꾸기) · 끼운 칭호 · 장비 입고 벗기 + 칭호 도감. 색 꾸미기는 집 안 옷장(가구)에서.
+function renderMeInfo(){   // 메뉴: 이름(바꾸기) · 착용한 칭호 · 장비 입고 벗기 + 칭호 도감. 색 꾸미기는 집 안 옷장(가구)에서.
   if(!meInfoEl) return;
   if(!meView){meView=el('canvas',{class:'bigcritter'});critterViews.push({canvas:meView,scale:8})}
   if(!meNameEl){buildMeName();meGearEl=el('div');meInfoEl.replaceChildren(el('div',{class:'editor'},meView,el('div',{style:'flex:1;min-width:180px'},meNameEl,meGearEl)))}
@@ -8628,7 +8628,7 @@ const BOSS_CHEER=[['📣','다른 사람을 응원해요',`마을에서 다른 �
 const BOSS_RWD=[['💰','참가 보상',`넣은 대미지 1당 ${BOSS_PER_DMG}골드를 판이 끝나면 바로 받아요. 그날 첫 도전에는 보상 상자 1개도 받아요.`],
   ['💥','보스 격파 보상',`눈덩이요정이 쓰러지면 그날 한 번이라도 도전한 모두에게 ${won(BOSS_KILL_GOLD)}골드와 보상 상자 1개.`],
   ['🏆','순위 보상',`그날 대미지 합계(추가 도전 포함) 1·2·3등에게 ${BOSS_PRIZE.map(x=>won(x)).join(' · ')}골드. 다음 날 00시가 지나면 받아요.`],
-  ['👑',`1등 칭호 「${BOSS_TITLE}」`,'매일 1등은 칭호를 받아 머리 위에 띄울 수 있어요. 시즌이 끝날 때(매주 월요일 00시)까지 써요. 00시가 지나면 공지로 모두에게 알려요.'],
+  ['👑',`1등 칭호 「${BOSS_TITLE}」`,'매일 1등은 칭호를 받아 착용할 수 있어요. 착용하면 머리 위에 보여요. 시즌이 끝날 때(매주 월요일 00시)까지 써요. 00시가 지나면 공지로 모두에게 알려요.'],
   ['🎁','보상 상자','물고기·광석·농작물 중 하나가 무작위로 나와요. 좋은 것일수록 드물어요.']];
 function bossInfoText(){   // 도전 화면 아래 안내 (짧게 줄 나눠서)
   const b=bossToday(),left=bossLeft(),got=bossGot();
@@ -8707,7 +8707,7 @@ function renderBoss(){
   const nb=state.bossBox|0,ob=el('button',{class:'btn'+(nb?' on':''),type:'button',text:nb?`상자 열기 (${nb}개)`:'열 상자가 없어요'});
   ob.addEventListener('click',()=>{if(bossOpenBox())renderBoss()});
   rw.append(el('div',{class:'bmine'},el('div',{},el('b',{text:`내 보상 상자 ${nb}개`}),el('span',{text:BOSS.lastBox?`방금: ${BOSS.lastBox}`:'도전하고 받은 상자를 여기서 열어요'})),ob));
-  if(state.bossTi&&state.bossTi.n>0){const tb=el('button',{class:'btn',type:'button',text:bossTitleOn()?'머리 위에 띄우는 중':'띄우기'});
+  if(state.bossTi&&state.bossTi.n>0){const tb=el('button',{class:'btn',type:'button',text:bossTitleOn()?'착용 중':'착용하기'});
     tb.addEventListener('click',()=>{ttlWear(bossTitleOn()?'':'slayer');renderBoss()});
     rw.append(el('div',{class:'bmine'},el('div',{},el('b',{text:`👑 ${BOSS_TITLE}`}),el('span',{text:`1등 ${state.bossTi.n}번 · 이번 시즌이 끝날 때까지`})),tb))}
   rw.append(bossGuide(BOSS_RWD),el('h2',{text:'상자에서 나오는 것',style:'margin-top:16px'}),bossBoxOdds());
@@ -8838,7 +8838,7 @@ const TTL=[
   {id:'game1', n:10,cat:'game', name:'게이머',      k:'game',   goal:50,  how:'게임장 미니게임 50판 (간식 받기·짝 맞추기·야바위·슬롯 한 번 돌리기)'},
   {id:'game2', n:11,cat:'game', name:'잭팟 포로',   k:'jackpot',goal:1,   how:'포로 슬롯에서 잭팟 터뜨리기 (딸기나 인삼 3개)',hid:1},
   {id:'duel1', n:12,cat:'duel', name:'무패의 챔피언',k:'win',   goal:10,  how:'대결 10연승 (무승부는 연승을 끊지 않아요)',hid:1},
-  {id:'sp1',   n:13,cat:'sp',   name:'컨트롤의 신', k:'gem',    goal:30,  how:'일일보스 한 판에 보석을 30번 맞히기',hid:1},
+  {id:'sp1',   n:13,cat:'sp',   name:'컨트롤의 신', k:'gem',    goal:100, how:'일일보스 한 판에 보석을 100번 맞히기',hid:1},
   {id:'sp2',   n:14,cat:'sp',   name:'불사신',      k:'nohit',  goal:3,   how:'일일보스 3판 연속으로 한 대도 안 맞고 끝까지 버티기',hid:1},
   {id:'sp3',   n:15,cat:'sp',   name:'야바위 피해자',k:'shell', goal:5,   how:'야바위 5판 연속 지기',hid:1}
 ];
@@ -8852,7 +8852,7 @@ function ttlVal(t){const s=ttlS();
 const ttlWorn=()=>{const id=ttlS().wear;return id&&TTL_BY[id]&&ttlOwn(id)?TTL_BY[id]:null};
 const ttlCode=()=>{const t=ttlWorn();return t?t.n:0};
 function ttlWear(id){const s=ttlS();s.wear=id&&TTL_BY[id]&&ttlOwn(id)?id:'';if(state.bossTi)state.bossTi.on=s.wear==='slayer'?1:0;save();try{redrawCritters()}catch(_){}try{renderMeInfo()}catch(_){}}
-function ttlGrant(id,quiet){   // 칭호 얻기: 끼운 칭호가 없으면 바로 끼워 줌
+function ttlGrant(id,quiet){   // 칭호 얻기: 착용한 칭호가 없으면 바로 착용
   const s=ttlS(),t=TTL_BY[id];if(!t)return;
   if(id!=='slayer'){if(s.own[id]!=null)return;s.own[id]=dayIdx(clockNow())}
   if(!ttlWorn())s.wear=id;save();
@@ -8904,7 +8904,7 @@ function ttlPopNext(){
   if(!box){box=el('div',{id:'ttlPop',class:'px'});document.body.append(box);box.addEventListener('click',()=>{TTLP.t0=-1e9})}
   const W=100,H=34,dpr=window.devicePixelRatio||1,K=Math.max(2,Math.floor(Math.min(3,(window.innerWidth-48)/W)*dpr)),cv=el('canvas',{class:'ttlcv'});cv.width=W*K;cv.height=H*K;
   cv.style.width=(W*K/dpr)+'px';cv.style.height=(H*K/dpr)+'px';
-  box.replaceChildren(el('b',{text:t.hid?'✨ 숨겨진 칭호를 찾았어요!':'🏷 새 칭호를 얻었어요!'}),cv,el('div',{class:'ttlname',text:`「${t.name}」`}),el('span',{text:t.how}),el('small',{text:'메뉴 [내 캐릭터] 칭호 도감에서 바꿔 낄 수 있어요'}));box.hidden=false;
+  box.replaceChildren(el('b',{text:t.hid?'✨ 숨겨진 칭호를 찾았어요!':'🏷 새 칭호를 얻었어요!'}),cv,el('div',{class:'ttlname',text:`「${t.name}」`}),el('span',{text:t.how}),el('small',{text:'메뉴 [내 캐릭터] 칭호 도감에서 바꿔 착용할 수 있어요'}));box.hidden=false;
   const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
   const fr=typeof PXFX!=='undefined'?PXFX.createFrame(W,H):null,img=fr?new ImageData(W,H):null,fc=fr?mkCanvas(W,H):null,fx=[];
   const pal=TTL_CB[t.cat],P=[pal.bg,pal.hi,pal.trim,pal.tx,'#ffffff'];
@@ -8920,7 +8920,7 @@ function ttlPopNext(){
   TTLP.raf=requestAnimationFrame(loop);
 }
 
-/* --- 메뉴 [내 캐릭터]: 이름(바꾸기) · 끼운 칭호 · 칭호 도감 --- */
+/* --- 메뉴 [내 캐릭터]: 이름(바꾸기) · 착용한 칭호 · 칭호 도감 --- */
 let meNameEl=null,meNameTx=null,meTtlEl=null,meGearEl=null,ttlDexEl=null;
 function buildMeName(){   // 한 번만 만듦 (입력 중에 화면이 새로 그려져도 안 지워지게)
   meNameTx=el('span',{class:'ititle'});
@@ -8956,15 +8956,15 @@ async function nameTaken(v){   // 같은 이름: 지금 같은 곳에 있는 사
 function renderTtlDex(){
   if(!ttlDexEl)return;
   const got=TTL.filter(t=>ttlOwn(t.id)).length,w=ttlWorn();
-  const head=el('div',{class:'tthead'},el('h2',{text:`🏷 칭호 도감 · ${got} / ${TTL.length}`}),el('div',{class:'small',text:'얻은 칭호 하나를 골라 머리 위에 띄울 수 있어요. ??? 칭호는 얻어야 조건이 보여요.'}));
-  const cur=el('div',{class:'ttcur'},el('div',{class:'grow'},el('small',{text:'지금 끼운 칭호'}),w?ttlCanvas(w,{},3):el('b',{text:'없음'})));
-  if(w){const b=el('button',{class:'btn',type:'button',text:'빼기'});b.addEventListener('click',()=>ttlWear(''));cur.append(b)}
+  const head=el('div',{class:'tthead'},el('h2',{text:`🏷 칭호 도감 · ${got} / ${TTL.length}`}),el('div',{class:'small',text:'얻은 칭호 하나를 골라 착용할 수 있어요. 착용한 칭호는 머리 위에 보여요. ??? 칭호는 얻어야 조건이 보여요.'}));
+  const cur=el('div',{class:'ttcur'},el('div',{class:'grow'},el('small',{text:'지금 착용한 칭호'}),w?ttlCanvas(w,{},3):el('b',{text:'없음'})));
+  if(w){const b=el('button',{class:'btn',type:'button',text:'해제'});b.addEventListener('click',()=>ttlWear(''));cur.append(b)}
   const list=el('div',{class:'ttlist'});
   for(const [cid] of TTL_CAT){const ts=TTL.filter(t=>t.cat===cid);if(!ts.length)continue;
     list.append(el('div',{class:'ttcat'},ttlCatIcon(cid,3),el('span',{text:TTL_CB[cid].name})));
     for(const t of ts){const own=ttlOwn(t.id),q=t.hid&&!own,on=w&&w.id===t.id,v=ttlVal(t);
       const top=el('div',{class:'tttop'},ttlCanvas(t,{grey:!own&&!q,q},2));
-      if(own){const b=el('button',{class:'btn'+(on?' on':''),type:'button',text:on?'끼는 중':'끼우기'});b.addEventListener('click',()=>ttlWear(on?'':t.id));top.append(b)}
+      if(own){const b=el('button',{class:'btn'+(on?' on':''),type:'button',text:on?'착용 중':'착용'});b.addEventListener('click',()=>ttlWear(on?'':t.id));top.append(b)}
       const row=el('div',{class:'trow'+(own?' own':q?' hid':'')},top,el('div',{class:'thow',text:q?'숨겨진 칭호 · 얻으면 조건이 보여요':t.how}));
       if(own){const d=t.id==='slayer'?null:ttlS().own[t.id];row.append(el('div',{class:'tsub',text:t.id==='slayer'?`1등 ${state.bossTi.n}번 · 이번 시즌이 끝날 때까지`:`얻은 날 ${(q2=>`${q2.getUTCMonth()+1}월 ${q2.getUTCDate()}일`)(new Date(d*DAY_MS))}`}))}
       else if(!q&&t.goal>1){const p=Math.min(1,v/t.goal);row.append(el('div',{class:'tbar'},el('i',{style:`width:${(p*100).toFixed(1)}%`}),el('em',{text:`${won(Math.min(v,t.goal))} / ${won(t.goal)}`})))}
