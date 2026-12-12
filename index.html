@@ -182,6 +182,13 @@ summary{color:var(--sub)}
 #duelStage{display:block;margin:8px auto 0;image-rendering:pixelated;background:#1a1230;box-shadow:0 0 0 2px #120c1c}#duelStage[hidden]{display:none}.rpsimg{width:80px;height:62px;image-rendering:pixelated}
 #arc{position:fixed;inset:0;z-index:14;display:flex;align-items:center;justify-content:center;background:rgba(8,12,20,.5);padding:10px}
 #arc[hidden]{display:none}
+.bgl{display:flex;flex-direction:column;gap:8px}.bgi{display:flex;gap:10px;align-items:flex-start;padding:10px 10px 11px;background:rgba(255,255,255,.07);border-radius:8px;text-align:left}.bgi .ic{font-size:22px;line-height:1.1;width:28px;text-align:center;flex:none}.bgi b{display:block;font-size:16px;color:var(--text);margin-bottom:3px}.bgi span{display:block;font-size:14px;line-height:1.5;color:var(--text);opacity:.88}
+.bstat{display:grid;grid-template-columns:1fr 1fr;gap:6px}.bstat div{background:rgba(255,255,255,.07);border-radius:8px;padding:8px 6px;text-align:center}.bstat small{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}.bstat b{font-size:17px;color:var(--text)}
+.bnote{font-size:14px;line-height:1.5;color:var(--text);opacity:.88;margin:8px 0;text-align:center}.bnav{display:flex;gap:8px;margin-top:12px}.bnav .btn{flex:1;min-height:44px;font-size:15px}
+.brow .brk{width:30px;text-align:center;font-size:17px}.brow .bnm{display:block;font-size:16px;color:var(--text)}.brow .bdm{font-size:13px;color:var(--sub)}
+#arc.bossFull{padding:0;background:#05030a}#arc.bossFull .arcbox{width:100%;max-width:none;height:100%;max-height:none;display:flex;flex-direction:column;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#05030a;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden;box-sizing:border-box}
+#arc.bossFull #arcCvWrap{max-width:none;width:100%;flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center}#arc.bossFull #arcCv{margin:0}
+#arc.bossFull .arcinfo{font-size:14px;line-height:1.5;color:var(--text);white-space:pre-line;margin:6px 0 4px;flex:none}#arc.bossFull .arcctl{flex:none;max-width:560px;width:100%;margin:0 auto}#arc.bossFull .pkhead{flex:none;color:var(--text)}
 .arcbox{width:min(380px,100%);text-align:center;max-height:96vh}
 #arcCv{display:block;width:100%;max-width:300px;margin:0 auto;aspect-ratio:180/220;image-rendering:pixelated;touch-action:none;user-select:none;-webkit-user-select:none}
 #arcCvWrap{position:relative;max-width:300px;margin:0 auto}#minePops{position:absolute;left:0;right:0;top:25%;height:0;pointer-events:none}.mpop{position:absolute;left:50%;top:0;display:flex;align-items:center;gap:5px;padding:3px 10px 3px 5px;border-radius:999px;background:rgba(14,11,9,.82);border:1px solid rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:800;white-space:nowrap;transform:translate(-50%,0);animation:mpopUp .9s ease-out forwards;box-shadow:0 2px 0 rgba(0,0,0,.4)}.mpop canvas{width:20px;height:20px;image-rendering:pixelated}.mpop b{font-weight:800}@keyframes mpopUp{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}15%{opacity:1;transform:translate(-50%,0) scale(1.08)}30%{transform:translate(-50%,-4px) scale(1)}100%{opacity:0;transform:translate(-50%,-34px)}}.arcinfo{white-space:pre-line;margin:8px 2px;text-align:left;line-height:1.45}.mres{background:rgba(0,0,0,.25);border-radius:10px;padding:8px 10px}.mhead{font-weight:bold;margin-bottom:6px}.mrow{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed rgba(255,255,255,.12)}.mrow .mic{width:24px;min-width:24px}.mrow .grow{flex:1}.mrow .mcnt{min-width:34px;text-align:right}.mrow .mval{min-width:84px;text-align:right;color:#ffd84d}.mrow.bonus{color:#ffd84d;font-weight:bold;border-bottom:0;margin-top:2px}.mres .small{margin-top:6px}
@@ -287,7 +294,7 @@ summary{color:var(--sub)}
     <section class="panel" id="tab-cos"></section>
     <section class="panel" id="tab-news"></section>
     <section class="panel" id="tab-fk"></section>
-    <section class="panel" id="tab-boss"></section>
+    <section class="panel" id="tab-boss"></section><section class="panel" id="tab-bossCheer"></section><section class="panel" id="tab-bossRank"></section>
     <section class="panel" id="tab-fridge"></section>
   </div>
 </div>
@@ -2936,20 +2943,25 @@ function arcToday(){const d=dayIdx(now()),a=state.arcade;if(a.day!==d){a.day=d;a
 const arcMax=id=>ARC_BY[id].daily||ARC_DAILY;
 const arcLeft=id=>arcMax(id)-((arcToday().plays[id])|0);
 function arcBtn(text,fn,cls='btn'){const b=el('button',{class:cls,type:'button',text});b.addEventListener('click',fn);return b}
-function fitArcCv(){   // 미니게임 화면: 기기 픽셀 기준 정수 배율로만 키워서 도트 크기가 고르게 (최대 화면 폭 300px)
+function fitArcCv(){   // 미니게임 화면: 기기 픽셀 기준 정수 배율로 키워서 도트 크기가 고르게 (보통 최대 폭 300px, 보스전은 화면 가득)
   const wrap=$('arcCvWrap'),cvA=$('arcCv');if(!wrap||!cvA||$('arc').hidden)return;
-  const dpr=window.devicePixelRatio||1,avail=Math.min(300,(wrap.parentElement&&wrap.parentElement.clientWidth)||300);
+  const dpr=window.devicePixelRatio||1;
+  if($('arc').classList.contains('bossFull')){
+    const mx=Math.max(.5,Math.min((wrap.clientWidth||300)/180,(wrap.clientHeight||366)/220)),k=Math.floor(mx*dpr);
+    const css=(k>=1&&k/dpr>=mx*.9)?180*k/dpr:180*mx;
+    cvA.style.width=css+'px';cvA.style.maxWidth=css+'px';wrap.style.maxWidth='none';return}
+  const avail=Math.min(300,(wrap.parentElement&&wrap.parentElement.clientWidth)||300);
   const k=Math.max(1,Math.floor(avail*dpr/180)),css=180*k/dpr;
   cvA.style.width=css+'px';cvA.style.maxWidth=css+'px';wrap.style.maxWidth=css+'px';
 }
 function openArcade(id){
-  menuOpen=true;resetJoy();keys.clear();arc.id=id;$('arc').hidden=false;$('hud').style.visibility='hidden';$('arcTitle').textContent=ARC_BY[id].name;fitArcCv();arcIntro();
+  menuOpen=true;resetJoy();keys.clear();arc.id=id;$('arc').classList.toggle('bossFull',id==='boss');$('arc').hidden=false;$('hud').style.visibility='hidden';$('arcTitle').textContent=ARC_BY[id].name;fitArcCv();arcIntro();
 }
 function closeArcade(){
   if(arc.id==='boss'&&arc.g)try{bossAbort(arc.g)}catch(e){console.error(e)}
-  cancelAnimationFrame(arc.raf);arc.phase='idle';arc.id=null;arc.g=null;menuOpen=false;$('arc').hidden=true;$('hud').style.visibility='';save();
+  cancelAnimationFrame(arc.raf);arc.phase='idle';arc.id=null;arc.g=null;menuOpen=false;$('arc').hidden=true;$('arc').classList.remove('bossFull');$('hud').style.visibility='';save();
 }
-function arcSet(info,btns){$('arcInfo').textContent=info;$('arcCtl').replaceChildren(...btns)}
+function arcSet(info,btns){$('arcInfo').textContent=info;$('arcCtl').replaceChildren(...btns);if($('arc').classList.contains('bossFull'))fitArcCv()}
 const ARC_RULES={
   catch:'떨어지는 포로 간식을 받아 먹어요! 화면을 누른 채 좌우로 움직이세요. 간식 1점, 황금 간식 3점! 하늘에 빨간 ! 가 깜빡이면 그 자리로 고드름이 떨어져요. 맞으면 하트 1개와 5점이 깎여요. 10콤보마다 보너스 2점! 하트가 하나 남으면 가끔 하트가 떨어지고, 마지막 6초는 황금 간식이 더 자주 와요. 30초 동안 모은 점수 × 4골드를 드려요.',
   shell:'',
@@ -5519,7 +5531,7 @@ function doAction(){
   else if(tg.type==='quest'){newsOpen=null;openWin('마을 게시판',[['quest','오늘의 임무'],['news','농산물 뉴스']],newsUnread()?'news':'quest','quest')}
   else if(tg.type==='rank'){openWin('골드 순위판',[['rank','이번 주 순위']],'rank','rank');refreshRanks()}
   else if(tg.type==='fkboard'){fkView=0;openWin('낚시왕 게시판',[['fk','낚시왕']],'fk','fk')}
-  else if(tg.type==='bossSign') openWin('일일보스 눈덩이요정',[['boss','안내·오늘 순위']],'boss','boss');
+  else if(tg.type==='bossSign') bossOpenSign('boss');
   else if(tg.type==='boss') openArcade('boss');
   else if(tg.type==='wardrobe'){openWin('옷장',[['ward','옷장']],'ward','ward');if(paidUI)paidUI.rebuild()}
   else if(tg.type==='chest'){storeSel=null;openWin('창고',[['store','창고']],'store','store')}
@@ -8559,12 +8571,22 @@ function bossLoop(){
     if(arc.phase==='play'||arc.phase==='end')arc.raf=requestAnimationFrame(loop)};
   arc.raf=requestAnimationFrame(loop);
 }
-const BOSS_RULES=`1분 동안 마왕 눈덩이요정에게 대미지를 넣어요! 화면을 누른 채 좌우로 움직이면 눈 화살이 저절로 나가요 (키보드 ←→). 가운데 작은 보석을 맞히면 대미지 ${BOSS_GEM_X}배! 탄은 갈수록 어려워지고, ${BOSS_LIVES}번 맞으면 끝. 보스 체력은 모두가 같이 깎아요.`;
-function bossInfoText(){
+const BOSS_HOW=[['⏱','1분 동안 싸워요','시간이 지날수록 탄이 많아지고 빨라져요.'],
+  ['👆','누른 채 좌우로 움직여요','눈 화살은 저절로 나가요. PC는 ← → 키로도 돼요.'],
+  ['💎','가운데 보석을 노려요',`작은 보석을 맞히면 대미지 ${BOSS_GEM_X}배!`],
+  ['❤',`${BOSS_LIVES}번 맞으면 끝`,'그때까지 넣은 대미지는 모두 기록돼요.'],
+  ['🗓','하루 1번 도전','00시에 도전 횟수와 응원이 다시 생겨요.'],
+  ['🤝','보스 체력은 모두 함께','다 같이 깎아요. 쓰러지면 그날은 더 싸울 수 없어요.']];
+const BOSS_CHEER=[['📣','다른 사람을 응원해요',`마을에서 다른 사람에게 말을 걸면 [응원하기]가 있어요. 하루 ${BOSS_GIVE}번, 같은 사람에겐 1번.`],
+  ['🎁',`응원 ${BOSS_NEED}명이면 1번 더`,`서로 다른 ${BOSS_NEED}명에게 응원을 받으면 그날 한 번 더 도전해요.`],
+  ['🏆','순위는 그날 대미지 합계','추가 도전까지 모두 더해요.'],
+  ['🎖','보상','1·2·3등 보상과 참여 보상은 곧 정해져요.']];
+function bossInfoText(){   // 도전 화면 아래 안내 (짧게 줄 나눠서)
   const b=bossToday(),left=bossLeft(),got=bossGot();
-  const hp=bossOnline()?`보스 남은 체력 ${won(bossHpLeft())}/${won(BOSS_HP)}`:'로그인하면 모두와 같이 체력을 깎아요';
-  return `${BOSS_RULES}\n${hp}\n오늘 남은 도전 ${left}/${bossTries()} · 받은 응원 ${Math.min(got,BOSS_NEED)}/${BOSS_NEED}명${got>=BOSS_NEED?' (1번 더!)':''} · 내 오늘 대미지 ${won(b.dmg)}${BOSS.err?`\n⚠ ${BOSS.err}`:''}`;
+  const hp=bossOnline()?`보스 남은 체력 ${won(bossHpLeft())} / ${won(BOSS_HP)}`:'로그인하면 모두와 같이 체력을 깎아요';
+  return `👆 누른 채 좌우로 · 화살은 자동 (PC ← →)\n💎 가운데 보석 ${BOSS_GEM_X}배 · ❤ ${BOSS_LIVES}번 맞으면 끝\n${hp}\n남은 도전 ${left}/${bossTries()} · 받은 응원 ${Math.min(got,BOSS_NEED)}/${BOSS_NEED}명${got>=BOSS_NEED?' (1번 더!)':''} · 내 대미지 ${won(b.dmg)}${BOSS.err?`\n⚠ ${BOSS.err}`:''}`;
 }
+function bossOpenSign(tab){openWin('일일보스 눈덩이요정',[['boss','게임 방법'],['bossCheer','응원·보상'],['bossRank','오늘 순위']],tab||'boss','boss')}
 function bossIntro(){
   bossToday();arc.phase='intro';
   const x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(bossBg(),0,0);
@@ -8604,32 +8626,40 @@ async function bossEnd(g){
   const show=()=>{if(arc.id!=='boss'||arc.g!==g)return;const r=online.user?BOSS.list.findIndex(x=>x.uid===online.user.uid):-1;
     arcSet(`${line}${r>=0?`\n오늘 순위 ${r+1}등 / ${BOSS.list.length}명`:''}${bossOnline()&&!g.practice?`\n보스 남은 체력 ${won(bossHpLeft())}`:''}\n보상: 1·2·3등 보상과 참여 보상은 곧 정해져요${BOSS.err?`\n⚠ ${BOSS.err}`:''}`,[
       bossLeft()>0&&!bossDead()&&!g.practice?arcBtn(`한 번 더 (${bossLeft()}번 남음)`,()=>bossStart(false),'btn on'):g.practice?arcBtn('다시 연습',()=>bossStart(true),'btn on'):arcBtn(bossDead()?'눈덩이요정이 쓰러졌어요!':'오늘 도전 끝',()=>{},'btn'),
-      arcBtn('순위 보기',()=>{closeArcade();openWin('일일보스 눈덩이요정',[['boss','오늘의 순위']],'boss','boss')}),arcBtn('나가기',closeArcade)])};
+      arcBtn('순위 보기',()=>{closeArcade();bossOpenSign('bossRank')}),arcBtn('나가기',closeArcade)])};
   show();
   if(g.pushing){await g.pushing;show()}
 }
-/* 안내판 창: 게임 방법 + 오늘 대미지 순위 */
+/* 안내판 창: 게임 방법 / 응원·보상 / 오늘 순위 (탭과 아래 버튼으로 넘겨 읽기) */
+function bossGuide(items){return el('div',{class:'bgl'},...items.map(([ic,t,s])=>el('div',{class:'bgi'},el('div',{class:'ic',text:ic}),el('div',{},el('b',{text:t}),el('span',{text:s})))))}
+function bossNav(prev,next){
+  const n=el('div',{class:'bnav'});
+  for(const [k,label,dir] of [prev&&[...prev,0],next&&[...next,1]].filter(Boolean)){
+    const b=el('button',{class:'btn'+(dir?' on':''),type:'button',text:dir?`${label} ▶`:`◀ ${label}`});
+    b.addEventListener('click',()=>{showSTab(k);let p=$('tab-'+k).parentElement;while(p&&p.scrollHeight<=p.clientHeight)p=p.parentElement;if(p)p.scrollTop=0});n.append(b)}
+  return n;
+}
 function renderBoss(){
-  const root=$('tab-boss');root.replaceChildren();const b=bossToday(),d=BOSS.d,dd=new Date(d*DAY_MS);
+  const b=bossToday(),d=BOSS.d,dd=new Date(d*DAY_MS),date=`${dd.getUTCMonth()+1}월 ${dd.getUTCDate()}일`;
   const left=Math.max(0,(d+1)*DAY_MS-KST-clockNow()),h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000);
-  const head=el('div',{class:'box'},el('h2',{text:`😈 일일보스 눈덩이요정 · ${dd.getUTCMonth()+1}월 ${dd.getUTCDate()}일`}),
-    el('div',{class:'small',text:BOSS_RULES}),
-    el('div',{class:'small',text:`하루 1번 도전해요. 다른 사람을 만나 말을 걸면 [응원하기]를 할 수 있어요 (하루 ${BOSS_GIVE}번, 같은 사람에겐 1번). 서로 다른 ${BOSS_NEED}명에게 응원을 받으면 그날 1번 더 도전! 순위는 그날 넣은 대미지 합계예요. 보스가 쓰러지면 그날은 끝, 00시에 다시 나타나요.`}),
-    el('div',{class:'small',text:`보상: 1·2·3등 보상과 참여자 대미지 보상은 곧 정해져요.`}),
-    el('div',{class:'small',text:`초기화까지 ${h}시간 ${m}분 · 오늘 남은 도전 ${bossLeft()}/${bossTries()} · 받은 응원 ${Math.min(bossGot(),BOSS_NEED)}/${BOSS_NEED} · 남은 응원 ${BOSS_GIVE-b.given.length}/${BOSS_GIVE} · 내 오늘 대미지 ${won(b.dmg)}`}));
-  root.append(head);
-  const box=el('div',{class:'box'});root.append(box);
-  if(!bossOnline()){box.append(el('div',{class:'small',text:'로그인하면 보스 체력과 오늘 순위를 볼 수 있어요'}));return}
-  const hp=bossHpLeft(),bar=el('div',{style:'height:10px;border-radius:5px;background:#3a1030;overflow:hidden;margin:4px 0 8px'},el('div',{style:`height:100%;width:${Math.round(hp/BOSS_HP*100)}%;background:#e0245a`}));
-  box.append(el('div',{class:'small',text:bossDead()?'눈덩이요정이 오늘 쓰러졌어요! 00시에 다시 나타나요':`보스 남은 체력 ${won(hp)} / ${won(BOSS_HP)}`}),bar);
-  if(!BOSS.at){box.append(el('div',{class:'small',text:'불러오는 중...'}));bossLoad(true).then(()=>{if(shopOpen&&curBld==='boss')renderBoss()});return}
-  if(BOSS.err)box.append(el('div',{class:'small',text:'⚠ '+BOSS.err}));
-  if(!BOSS.list.length)box.append(el('div',{class:'small',text:'아직 오늘 도전한 사람이 없어요. 첫 대미지를 넣어 보세요!'}));
+  $('tab-boss').replaceChildren(el('div',{class:'box'},el('h2',{text:'📖 게임 방법'}),bossGuide(BOSS_HOW),bossNav(null,['bossCheer','응원·보상'])));
+  const st=el('div',{class:'bstat'},...[['남은 도전',`${bossLeft()} / ${bossTries()}`],['받은 응원',`${Math.min(bossGot(),BOSS_NEED)} / ${BOSS_NEED}명`],['남은 응원',`${Math.max(0,BOSS_GIVE-b.given.length)} / ${BOSS_GIVE}`],['내 오늘 대미지',won(b.dmg)]].map(([k,v])=>el('div',{},el('small',{text:k}),el('b',{text:v}))));
+  $('tab-bossCheer').replaceChildren(el('div',{class:'box'},el('h2',{text:'📣 응원과 보상'}),bossGuide(BOSS_CHEER),
+    el('h2',{text:'오늘 내 기록',style:'margin-top:16px'}),st,el('div',{class:'bnote',text:`00시 초기화까지 ${h}시간 ${m}분`}),bossNav(['boss','게임 방법'],['bossRank','오늘 순위'])));
+  const box=el('div',{class:'box'},el('h2',{text:`🏆 오늘 순위 · ${date}`}));$('tab-bossRank').replaceChildren(box);
+  const fin=()=>box.append(bossNav(['bossCheer','응원·보상'],null));
+  if(!bossOnline()){box.append(el('div',{class:'bnote',text:'로그인하면 보스 체력과 오늘 순위를 볼 수 있어요'}));return fin()}
+  const hp=bossHpLeft(),bar=el('div',{style:'height:14px;border-radius:7px;background:#3a1030;overflow:hidden;margin:6px 0 10px'},el('div',{style:`height:100%;width:${Math.round(hp/BOSS_HP*100)}%;background:#e0245a`}));
+  box.append(el('div',{class:'bnote',style:'text-align:left',text:bossDead()?'눈덩이요정이 오늘 쓰러졌어요! 00시에 다시 나타나요':`보스 남은 체력 ${won(hp)} / ${won(BOSS_HP)}`}),bar);
+  if(!BOSS.at){box.append(el('div',{class:'bnote',text:'불러오는 중...'}));fin();bossLoad(true).then(()=>{if(shopOpen&&curBld==='boss')renderBoss()});return}
+  if(BOSS.err)box.append(el('div',{class:'bnote',text:'⚠ '+BOSS.err}));
+  if(!BOSS.list.length)box.append(el('div',{class:'bnote',text:'아직 오늘 도전한 사람이 없어요. 첫 대미지를 넣어 보세요!'}));
   BOSS.list.slice(0,10).forEach((x,i)=>{const me=online.user&&x.uid===online.user.uid;
-    box.append(el('div',{class:'row'+(me?' me':'')},el('b',{text:i<3?['🥇','🥈','🥉'][i]:`${i+1}`,style:'width:28px;text-align:center'}),
-      el('span',{class:'grow'},el('div',{},el('b',{text:x.name}),me?el('span',{class:'small',text:' (나)'}):''),el('div',{class:'small',text:`대미지 ${won(x.dmg)}`})),
-      i<3?el('span',{class:'small',text:'보상 준비 중'}):''))});
-  const r=online.user?BOSS.list.findIndex(x=>x.uid===online.user.uid):-1;if(r>=10)box.append(el('div',{class:'small',text:`내 순위: ${r+1}등 (대미지 ${won(BOSS.list[r].dmg)})`}));
+    box.append(el('div',{class:'row brow'+(me?' me':'')},el('b',{class:'brk',text:i<3?['🥇','🥈','🥉'][i]:`${i+1}`}),
+      el('span',{class:'grow'},el('b',{class:'bnm',text:x.name+(me?' (나)':'')}),el('span',{class:'bdm',text:`대미지 ${won(x.dmg)}`})),
+      i<3?el('span',{class:'bdm',text:'보상 준비 중'}):''))});
+  const r=online.user?BOSS.list.findIndex(x=>x.uid===online.user.uid):-1;if(r>=10)box.append(el('div',{class:'bnote',text:`내 순위: ${r+1}등 (대미지 ${won(BOSS.list[r].dmg)})`}));
+  fin();
   if(Date.now()-BOSS.at>15000)bossLoad().then(()=>{if(shopOpen&&curBld==='boss')renderBoss()});
 }
 
@@ -8645,11 +8675,11 @@ function bossLights(){   // 동굴 안 불빛 (어둠을 지우는 자리)
 }
 /* ===== 메뉴 / 화면 갱신 ===== */
 const TABS=[['me','내 캐릭터'],['bag','가방'],['dex','도감'],['sys','시스템']];
-const STAB_ALL=['buy','sell','market','gear','enh','tool','ward','store','rank','soon','fish','furn','quest','cos','news','fridge','fk','boss'];
+const STAB_ALL=['buy','sell','market','gear','enh','tool','ward','store','rank','soon','fish','furn','quest','cos','news','fridge','fk','boss','bossCheer','bossRank'];
 const BLD_TABS={smith:[['smith','대장간']],game:[['soon','게임장']],furn:[['furn','가구']]};
 const SOON_TEXT={game:'골드를 써서 미니게임을 할 수 있는 곳이에요. 곧 문을 열어요!'};
 let curBld='shop';
-function showSTab(id){STAB_ALL.forEach(k=>$('tab-'+k).classList.toggle('on',k===id));document.querySelectorAll('#stabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.k===id));if(id==='buy'||id==='sell')renderShop();if(id==='market')renderMarket();if(id==='gear'||id==='enh'||id==='tool')renderSmith();if(id==='store')renderStore();if(id==='rank')renderRank();if(id==='fish')renderFishMarket();if(id==='furn')renderFurn();if(id==='quest')renderQuest();if(id==='news')renderNews();if(id==='fridge')renderFridge();if(id==='fk')renderFk();if(id==='boss')renderBoss();if(id==='cos')renderCos()}
+function showSTab(id){STAB_ALL.forEach(k=>$('tab-'+k).classList.toggle('on',k===id));document.querySelectorAll('#stabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.k===id));if(id==='buy'||id==='sell')renderShop();if(id==='market')renderMarket();if(id==='gear'||id==='enh'||id==='tool')renderSmith();if(id==='store')renderStore();if(id==='rank')renderRank();if(id==='fish')renderFishMarket();if(id==='furn')renderFurn();if(id==='quest')renderQuest();if(id==='news')renderNews();if(id==='fridge')renderFridge();if(id==='fk')renderFk();if(id==='boss'||id==='bossCheer'||id==='bossRank')renderBoss();if(id==='cos')renderCos()}
 function openWin(title,tabs,first,kind){
   curBld=kind;$('shopTitle').textContent=title;
   const nav=$('stabs');nav.replaceChildren();
