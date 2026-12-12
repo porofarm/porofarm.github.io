@@ -7603,6 +7603,7 @@ document.addEventListener('keydown',e=>{if(arc.id!=='mine'||arc.phase!=='play')r
   const b=$('arcCtl').children[i];if(b){b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit')}mineHit(i)}});
 
 /* --- 그리기 --- */
+Object.assign(MFONT,{C:'111100100100111',O:'111101101101111',B:'110101110101110',R:'110101110101101',F:'111100110100100',V:'101101101101010',N:'110101101101101',D:'110101101101110',L:'100100100100111',H:'101101111101101',Y:'101101010010010',K:'101101110101101','!':'010010010000010'});   // 광산 글자 더하기 (시즌2 3차)
 function mDisc(x,cx,cy,r,a,col){   // 디더 원(먼지·그림자)
   x.fillStyle=col;const R=Math.ceil(r);for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const d=Math.hypot(i,j)/r;if(d>1)continue;const X=Math.round(cx+i),Y=Math.round(cy+j);if(a*(1-d*d*.6)>mbay(X,Y))x.fillRect(X,Y,1,1)}
 }
@@ -7661,7 +7662,11 @@ function mineDraw(g,ts,done,demo){
   const since=ts-g.swing,bad=ts<g.stun;let ang;
   if(since<60) ang=-.15-since/60*.75; else if(since<200) ang=-.9+(since-60)/140*.75; else ang=-.15+Math.sin(ts/500)*.03;
   if(bad) ang+=Math.sin(ts/25)*.08;
+  // 휘두를 때 바람 자국 (시즌2 3차)
+  if(since<140){const k=since/140;x.fillStyle=k<.5?'#ffffff':'#bfe3ff';for(let a=0;a<26;a++){const an=-2.55+(a/26)*(.9*(1-k*.6)),r=86+(a%3);if((a+(since/30|0))%5===4)continue;x.fillRect(Math.round(174+Math.cos(an)*r),Math.round(224+Math.sin(an)*r),2,1)}}
   const pk=mPick();x.save();x.translate(174,224);x.rotate(ang);x.drawImage(pk,-66,-68);x.restore();
+  // 틀린 보석을 쳤을 때: 곡괭이 위 어질어질 별
+  if(bad){for(let k=0;k<3;k++){const an=ts/140+k*2.09,X=Math.round(132+Math.cos(an)*12),Y=Math.round(150+Math.sin(an)*4);x.fillStyle='#0e0b09';x.fillRect(X-3,Y-1,7,3);x.fillRect(X-1,Y-3,3,7);x.fillStyle='#ffe792';x.fillRect(X-2,Y,5,1);x.fillRect(X,Y-2,1,5);x.fillStyle='#ffffff';x.fillRect(X,Y,1,1)}}
   x.restore();
   // ---- 위쪽 정보 (흔들리지 않음) ----
   const left=Math.max(0,(g.end-ts)/1000);
@@ -7685,10 +7690,24 @@ function mineDraw(g,ts,done,demo){
   // 단계 올라감
   if(!done&&g.stageT&&ts-g.stageT<900){const t=(ts-g.stageT)/900,y=Math.round(58-(t<.15?(1-t/.15)*12:0));if(!(t>.8&&Math.floor(ts/60)%2)){
     x.fillStyle='rgba(14,11,9,.7)';x.fillRect(0,y-6,180,22);mText(x,'STAGE '+(g.stage+1),90,y,2,'#ffe792','#0e0b09')}}
+  // 콤보 열기: 10콤보부터 가장자리에 금빛, 10·20·30… 넘을 때 알림 (시즌2 3차)
+  if(!done){const c=g.combo|0;if(c>=10&&Math.floor(c/10)>Math.floor((g._lc|0)/10)){g._mile={t:ts,n:Math.floor(c/10)*10};minePart(g,ts,16,{sx:20,sy:20,v:360,up:200,life:420,s:[1],c:['#ffe792','#ffffff','#ffc93c'],g:0,kind:'spark'})}g._lc=c;
+    if(c>=10){const lv=Math.min(3,Math.floor(c/10)),pul=.25+.15*Math.sin(ts/120)+lv*.08,col=lv>=3?'#ff8a3c':'#ffc93c';x.fillStyle=col;
+      for(let y=21;y<220;y++)for(let X=0;X<180;X++){const e=Math.min(X,179-X,y-21,219-y);if(e>5)continue;if(pul*(1-e/6)>mbay(X,y))x.fillRect(X,y,1,1)}
+      for(let i=0;i<4+lv*3;i++){const ph=((ts/1600+hash3(i,7,61))%1),X=Math.round(hash3(i,8,61)*176+2+Math.sin(ts/300+i)*3),Y=Math.round(214-ph*170);if(ph>.85&&Math.floor(ts/60)%2)continue;x.fillStyle=i%3?col:'#fff6c8';x.fillRect(X,Y,1,i%4?1:2)}}
+    if(g._mile&&ts-g._mile.t<900){const t=(ts-g._mile.t)/900,y=Math.round(190-(t<.12?(1-t/.12)*10:0));if(!(t>.8&&Math.floor(ts/60)%2)){x.fillStyle='rgba(14,11,9,.72)';x.fillRect(0,y-6,180,22);x.fillStyle='#ffc93c';x.fillRect(0,y-6,180,1);x.fillRect(0,y+15,180,1);
+      mText(x,'COMBO '+g._mile.n+'!',90,y,2,t<.1||Math.floor(ts/80)%2?'#ffffff':'#ffe792','#0e0b09')}}
+    // 10초 남으면 가장자리가 붉게 두근두근
+    if(left<10){const k=(1-left/10)*.55*(.5+.5*Math.sin(ts/(left<4?70:130))),cr='#e8384f';x.fillStyle=cr;for(let y=21;y<220;y++)for(let X=0;X<180;X++){const e=Math.min(X,179-X,y-21,219-y);if(e>10)continue;if(k*(1-e/11)>mbay(X,y))x.fillRect(X,y,1,1)}}}
   // 틀렸을 때 가장자리 붉게
   if(g.flash&&ts-g.flash<220&&Math.floor((ts-g.flash)/55)%2===0){x.fillStyle='#e8384f';x.fillRect(0,20,3,200);x.fillRect(177,20,3,200);x.fillRect(0,217,180,3)}
   if(done){for(let y=0;y<220;y++)for(let X=0;X<180;X++)if(mbay(X,y)<.5){x.fillStyle='#0e0b09';x.fillRect(X,y,1,1)}
-    mText(x,'TIME UP',90,92,3,'#ffe792','#0e0b09');mText(x,String(g.broken),90,118,2,'#ffffff','#0e0b09')}
+    mText(x,'TIME UP',90,44,3,'#ffe792','#0e0b09');
+    // 결과판: 부순 개수 · 캔 광석 · 최고 콤보 (시즌2 3차)
+    x.fillStyle='#0e0b09';x.fillRect(22,64,136,118);x.fillStyle='#241c17';x.fillRect(23,65,134,116);x.fillStyle='#4a3a2c';x.fillRect(23,65,134,1);x.fillStyle='#5f3b20';x.fillRect(23,65,134,16);x.fillStyle='#83552f';x.fillRect(23,65,134,1);
+    mText(x,'x'+g.broken,90,68,2,'#ffffff','#0e0b09');
+    const ks=Object.keys(ORE).filter(k=>g.got[k]|0);ks.forEach((k,i)=>{const col=i%2,row=i>>1,X=38+col*64,Y=88+row*18;x.drawImage(oreIcon(k),X-1,Y-3);mText(x,'x'+(g.got[k]|0),X+34,Y,2,k==='estone'?'#ead8ff':'#ffe792','#0e0b09')});
+    mText(x,'BEST x'+(g.best|0),90,166,2,g.best>=20?'#ff8a3c':g.best>=10?'#ffc93c':'#ffffff','#0e0b09')}
 }
 
 /* ===== 메뉴 / 화면 갱신 ===== */
