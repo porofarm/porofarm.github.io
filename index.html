@@ -3458,57 +3458,137 @@ function talkMoon(text){
     ['그냥 구경할게',()=>{closeDlg();toast(`푸른달: ${SIU}! (등번호 7을 가리키며 세리머니)`)}]
   ]);
 }
-/* ----- 야바위 ----- */
-const SHELL_SLOTS=[42,90,138],SHELL_Y=150;
+/* ----- 야바위 (시즌2: 천막 노점 · 빨라지는 섞기 · 두구두구 공개 · 상품 튀어나옴) ----- */
+const SHELL_SLOTS=[42,90,138],SHELL_Y=158;
+let _shellBg=null,_shellCup=null,_shellBall=null;
+function shellBg(){
+  if(_shellBg) return _shellBg;const c=mkCanvas(AW,AH),x=c.getContext('2d');
+  // 천막 안 벽
+  bandFill(x,0,AH,['#161432','#1a1838','#1e1c40','#22204a']);
+  for(let yy=30;yy<130;yy+=2)for(let xx=(yy/2)%2;xx<AW;xx+=6){x.fillStyle='#1c1a3e';x.fillRect(xx,yy,1,1)}
+  // 위 천막 줄무늬 + 물결 장식
+  for(let xx=0;xx<AW;xx++){const st=Math.floor(xx/12)%2,wave=Math.round(3*Math.abs(Math.sin((xx%12)/12*Math.PI)));
+    x.fillStyle=st?'#e8eef8':'#2e5aa8';x.fillRect(xx,0,1,14+wave);x.fillStyle=st?'#b8c4dc':'#1e3e7a';x.fillRect(xx,12+wave,1,2);
+    if(xx%12===0||xx%12===11){x.fillStyle='rgba(0,0,0,.15)';x.fillRect(xx,0,1,14+wave)}}
+  x.fillStyle='#c9a24a';x.fillRect(0,0,AW,2);
+  // 전구 줄
+  x.strokeStyle='#3a3050';x.beginPath();for(let xx=0;xx<=AW;xx+=2){const yy=26+Math.round(Math.sin(xx/AW*Math.PI)*8);xx?x.lineTo(xx,yy+.5):x.moveTo(0,yy+.5)}x.stroke();
+  // 탁자 윗면 (사다리꼴, 3/4 시점, 빛은 왼쪽 위)
+  const T0=122,T1=178;
+  for(let yy=T0;yy<T1;yy++){const f=(yy-T0)/(T1-T0),l=Math.round(22-16*f),r=Math.round(AW-22+16*f);
+    x.fillStyle='#2c6248';x.fillRect(l,yy,r-l,1);x.fillStyle='#3a7a5a';x.fillRect(l,yy,Math.round((r-l)*.45),1);
+    for(let xx=l;xx<r;xx++){if((xx+yy)%4===0){x.fillStyle=xx<l+(r-l)*.45?'#448a66':'#26573f';x.fillRect(xx,yy,1,1)}}}
+  x.fillStyle='#e0bf5a';for(let yy=T0;yy<T1;yy++){const f=(yy-T0)/(T1-T0);x.fillRect(Math.round(22-16*f),yy,1,1);x.fillStyle='#a8822a';x.fillRect(Math.round(AW-22+16*f)-1,yy,1,1);x.fillStyle='#e0bf5a'}
+  x.fillStyle='#ffe08a';x.fillRect(22,T0-1,AW-44,1);x.fillStyle='#c9a24a';x.fillRect(22,T0,AW-44,1);
+  // 앞면 나무판
+  x.fillStyle='#c9a24a';x.fillRect(6,T1,AW-12,2);x.fillStyle='#ffe08a';x.fillRect(6,T1,60,1);
+  x.fillStyle='#6a3a22';x.fillRect(6,T1+2,AW-12,22);x.fillStyle='#7e4a2c';x.fillRect(6,T1+2,AW-12,2);x.fillRect(6,T1+2,3,22);
+  for(let k=1;k<6;k++){x.fillStyle='#4e2814';x.fillRect(6+k*28,T1+4,1,20)}
+  x.fillStyle='#3a1e10';x.fillRect(6,T1+22,AW-12,2);
+  x.fillStyle='#0e0c1e';x.fillRect(0,T1+24,AW,AH-T1-24);x.fillStyle='rgba(0,0,0,.35)';x.fillRect(10,T1+24,AW-20,3);
+  return _shellBg=c;
+}
+function shellCupImg(){
+  if(_shellCup) return _shellCup;const W=30,H=30,c=mkCanvas(W,H),x=c.getContext('2d');
+  for(let yy=0;yy<H;yy++){const top=yy<2,w=top?(yy?16:12):Math.round(18+(W-2-18)*(yy-2)/(H-3));const l=Math.round(W/2-w/2);
+    x.fillStyle='#4a1418';x.fillRect(l-1,yy,w+2,1);
+    x.fillStyle='#b03a3a';x.fillRect(l,yy,w,1);x.fillStyle='#e06a5a';x.fillRect(l+1,yy,Math.max(1,Math.round(w*.22)),1);x.fillStyle='#ffb0a0';if(yy>3&&yy<H-6)x.fillRect(l+2,yy,1,1);
+    x.fillStyle='#7a2228';x.fillRect(l+w-Math.round(w*.28),yy,Math.round(w*.28),1);
+    if(yy===7||yy===8||yy===21||yy===22){x.fillStyle=yy%2?'#e0b84a':'#ffe08a';x.fillRect(l,yy,w,1);x.fillStyle='#a8822a';x.fillRect(l+w-Math.round(w*.28),yy,Math.round(w*.28),1)}
+    if(yy>=H-2){x.fillStyle='#5a1a1e';x.fillRect(l,yy,w,1)}}
+  x.fillStyle='#4a1418';x.fillRect(W/2-6,0,12,1);
+  return _shellCup=c;
+}
+function shellBallImg(){
+  if(_shellBall) return _shellBall;const c=mkCanvas(8,8),x=c.getContext('2d');
+  pxDisc(x,4,4,3,'#8a1020');pxDisc(x,4,4,2,'#e8394f');x.fillStyle='#ff9aa8';x.fillRect(2,2,2,1);x.fillStyle='#ffffff';x.fillRect(2,2,1,1);
+  return _shellBall=c;
+}
 function shellStart(){
-  const g=arc.g={pos:[0,1,2],ball:1,phase:'show',t0:performance.now(),swaps:[],cur:null,pick:-1,lift:{}};
+  afxReset();
+  const g=arc.g={pos:[0,1,2],ball:1,phase:'show',t0:performance.now(),swaps:[],cur:null,pick:-1,lift:{},rt:0,last:performance.now(),trail:[],pz:null,shake:-1,arrow:0,hop:0,say:'SIUUU!',sayT:1.4};
   const n=12;for(let i=0;i<n;i++){let a=Math.floor(Math.random()*3),b=(a+1+Math.floor(Math.random()*2))%3;g.swaps.push([a,b])}
+  g.durs=g.swaps.map((_,i)=>Math.round(300-150*i/(n-1)));g.starts=[];{let t=0;for(const d of g.durs){g.starts.push(t);t+=d}g.mixEnd=t}
   arc.phase='play';arcSet(`${SIU} (공을 가운데 컵에 넣는다. 잘 봐!)`,[]);
-  const SHOW=1100,DUR=220;
-  const loop=ts=>{if(arc.id!=='shell'||arc.phase!=='play')return;const e=ts-g.t0;
-    if(g.phase==='show'){g.lift={1:Math.max(0,1-e/SHOW*1.4)};if(e>SHOW){g.phase='mix';g.t0=ts;g.lift={}}}
-    else if(g.phase==='mix'){const k=Math.floor(e/DUR);
-      if(k>=g.swaps.length){if(g.cur){const [pa,pb]=g.swaps[g.cur.k];shellSwap(g,pa,pb)}g.phase='pick';g.cur=null;arcSet(`${SIU} (컵 세 개를 가리키며 골라 보라는 손짓을 한다) — 공이 든 컵을 눌러요!`,[])}
-      else{const [sa,sb]=g.swaps[k];if(!g.cur||g.cur.k!==k){if(g.cur){const [pa,pb]=g.swaps[g.cur.k];shellSwap(g,pa,pb)}g.cur={k,sa,sb}}g.cur.f=(e%DUR)/DUR}}
+  const SHOW=1200;
+  const loop=ts=>{if(arc.id!=='shell'||arc.phase!=='play'||arc.g!==g)return;const e=ts-g.t0,dt=Math.min(.05,Math.max(0,(ts-g.last)/1000));g.last=ts;g.rt+=dt;afxStep(dt);g.sayT=Math.max(0,g.sayT-dt);
+    if(g.phase==='show'){g.lift={1:Math.max(0,1-e/SHOW*1.4)};if(e>SHOW){g.phase='mix';g.t0=ts;g.lift={};afxText(AW/2,112,'섞는다!','#ffd84d',{big:1,vy:-8,life:.7})}}
+    else if(g.phase==='mix'){let k=0;while(k<g.swaps.length&&e>=g.starts[k]+g.durs[k])k++;
+      if(k>=g.swaps.length){if(g.cur){const [pa,pb]=g.swaps[g.cur.k];shellSwap(g,pa,pb);shellDust(g,pa,pb)}g.phase='pick';g.cur=null;g.trail=[];arcSet(`${SIU} (컵 세 개를 가리키며 골라 보라는 손짓을 한다) — 공이 든 컵을 눌러요!`,[])}
+      else{const [sa,sb]=g.swaps[k];if(!g.cur||g.cur.k!==k){if(g.cur){const [pa,pb]=g.swaps[g.cur.k];shellSwap(g,pa,pb);shellDust(g,pa,pb)}g.cur={k,sa,sb}}g.cur.f=Math.min(1,(e-g.starts[k])/g.durs[k]);
+        g.trail.push([0,1,2].map(c=>shellCupX(g,c)));if(g.trail.length>3)g.trail.shift()}}
     shellDraw();arc.raf=requestAnimationFrame(loop)};
   arc.raf=requestAnimationFrame(loop);
 }
+function shellDust(g,sa,sb){for(const s of [sa,sb])afxBurst(SHELL_SLOTS[s],SHELL_Y,4,['#8fbca4','#d8e8dc'],{ang:-1.57,spread:2.8,sp:26,g:30,life:.3})}
 function shellSwap(g,sa,sb){for(let c=0;c<3;c++){if(g.pos[c]===sa)g.pos[c]=sb;else if(g.pos[c]===sb)g.pos[c]=sa}}
 function shellCupX(g,c){
   const s=g.pos[c];let x=SHELL_SLOTS[s],y=SHELL_Y;
-  if(g.cur&&(s===g.cur.sa||s===g.cur.sb)){const to=s===g.cur.sa?g.cur.sb:g.cur.sa,f=g.cur.f,ease=f*f*(3-2*f);x=SHELL_SLOTS[s]+(SHELL_SLOTS[to]-SHELL_SLOTS[s])*ease;y+=Math.sin(f*Math.PI)*14*(s===g.cur.sa?-1:1)}
+  if(g.cur&&(s===g.cur.sa||s===g.cur.sb)){const to=s===g.cur.sa?g.cur.sb:g.cur.sa,f=g.cur.f,ease=f*f*(3-2*f);x=SHELL_SLOTS[s]+(SHELL_SLOTS[to]-SHELL_SLOTS[s])*ease;y+=Math.sin(f*Math.PI)*12*(s===g.cur.sa?-1:1)}
   return [x,y];
 }
 function shellTap(px,py){
   const g=arc.g;if(arc.id!=='shell'||!g||g.phase!=='pick') return;
-  let best=-1;for(let c=0;c<3;c++){const [x,y]=shellCupX(g,c);if(Math.abs(px-x)<22&&py>y-40&&py<y+14)best=c}
+  let best=-1;for(let c=0;c<3;c++){const [x,y]=shellCupX(g,c);if(Math.abs(px-x)<22&&py>y-44&&py<y+16)best=c}
   if(best<0) return;
-  g.phase='reveal';g.pick=best;g.t0=performance.now();const win=best===g.ball;
-  const loop=ts=>{if(arc.id!=='shell')return;const e=ts-g.t0;g.lift={[best]:Math.min(1,e/350)};if(!win&&e>700)g.lift[g.ball]=Math.min(1,(e-700)/350);shellDraw();
-    if(e<(win?600:1200)){arc.raf=requestAnimationFrame(loop);return}
-    if(win){let r=Math.random()*SHELL_PRIZES.reduce((s,p)=>s+p.w,0),pz=SHELL_PRIZES[0];for(const p of SHELL_PRIZES){if((r-=p.w)<0){pz=p;break}}
+  g.phase='reveal';g.pick=best;g.t0=performance.now();g.shake=best;const win=best===g.ball;
+  if(win){let r=Math.random()*SHELL_PRIZES.reduce((s,p)=>s+p.w,0),pz=SHELL_PRIZES[0];for(const p of SHELL_PRIZES){if((r-=p.w)<0){pz=p;break}}g.pz=pz}
+  arcSet('두구두구두구...',[]);
+  const DRUM=650;let popped=false,shown=false;
+  const loop=ts=>{if(arc.id!=='shell'||arc.g!==g)return;const e=ts-g.t0,dt=Math.min(.05,Math.max(0,(ts-g.last)/1000));g.last=ts;g.rt+=dt;afxStep(dt);g.sayT=Math.max(0,g.sayT-dt);
+    if(e<DRUM){g.lift={};}
+    else{g.shake=-1;g.lift={[best]:Math.min(1,(e-DRUM)/300)};
+      if(!popped&&e>DRUM+200){popped=true;const [bx,by]=shellCupX(g,best);
+        if(win){afxBurst(bx,by-6,16,['#ffd84d','#ffffff','#ff9db4'],{kind:'star',sp:80,g:30,life:.8});afxBurst(AW/2,100,30,['#ffd84d','#ff9db4','#7dffcf','#5ab0ff','#ffffff'],{kind:'conf',sp:120,g:90,life:1.6});afxFlash('#fff6b0',.35);afxShake(3);g.hop=1;g.say='SIUUU!!';g.sayT=2;afxText(AW/2,112,'정답!','#ffd84d',{big:1,life:1.2,vy:-8,size:20})}
+        else{afxText(bx,by-36,'텅~','#9aa4c8',{life:.9,vy:-10});g.say='SIU~';g.sayT=1.5}}
+      if(!win&&e>DRUM+700){g.lift[g.ball]=Math.min(1,(e-DRUM-700)/300);g.arrow=1;if(!shown&&e>DRUM+900){shown=true;const [bx,by]=shellCupX(g,g.ball);afxBurst(bx,by-4,6,['#ff6b81','#ffffff'],{kind:'star',sp:40,g:10,life:.5})}}}
+    shellDraw();
+    if(e<(win?DRUM+700:DRUM+1300)){arc.raf=requestAnimationFrame(loop);return}
+    if(win){const pz=g.pz;
       state[pz.kind][pz.id]=(state[pz.kind][pz.id]|0)+pz.n;
       if(pz.id==='watermelon'||pz.id==='berry') announce('shell',`${CBY[pz.id].name} 씨앗`);
-      arcEnd(0,`${SIU} (두 팔을 벌리고 점프하며 기뻐한다!) 정답이에요!`,prizeName(pz));}
+      arcEnd(0,`${SIU} (두 팔을 벌리고 점프하며 기뻐한다!) 정답이에요!`,prizeName(pz));g.prizeT=performance.now()}
     else arcEnd(0,`${SIU} (공이 든 컵을 들어 보이며 장난스럽게 웃는다) 아쉽게 틀렸어요!`);
+    arcTail('shell',()=>{g.rt+=1/60;g.sayT=Math.max(0,g.sayT-1/60);shellDraw()},2400);
   };
   arc.raf=requestAnimationFrame(loop);
 }
 function shellDraw(){
   const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;
-  x.fillStyle='#1a1430';x.fillRect(0,0,AW,AH);
-  const m=MOON_IMG();x.drawImage(m,AW/2-m.width,8,m.width*2,m.height*2);
-  x.fillStyle='#2f5a44';x.fillRect(8,118,AW-16,62);x.fillStyle='#3f7560';x.fillRect(10,120,AW-20,58);x.fillStyle='#c9a24a';x.fillRect(8,118,AW-16,2);x.fillRect(8,178,AW-16,2);
-  // 공
-  const [bx,by]=shellCupX(g,g.ball);
-  x.fillStyle='#e8394f';x.fillRect(bx-4,by-8,8,8);x.fillStyle='#ff8a9a';x.fillRect(bx-3,by-7,3,2);
-  for(let c=0;c<3;c++){const [cx,cy]=shellCupX(g,c),lift=(g.lift[c]||0)*26,top=cy-30-lift;
-    x.fillStyle='rgba(0,0,0,.25)';x.fillRect(cx-15,cy+1,30,3);
-    x.fillStyle='#8a3a2a';x.fillRect(cx-14,top+6,28,24);x.fillStyle='#b0503a';x.fillRect(cx-12,top+6,8,24);x.fillStyle='#6e2a1e';x.fillRect(cx-14,top+27,28,3);
-    x.fillStyle='#8a3a2a';x.fillRect(cx-10,top,20,7);x.fillStyle='#c9a24a';x.fillRect(cx-14,top+14,28,2);
-    if(g.phase==='pick'){x.fillStyle='#ffd84d';x.font='bold 10px sans-serif';x.textAlign='center';x.fillText(['①','②','③'][g.pos[c]],cx,cy+14)}}
-  x.fillStyle='#ffffff';x.font='bold 11px sans-serif';x.textAlign='center';
-  x.fillText(g.phase==='show'?'공이 어디 있는지 잘 봐요!':g.phase==='mix'?'섞는 중...':g.phase==='pick'?'공이 든 컵을 눌러요!':'',AW/2,AH-10);
+  x.drawImage(shellBg(),0,0);
+  // 전구 깜빡임
+  for(let i=0;i<12;i++){const bx=8+i*15,by=27+Math.round(Math.sin(bx/AW*Math.PI)*8),on=(Math.floor(g.rt*3)+i)%3!==0,col=['#ffd84d','#ff9db4','#7dffcf','#5ab0ff'][i%4];
+    if(on){x.globalAlpha=.25;pxDisc(x,bx,by+2,4,col);x.globalAlpha=1}x.fillStyle=on?col:'#3a3050';x.fillRect(bx-1,by,3,4);x.fillStyle=on?'#ffffff':'#4a4060';x.fillRect(bx-1,by,1,1)}
+  // 푸른달 (탁자 뒤, 흔들흔들, 이기면 폴짝)
+  const m=MOON_IMG(),sc=m.height>40?1:2,mw=m.width*sc,mh=m.height*sc,hop=g.hop?Math.abs(Math.sin(g.rt*9))*8:0,bob=Math.round(Math.sin(g.rt*3)*1.5+hop);
+  x.drawImage(m,Math.round(AW/2-mw/2),Math.round(124-mh+14-bob),mw,mh);
+  x.drawImage(shellBg(),0,120,AW,AH-120,0,120,AW,AH-120);   // 탁자를 다시 덮어 푸른달이 탁자 뒤에 서게
+  if(g.sayT>0&&g.say){const tx=AW/2+mw/2+4,ty=Math.round(124-mh+14-bob)+4;x.font='bold 9px sans-serif';const w=Math.round(x.measureText(g.say).width)+8;
+    const bx=Math.min(AW-w-2,tx);x.fillStyle='#140c24';x.fillRect(bx-1,ty-1,w+2,14);x.fillStyle='#ffffff';x.fillRect(bx,ty,w,12);x.fillRect(bx-3,ty+7,3,2);x.fillStyle='#140c24';x.fillRect(bx-4,ty+8,1,2);
+    x.fillStyle='#2e5aa8';x.textAlign='left';x.fillText(g.say,bx+4,ty+9)}
+  afxBegin(x);
+  const cup=shellCupImg(),ball=shellBallImg();
+  // 공 (컵이 들려야 보임)
+  const [bx,by]=shellCupX(g,g.ball);x.fillStyle='rgba(10,30,20,.45)';x.fillRect(Math.round(bx)-3,Math.round(by),7,2);x.drawImage(ball,Math.round(bx)-4,Math.round(by)-7);
+  // 섞을 때 잔상
+  if(g.phase==='mix'&&g.trail.length>1){x.globalAlpha=.18;for(const tr of g.trail.slice(0,-1))for(let c=0;c<3;c++){const [tx,ty]=tr[c];x.drawImage(cup,Math.round(tx)-15,Math.round(ty)-29)}x.globalAlpha=1}
+  const order=[0,1,2].sort((a,b)=>shellCupX(g,a)[1]-shellCupX(g,b)[1]);   // 아래(앞)에 있는 컵을 나중에
+  for(const c of order){const [cx0,cy]=shellCupX(g,c),lf=(g.lift[c]||0),lift=Math.round(lf*30),cx=Math.round(cx0+(g.shake===c?(Math.floor(g.rt*40)%2?1:-1):0)),top=Math.round(cy)-29-lift;
+    const sw=Math.round(30-lf*12);x.fillStyle='rgba(10,30,20,.4)';x.fillRect(cx-(sw>>1),Math.round(cy),sw,3);
+    if(lift>2){x.fillStyle='#2a0a0e';x.fillRect(cx-13,top+27,26,2)}
+    x.drawImage(cup,cx-15,top);
+    if(g.phase==='pick'){const b=Math.round(Math.sin(g.rt*5+c)*1);arcText(x,String(g.pos[c]+1),cx,Math.round(cy)+16+b,'#ffd84d',10)}}
+  // 이겼을 때 상품이 컵에서 튀어나옴
+  if(g.pz&&g.phase==='reveal'&&(g.lift[g.pick]||0)>=1){const t=Math.min(1,(performance.now()-g.t0-850)/600);if(t>0){const [px]=shellCupX(g,g.pick),py=Math.round(SHELL_Y-30-t*46),c=CBY[g.pz.id],im=g.pz.kind==='seeds'?seedIcon(c):CROP_ART[g.pz.id];
+    x.globalAlpha=.3+.2*Math.sin(g.rt*10);pxDisc(x,Math.round(px),py,14,'#fff6b0');x.globalAlpha=1;
+    for(let r=0;r<8;r++){const a=r/8*Math.PI*2+g.rt*1.5;x.fillStyle='rgba(255,246,176,.6)';x.fillRect(Math.round(px+Math.cos(a)*18),Math.round(py+Math.sin(a)*18),2,2)}
+    if(im){const s2=im.width<=14?2:1;x.drawImage(im,Math.round(px-im.width*s2/2),Math.round(py-im.height*s2/2),im.width*s2,im.height*s2)}
+    if(t>=1)arcText(x,prizeName(g.pz),AW/2,Math.max(16,py-20),'#ffffff',10)}}
+  // 틀렸을 때 정답 컵 가리키는 화살표
+  if(g.arrow){const [ax]=shellCupX(g,g.ball),ay=Math.round(SHELL_Y-72+Math.sin(g.rt*8)*3);x.fillStyle='#140c24';for(let k=0;k<6;k++)x.fillRect(Math.round(ax)-6+k-1,ay+k-1,14-k*2+2,1);x.fillStyle='#ff6b81';for(let k=0;k<6;k++)x.fillRect(Math.round(ax)-6+k,ay+k,13-k*2,1);arcText(x,'여기!',ax,ay-3,'#ff6b81',10)}
+  afxEnd(x);
+  const msg=g.phase==='show'?'공이 어디 있는지 잘 봐요!':g.phase==='mix'?(g.cur&&g.cur.k>=8?'빠르다 빨라!':'섞는 중...'):g.phase==='pick'?'공이 든 컵을 눌러요!':g.phase==='reveal'&&g.shake>=0?'두구두구두구...':'';
+  if(msg)arcText(x,msg,AW/2,AH-8,g.phase==='pick'?'#ffd84d':'#ffffff',11);
 }
 
 /* ===== 채팅·감정표현: 머리 위 말풍선 (presence/{장소}/{uid}/say) — 같은 장소에 있는 사람끼리만 ===== */
