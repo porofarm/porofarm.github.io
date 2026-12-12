@@ -3484,27 +3484,44 @@ function memBg(){
   x.globalAlpha=1;for(let r=0;r<4;r++){x.fillStyle=`rgba(10,5,20,${.08+r*.05})`;x.fillRect(0,AH-6+r*2,AW,2);x.fillRect(AW-4+r,0,1,AH)}
   return _memBg=c;
 }
+/* ----- 짝 맞추기 카드 (시즌2 2차: 1배 그림·둥근 모서리·카드 두께) ----- */
+const MEM_TINT={snack:'#e88aa8',radish:'#8ab0e8'};
+function memTint(id){return MEM_TINT[id]||(CBY[id]&&CBY[id].color)||'#c9a24a'}
 function memCardBase(x,face){
-  // 두께(아래 2칸) + 윗면 + 왼쪽 위 밝은 줄
-  x.fillStyle=face?'#bfb49a':'#121a33';x.fillRect(0,2,MEM_W,MEM_H);
-  x.fillStyle=face?'#fbf7ee':'#24345e';x.fillRect(0,0,MEM_W,MEM_H);
-  x.fillStyle=face?'#ffffff':'#3a5088';x.fillRect(1,1,MEM_W-2,1);x.fillRect(1,1,1,MEM_H-2);
-  x.fillStyle=face?'#e8dfc8':'#1a2648';x.fillRect(MEM_W-1,1,1,MEM_H-1);x.fillRect(1,MEM_H-1,MEM_W-1,1);
+  const W=MEM_W,H=MEM_H,P=face?{o:'#4a3424',side:'#c9b48a',top:'#fbf5e6',hl:'#ffffff',sh:'#e6d9bc'}:{o:'#0a1024',side:'#141d3c',top:'#24345e',hl:'#3c5490',sh:'#1a2648'};
+  x.fillStyle=P.o;x.fillRect(1,0,W-2,H+2);x.fillRect(0,1,W,H);          // 둥근 모서리 테두리 (아래 2칸은 두께)
+  x.fillStyle=P.side;x.fillRect(1,H-1,W-2,2);
+  x.fillStyle=P.top;x.fillRect(1,1,W-2,H-2);
+  x.fillStyle=P.hl;x.fillRect(2,1,W-4,1);x.fillRect(1,2,1,H-4);
+  x.fillStyle=P.sh;x.fillRect(W-2,2,1,H-4);x.fillRect(2,H-2,W-4,1);
 }
 function memBack(){
-  if(_memBack) return _memBack;const c=mkCanvas(MEM_W,MEM_H+2),x=c.getContext('2d');memCardBase(x,false);
-  x.fillStyle='#c9a24a';x.fillRect(3,3,MEM_W-6,1);x.fillRect(3,MEM_H-4,MEM_W-6,1);x.fillRect(3,3,1,MEM_H-6);x.fillRect(MEM_W-4,3,1,MEM_H-6);
-  for(let yy=6;yy<MEM_H-6;yy++)for(let xx=6;xx<MEM_W-6;xx++){if((xx+yy)%6===0||(xx-yy+60)%6===0){x.fillStyle='#2e4272';x.fillRect(xx,yy,1,1)}}
-  const cx=MEM_W/2,cy=MEM_H/2;pxDisc(x,cx,cy,8,'#1a2648');pxDisc(x,cx,cy,7,'#c9a24a');pxDisc(x,cx,cy,6,'#24345e');
+  if(_memBack) return _memBack;const W=MEM_W,H=MEM_H,c=mkCanvas(W,H+2),x=c.getContext('2d');memCardBase(x,false);
+  x.fillStyle='#c9a24a';x.fillRect(4,3,W-8,1);x.fillRect(4,H-4,W-8,1);x.fillRect(3,4,1,H-8);x.fillRect(W-4,4,1,H-8);
+  x.fillStyle='#f0d890';x.fillRect(4,3,W-8,1);x.fillRect(3,4,1,8);
+  for(let yy=6;yy<H-6;yy++)for(let xx=6;xx<W-6;xx++){if((xx+yy)%6===0||(xx-yy+60)%6===0){x.fillStyle='#30467a';x.fillRect(xx,yy,1,1)}}
+  const cx=W/2,cy=H/2;pxDisc(x,cx,cy,8,'#0e1630');pxDisc(x,cx,cy,7,'#c9a24a');pxDisc(x,cx,cy,6,'#24345e');x.fillStyle='#f0d890';x.fillRect(cx-3,cy-7,4,1);x.fillRect(cx-6,cy-4,1,3);
   x.fillStyle='#a8e0ff';x.fillRect(cx-4,cy,9,1);x.fillRect(cx,cy-4,1,9);for(let k=-3;k<=3;k++){x.fillRect(cx+k,cy+k,1,1);x.fillRect(cx+k,cy-k,1,1)}x.fillStyle='#ffffff';x.fillRect(cx,cy,1,1);
   return _memBack=c;
 }
 function memFace(id,done){
-  const key=id+(done?'1':'0');if(_memFace[key]) return _memFace[key];const c=mkCanvas(MEM_W,MEM_H+2),x=c.getContext('2d');memCardBase(x,true);
-  if(done){x.fillStyle='#d8f5ea';x.fillRect(1,2,MEM_W-2,MEM_H-3);x.fillStyle='#e8fff5';x.fillRect(1,1,MEM_W-2,1)}
-  pxDisc(x,MEM_W/2,MEM_H/2+1,11,done?'#c4ecdc':'#f0e8d4');
-  const im=id==='snack'?CATCH_ART.snack:CROP_ART[id];if(im){const sc=2;x.drawImage(im,Math.round(MEM_W/2-im.width*sc/2),Math.round(MEM_H/2-im.height*sc/2),im.width*sc,im.height*sc)}
-  if(done){x.fillStyle='#3fae7a';x.fillRect(MEM_W-9,3,6,6);x.fillStyle='#ffffff';x.fillRect(MEM_W-8,6,1,1);x.fillRect(MEM_W-7,7,1,1);x.fillRect(MEM_W-6,6,1,1);x.fillRect(MEM_W-5,5,1,1)}
+  const key=id+(done?'1':'0');if(_memFace[key]) return _memFace[key];
+  const W=MEM_W,H=MEM_H,c=mkCanvas(W,H+2),x=c.getContext('2d'),t=memTint(id);memCardBase(x,true);
+  // 금색 안쪽 틀 (다 맞힌 카드는 두껍고 밝게)
+  x.fillStyle=done?'#e8a820':'#c99a40';x.fillRect(3,3,W-6,H-6);
+  x.fillStyle=done?'#fff0a0':'#f2d68a';x.fillRect(3,3,W-6,1);x.fillRect(3,3,1,H-6);
+  if(done){x.fillStyle='#ffd84d';x.fillRect(4,4,W-8,H-8)}
+  // 그림판: 작물 색을 옅게 깐 판 + 가운데 받침 + 그림자
+  const pan=pxMix(t,'#ffffff',.8),X0=done?5:4,Y0=done?5:4;
+  x.fillStyle=pxMix(t,'#ffffff',.62);x.fillRect(X0,Y0,W-X0*2,H-Y0*2);
+  x.fillStyle=pan;x.fillRect(X0+1,Y0+1,W-X0*2-1,H-Y0*2-1);
+  x.fillStyle=pxMix(t,'#ffffff',.9);x.fillRect(X0+1,Y0+1,W-X0*2-2,1);
+  pxDisc(x,W/2,H/2-1,12,pxMix(t,'#ffffff',.88));
+  x.fillStyle=pxMix(t,'#4a3020',.3);x.globalAlpha=.35;x.fillRect(W/2-7,H/2+9,14,2);x.fillRect(W/2-5,H/2+11,10,1);x.globalAlpha=1;
+  // 귀퉁이 무늬 (트럼프처럼)
+  const pc=pxMix(t,'#000000',.15);x.fillStyle=pc;for(const [px,py] of [[X0+3,Y0+3],[W-X0-4,H-Y0-4]]){x.fillRect(px,py-1,1,3);x.fillRect(px-1,py,3,1)}
+  const im=pxIcon(id);if(im)x.drawImage(im,Math.round(W/2-10),Math.round(H/2-11));
+  if(done){x.fillStyle='#1f6a44';pxDisc(x,W-7,6,4,'#1f6a44');pxDisc(x,W-7,6,3,'#3fbe7a');x.fillStyle='#ffffff';x.fillRect(W-9,6,1,1);x.fillRect(W-8,7,1,1);x.fillRect(W-7,6,1,1);x.fillRect(W-6,5,1,1);x.fillRect(W-5,4,1,1)}
   return _memFace[key]=c;
 }
 function memStart(){
@@ -3553,11 +3570,11 @@ function memDraw(left){
   if(g.streak>=2)arcText(x,`${g.streak}연속`,AW/2,26,'#7dffcf',10);
   afxBegin(x);
   g.cards.forEach((c,i)=>{const rx=MEM_X+(i%4)*(MEM_W+MEM_GAP),ry=MEM_Y+Math.floor(i/4)*(MEM_H+MEM_GAP);
-    const face=c.f>=.5,w=Math.max(2,Math.round(MEM_W*Math.abs(Math.cos(c.f*Math.PI)))),lift=c.open&&!c.done?2:0,pop=c.pop>0?Math.round(Math.sin(c.pop*Math.PI)*3):0,sh=c.bad>0?Math.round(Math.sin(c.bad*40)*2*c.bad):0;
+    const face=c.f>=.5,w=Math.max(2,Math.round(MEM_W*Math.abs(Math.cos(c.f*Math.PI)))),lift=c.open&&!c.done?2:0,pop=c.pop>0?Math.round(Math.sin(c.pop*Math.PI)*4):0,sh=c.bad>0?Math.round(Math.sin(c.bad*40)*2*c.bad):0;
     const im=face?memFace(c.id,c.done&&c.f>.99):memBack();
     x.fillStyle='rgba(20,8,4,.35)';x.fillRect(rx+2,ry+3,MEM_W,MEM_H);
-    x.drawImage(im,Math.round(rx+MEM_W/2-w/2-pop)+sh,ry-lift-pop,w+pop*2,MEM_H+2+pop*2);
-    if(c.bad>0&&face){x.globalAlpha=.35*c.bad;x.fillStyle='#ff3a5a';x.fillRect(rx+sh,ry-lift,MEM_W,MEM_H);x.globalAlpha=1}
+    x.drawImage(im,Math.round(rx+MEM_W/2-w/2)+sh,ry-lift-pop,w,MEM_H+2);   // 크기는 그대로 (늘리면 점이 뭉개짐), 맞히면 통통 튀어오름
+    if(c.bad>0&&face&&Math.floor(c.bad*10)%2===0){x.fillStyle='#ff3a5a';const X=rx+sh-1,Y=ry-lift-1;x.fillRect(X,Y,MEM_W+2,2);x.fillRect(X,Y+MEM_H,MEM_W+2,2);x.fillRect(X,Y,2,MEM_H+2);x.fillRect(X+MEM_W,Y,2,MEM_H+2)}
     if(c.done&&c.f>.99&&Math.sin(g.rt*2+i*1.3)>.92){x.fillStyle='#ffffff';x.fillRect(rx+6,ry+5,1,3);x.fillRect(rx+5,ry+6,3,1)}});
   afxEnd(x);
   if(arc.phase==='play'&&performance.now()<g.t0) arcCountdown(x,(g.t0-performance.now())/1000);
