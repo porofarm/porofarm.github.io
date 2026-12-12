@@ -2915,7 +2915,7 @@ const ARC_RULES={
   catch:'떨어지는 포로 간식을 받아 먹어요! 화면을 누른 채 좌우로 움직이세요. 간식 1점, 황금 간식 3점! 하늘에 빨간 ! 가 깜빡이면 그 자리로 고드름이 떨어져요. 맞으면 하트 1개와 5점이 깎여요. 10콤보마다 보너스 2점! 하트가 하나 남으면 가끔 하트가 떨어지고, 마지막 6초는 황금 간식이 더 자주 와요. 30초 동안 모은 점수 × 4골드를 드려요.',
   shell:'',
   slot:'골드를 걸고 레버를 당겨요! 같은 그림 2개면 건 돈의 1.35배, 3개면 당근 3배 · 감자 5배 · 토마토 8배 · 호박 12배 · 딸기 25배 · 인삼 50배! 앞의 두 칸이 같으면 리치!',
-  memory:'뒤집힌 카드 16장에서 같은 작물 짝을 찾아요. 30초 안에 모두 찾으면 200골드 + 남은 시간 1초당 12골드! 다 못 찾아도 찾은 짝 1쌍당 15골드를 드려요. (하루 3판)'
+  memory:'뒤집힌 카드 16장에서 같은 작물 짝을 찾아요. 30초 안에 모두 찾으면 200골드 + 남은 시간 1초당 12골드! 다 못 찾아도 찾은 짝 1쌍당 15골드를 드려요. 연달아 맞히면 2번째부터 짝마다 +5골드! (하루 3판)'
 };
 function arcIntro(){
   cancelAnimationFrame(arc.raf);arc.phase='intro';const id=arc.id,g=ARC_BY[id];
@@ -2931,11 +2931,22 @@ function arcIntro(){
     arcBtn('나가기',closeArcade)]);
 }
 function arcDrawTitle(){
-  const x=$('arcCv').getContext('2d');x.fillStyle='#1a1430';x.fillRect(0,0,AW,AH);
+  const x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;const id=arc.id;
+  if(id==='catch'||id==='memory'){   // 시즌2: 게임 배경 + 미리보기 + 금색 현판
+    x.drawImage(id==='catch'?catchBg():memBg(),0,0);
+    if(id==='catch'){const L=[['snack',30,60],['gold',140,48],['ice',112,84],['snack',62,96],['heart',150,110],['snack',22,128]];for(const [k,X,Y] of L)x.drawImage(CATCH_ART[k],X,Y)}
+    else{const b=memBack();[[14,40,-1],[136,40,1],[20,118,-1],[130,118,1]].forEach(([X,Y],i)=>{x.fillStyle='rgba(20,8,4,.35)';x.fillRect(X+2,Y+3,MEM_W,MEM_H);x.drawImage(i%3?b:memFace(i?'snack':CROPS[2].id,false),X,Y)})}
+    const s=playerSprite('down',0);x.fillStyle='rgba(20,20,50,.35)';x.fillRect(AW/2-22,AH/2+30,44,4);x.drawImage(s,Math.round(AW/2-s.width*1.5),Math.round(AH/2-s.height*1.5)-4,s.width*3,s.height*3);
+    x.fillStyle='#140c24';x.fillRect(12,AH-52,AW-24,32);x.fillStyle='#c9a24a';x.fillRect(14,AH-50,AW-28,28);x.fillStyle='#5a1a40';x.fillRect(17,AH-47,AW-34,22);x.fillStyle='#ffe08a';x.fillRect(14,AH-50,AW-28,1);x.fillStyle='#8a6a2a';x.fillRect(14,AH-23,AW-28,1);
+    for(const X of [20,AW-22]){x.fillStyle='#ffe08a';x.fillRect(X,AH-38,2,2)}
+    arcText(x,ARC_BY[id].name,AW/2,AH-31,'#ffd84d',14);
+    return}
+  x.fillStyle='#1a1430';x.fillRect(0,0,AW,AH);
   for(let i=0;i<40;i++){x.fillStyle=['#ff5fa2','#5fd3b8','#ffd84d','#5ab0ff'][i%4];x.fillRect(hash3(i,1,9)*AW|0,hash3(i,2,9)*AH|0,2,2)}
   const s=playerSprite('down',0);x.imageSmoothingEnabled=false;x.drawImage(s,AW/2-s.width*1.5,AH/2-s.height*1.5-10,s.width*3,s.height*3);
   x.fillStyle='#ffd84d';x.font='bold 14px sans-serif';x.textAlign='center';x.fillText(ARC_BY[arc.id].name,AW/2,AH-30);
 }
+
 function arcStart(id){
   const g=ARC_BY[id];
   if(arcLeft(id)<=0){toast('오늘은 이 게임을 다 했어요');return}
@@ -3306,36 +3317,97 @@ function slotDraw(ts){
   afxEnd(x);
 }
 
-/* ----- 3. 짝 맞추기 ----- */
+/* ----- 3. 짝 맞추기 (시즌2: 카드 뒤집기 · 연속 성공 보너스 · 시간 막대) ----- */
+const MEM_X=10,MEM_Y=30,MEM_W=38,MEM_H=44,MEM_GAP=2,MEM_STREAK=5;
+let _memBg=null,_memBack=null;const _memFace={};
+function memBg(){
+  if(_memBg) return _memBg;const c=mkCanvas(AW,AH),x=c.getContext('2d');
+  // 나무 탁자: 판자 + 결, 왼쪽 위에서 비추는 등불
+  for(let yy=0;yy<AH;yy++){const plank=Math.floor((yy+3)/22);x.fillStyle=plank%2?'#5a3420':'#62391f';x.fillRect(0,yy,AW,1)}
+  for(let p=0;p<11;p++){const y0=p*22-3;x.fillStyle='#3e2214';x.fillRect(0,y0,AW,1);x.fillStyle='#7a4a2a';x.fillRect(0,y0+1,AW,1);
+    for(let k=0;k<5;k++){const gx=hash3(p,k,6)*AW|0,gy=y0+4+(hash3(p,k,7)*14|0);x.fillStyle='#4e2c18';x.fillRect(gx,gy,8+(hash3(p,k,8)*20|0),1)}}
+  for(let r=7;r>=1;r--){x.globalAlpha=.05;x.fillStyle='#ffd890';x.beginPath();x.ellipse(60,60,r*18,r*15,0,0,7);x.fill()}
+  x.globalAlpha=1;for(let r=0;r<4;r++){x.fillStyle=`rgba(10,5,20,${.08+r*.05})`;x.fillRect(0,AH-6+r*2,AW,2);x.fillRect(AW-4+r,0,1,AH)}
+  return _memBg=c;
+}
+function memCardBase(x,face){
+  // 두께(아래 2칸) + 윗면 + 왼쪽 위 밝은 줄
+  x.fillStyle=face?'#bfb49a':'#121a33';x.fillRect(0,2,MEM_W,MEM_H);
+  x.fillStyle=face?'#fbf7ee':'#24345e';x.fillRect(0,0,MEM_W,MEM_H);
+  x.fillStyle=face?'#ffffff':'#3a5088';x.fillRect(1,1,MEM_W-2,1);x.fillRect(1,1,1,MEM_H-2);
+  x.fillStyle=face?'#e8dfc8':'#1a2648';x.fillRect(MEM_W-1,1,1,MEM_H-1);x.fillRect(1,MEM_H-1,MEM_W-1,1);
+}
+function memBack(){
+  if(_memBack) return _memBack;const c=mkCanvas(MEM_W,MEM_H+2),x=c.getContext('2d');memCardBase(x,false);
+  x.fillStyle='#c9a24a';x.fillRect(3,3,MEM_W-6,1);x.fillRect(3,MEM_H-4,MEM_W-6,1);x.fillRect(3,3,1,MEM_H-6);x.fillRect(MEM_W-4,3,1,MEM_H-6);
+  for(let yy=6;yy<MEM_H-6;yy++)for(let xx=6;xx<MEM_W-6;xx++){if((xx+yy)%6===0||(xx-yy+60)%6===0){x.fillStyle='#2e4272';x.fillRect(xx,yy,1,1)}}
+  const cx=MEM_W/2,cy=MEM_H/2;pxDisc(x,cx,cy,8,'#1a2648');pxDisc(x,cx,cy,7,'#c9a24a');pxDisc(x,cx,cy,6,'#24345e');
+  x.fillStyle='#a8e0ff';x.fillRect(cx-4,cy,9,1);x.fillRect(cx,cy-4,1,9);for(let k=-3;k<=3;k++){x.fillRect(cx+k,cy+k,1,1);x.fillRect(cx+k,cy-k,1,1)}x.fillStyle='#ffffff';x.fillRect(cx,cy,1,1);
+  return _memBack=c;
+}
+function memFace(id,done){
+  const key=id+(done?'1':'0');if(_memFace[key]) return _memFace[key];const c=mkCanvas(MEM_W,MEM_H+2),x=c.getContext('2d');memCardBase(x,true);
+  if(done){x.fillStyle='#d8f5ea';x.fillRect(1,2,MEM_W-2,MEM_H-3);x.fillStyle='#e8fff5';x.fillRect(1,1,MEM_W-2,1)}
+  pxDisc(x,MEM_W/2,MEM_H/2+1,11,done?'#c4ecdc':'#f0e8d4');
+  const im=id==='snack'?CATCH_ART.snack:CROP_ART[id];if(im){const sc=2;x.drawImage(im,Math.round(MEM_W/2-im.width*sc/2),Math.round(MEM_H/2-im.height*sc/2),im.width*sc,im.height*sc)}
+  if(done){x.fillStyle='#3fae7a';x.fillRect(MEM_W-9,3,6,6);x.fillStyle='#ffffff';x.fillRect(MEM_W-8,6,1,1);x.fillRect(MEM_W-7,7,1,1);x.fillRect(MEM_W-6,6,1,1);x.fillRect(MEM_W-5,5,1,1)}
+  return _memFace[key]=c;
+}
 function memStart(){
+  afxReset();
   const ids=CROPS.slice(0,7).map(c=>c.id).concat(['snack']),deck=[...ids,...ids];
   for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
-  arc.phase='play';arc.g={cards:deck.map(id=>({id,open:false,done:false})),sel:[],dur:30,t0:performance.now(),lock:0,found:0,pen:0,miss:0,pops:[]};   // 틀려도 시간은 안 줄어듦 (30초)
-  arcSet('카드를 눌러 뒤집어요. 같은 그림 두 장을 찾아요!',[arcBtn('그만하기',()=>arcEnd(0,'중간에 그만뒀어요.'))]);
-  const loop=ts=>{if(arc.phase!=='play'||arc.id!=='memory')return;const g=arc.g,left=g.dur-g.pen-(ts-g.t0)/1000;
-    if(left<=0){memDraw(0);arcEnd(g.found*15,`시간 끝! ${g.found}/8쌍 찾았어요.`);return}
+  const now0=performance.now();
+  arc.phase='play';arc.g={cards:deck.map(id=>({id,open:false,done:false,f:0,pop:0,bad:0})),sel:[],dur:30,t0:now0+1800,lock:0,found:0,pen:0,miss:0,streak:0,bestStreak:0,bonus:0,last:now0,rt:0,left:30};   // 틀려도 시간은 안 줄어듦 (30초)
+  arcSet('카드를 눌러 뒤집어요. 같은 그림 두 장을 찾아요! 연달아 맞히면 보너스!',[arcBtn('그만하기',()=>arcEnd(0,'중간에 그만뒀어요.'))]);
+  const loop=ts=>{if(arc.phase!=='play'||arc.id!=='memory')return;const g=arc.g,dt=Math.min(.05,Math.max(0,(ts-g.last)/1000));g.last=ts;g.rt+=dt;
+    const left=Math.min(g.dur,g.dur-g.pen-(ts-g.t0)/1000);g.left=left;memStep(dt);
+    if(left<=0){memDraw(0);arcEnd(g.found*15+g.bonus,`시간 끝! ${g.found}/8쌍 찾았어요.${g.bonus?` (연속 보너스 +${g.bonus}골드 포함)`:''}`);arcTail('memory',()=>memDraw(0));return}
+    if(ts>=g.t0&&!g.go){g.go=1;afxText(AW/2,AH/2+8,'시작!','#ffd84d',{big:1,vy:-10,life:.7,size:20})}
     memDraw(left);arc.raf=requestAnimationFrame(loop)};
   arc.raf=requestAnimationFrame(loop);
 }
-const MEM_X=10,MEM_Y=26,MEM_W=38,MEM_H=46,MEM_GAP=2;
+function memStep(dt){
+  const g=arc.g;afxStep(dt);
+  for(const c of g.cards){const tgt=c.open||c.done?1:0;c.f+=(tgt-c.f>0?1:-1)*Math.min(Math.abs(tgt-c.f),dt*7);c.pop=Math.max(0,c.pop-dt*3);c.bad=Math.max(0,c.bad-dt*1.6)}
+}
 function memTap(px,py){
-  const g=arc.g;if(arc.phase!=='play'||arc.id!=='memory'||g.lock) return;
+  const g=arc.g;if(arc.phase!=='play'||arc.id!=='memory'||g.lock||performance.now()<g.t0) return;
   const cx=Math.floor((px-MEM_X)/(MEM_W+MEM_GAP)),cy=Math.floor((py-MEM_Y)/(MEM_H+MEM_GAP));if(cx<0||cx>3||cy<0||cy>3) return;
   const c=g.cards[cy*4+cx];if(c.open||c.done) return;c.open=true;g.sel.push(c);
   if(g.sel.length===2){const [a,b]=g.sel;
-    if(a.id===b.id){a.done=b.done=true;g.sel=[];g.found++;
-      if(g.found===8){const left=Math.max(0,Math.ceil(g.dur-g.pen-(performance.now()-g.t0)/1000));memDraw(left);if(g.miss===0)announce('memPerfect',String(left));arcEnd(200+left*12,`전부 찾았어요! 남은 시간 ${left}초`)}}
-    else{g.lock=1;g.miss++;setTimeout(()=>{a.open=b.open=false;g.sel=[];g.lock=0},650)}}
+    if(a.id===b.id){a.done=b.done=true;a.pop=b.pop=1;g.sel=[];g.found++;g.streak++;g.bestStreak=Math.max(g.bestStreak,g.streak);
+      for(const cc of [a,b]){const i=g.cards.indexOf(cc),rx=MEM_X+(i%4)*(MEM_W+MEM_GAP)+MEM_W/2,ry=MEM_Y+Math.floor(i/4)*(MEM_H+MEM_GAP)+MEM_H/2;afxBurst(rx,ry,10,['#ffd84d','#ffffff','#7dffcf'],{kind:'star',sp:60,g:20,life:.6})}
+      if(g.streak>=2){g.bonus+=MEM_STREAK;afxText(AW/2,AH/2,`${g.streak}연속! +${MEM_STREAK}골드`,'#7dffcf',{big:1,life:1,vy:-14,size:14});afxFlash('#7dffcf',.12)}
+      else afxText(AW/2,AH/2,'짝!','#ffd84d',{big:1,life:.6,vy:-14});
+      if(g.found===8){const left=Math.max(0,Math.ceil(g.left));memDraw(left);if(g.miss===0)announce('memPerfect',String(left));
+        arcEnd(200+left*12+g.bonus,`전부 찾았어요! 남은 시간 ${left}초${g.bonus?` · 연속 보너스 +${g.bonus}골드`:''}`);
+        afxBurst(AW/2,AH/2,36,['#ffd84d','#ff9db4','#7dffcf','#5ab0ff','#ffffff'],{kind:'conf',sp:120,g:90,life:1.6});afxFlash('#ffffff',.4);
+        arcTail('memory',()=>memDraw(left))}}
+    else{g.lock=1;g.miss++;if(g.streak>=2)afxText(AW/2,AH/2,'연속 끝','#9aa4c8',{life:.7});g.streak=0;a.bad=b.bad=1;afxShake(2);
+      setTimeout(()=>{a.open=b.open=false;g.sel=[];g.lock=0},650)}}
 }
 function memDraw(left){
   const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;
-  x.fillStyle='#1a1430';x.fillRect(0,0,AW,AH);
-  x.fillStyle='#ffffff';x.font='bold 11px sans-serif';x.textAlign='left';x.fillText(`찾은 짝 ${g.found}/8`,8,16);x.textAlign='right';x.fillStyle=left<10?'#ff6b81':'#ffffff';x.fillText(`${Math.max(0,Math.ceil(left))}초`,AW-8,16);
-  const lp=g.pops&&g.pops[g.pops.length-1];if(lp&&performance.now()-lp.t<700){x.fillStyle='#ff6b81';x.fillText('-1초',AW-8,28-((performance.now()-lp.t)/700)*6|0)}
+  x.drawImage(memBg(),0,0);
+  // 시간 막대
+  const k=Math.max(0,Math.min(1,left/g.dur)),warn=left<10&&arc.phase==='play'&&performance.now()>=g.t0,bl=warn&&Math.floor(g.rt*(left<5?8:4))%2;
+  x.fillStyle='#1a0e08';x.fillRect(6,5,AW-12,8);x.fillStyle='#3a2414';x.fillRect(7,6,AW-14,6);
+  x.fillStyle=k>.5?'#5fd38a':k>.25?'#ffd84d':'#ff5a6a';if(!bl)x.fillRect(7,6,Math.round((AW-14)*k),6);x.fillStyle='rgba(255,255,255,.35)';x.fillRect(7,6,Math.round((AW-14)*k),1);
+  arcText(x,`찾은 짝 ${g.found}/8`,8,26,'#ffffff',10,'left');
+  arcText(x,`${Math.max(0,Math.ceil(left))}초`,AW-8,26,warn?'#ff6b81':'#ffffff',warn?11:10,'right');
+  if(g.streak>=2)arcText(x,`${g.streak}연속`,AW/2,26,'#7dffcf',10);
+  afxBegin(x);
   g.cards.forEach((c,i)=>{const rx=MEM_X+(i%4)*(MEM_W+MEM_GAP),ry=MEM_Y+Math.floor(i/4)*(MEM_H+MEM_GAP);
-    if(c.open||c.done){x.fillStyle=c.done?'#d8f5ea':'#fbf7ee';x.fillRect(rx,ry,MEM_W,MEM_H);x.fillStyle='#c9a24a';x.fillRect(rx,ry,MEM_W,1);
-      const im=c.id==='snack'?SNACK_IMG:CROP_ART[c.id],sc=2;x.drawImage(im,rx+MEM_W/2-im.width*sc/2,ry+MEM_H/2-im.height*sc/2,im.width*sc,im.height*sc)}
-    else{x.fillStyle='#5a1a40';x.fillRect(rx,ry,MEM_W,MEM_H);x.fillStyle='#7a2252';x.fillRect(rx+3,ry+3,MEM_W-6,MEM_H-6);x.fillStyle='#c9a24a';x.fillRect(rx+MEM_W/2-3,ry+MEM_H/2-3,6,6);x.fillRect(rx,ry,MEM_W,1)}});
+    const face=c.f>=.5,w=Math.max(2,Math.round(MEM_W*Math.abs(Math.cos(c.f*Math.PI)))),lift=c.open&&!c.done?2:0,pop=c.pop>0?Math.round(Math.sin(c.pop*Math.PI)*3):0,sh=c.bad>0?Math.round(Math.sin(c.bad*40)*2*c.bad):0;
+    const im=face?memFace(c.id,c.done&&c.f>.99):memBack();
+    x.fillStyle='rgba(20,8,4,.35)';x.fillRect(rx+2,ry+3,MEM_W,MEM_H);
+    x.drawImage(im,Math.round(rx+MEM_W/2-w/2-pop)+sh,ry-lift-pop,w+pop*2,MEM_H+2+pop*2);
+    if(c.bad>0&&face){x.globalAlpha=.35*c.bad;x.fillStyle='#ff3a5a';x.fillRect(rx+sh,ry-lift,MEM_W,MEM_H);x.globalAlpha=1}
+    if(c.done&&c.f>.99&&Math.sin(g.rt*2+i*1.3)>.92){x.fillStyle='#ffffff';x.fillRect(rx+6,ry+5,1,3);x.fillRect(rx+5,ry+6,3,1)}});
+  afxEnd(x);
+  if(arc.phase==='play'&&performance.now()<g.t0) arcCountdown(x,(g.t0-performance.now())/1000);
+  if(arc.phase==='end') arcBanner(x,g.found===8?'클리어!':'시간 끝!',g.found===8?'#7dffcf':'#ffd84d',g.found===8?`남은 ${Math.max(0,Math.ceil(left))}초`:`${g.found}/8쌍`);
 }
 
 /* ----- 푸른달: 하얀 7번 축구 유니폼, 말은 항상 SIUUU (오리지널 캐릭터) ----- */
