@@ -4950,36 +4950,130 @@ function raceButtons(){   // 경주 보기 화면: 걸기는 마요맘에게만
     :open?`${hh}시 경주! 걸고 싶으면 마요맘에게 말을 걸어요 (출발 10초 전까지)`:`${hh}시 경주는 곧 출발해요!`;
   arcSet(info,[arcBtn('닫기',closeArcade)]);
 }
-function raceDraw(){
-  const x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;const st=raceState(),tp=performance.now();
-  x.fillStyle='#eaf0f8';x.fillRect(0,0,AW,AH);
-  x.fillStyle='#2b2230';x.font='bold 13px sans-serif';x.textAlign='center';x.fillText('🐶 마요 경마 🐶',AW/2,16);
-  const ly0=44,lh=28,x0=40,x1=AW-14;
-  for(let i=0;i<5;i++){x.fillStyle=i%2?'#bb8452':'#b07a48';x.fillRect(4,ly0+i*lh,AW-8,lh);x.fillStyle='#f4f8fd';x.fillRect(4,ly0+i*lh,AW-8,1)}
-  for(let y=ly0;y<ly0+5*lh;y+=3)for(let k=0;k<2;k++){x.fillStyle=((y/3|0)+k)%2?'#ffffff':'#2b2230';x.fillRect(x1+k*3,y,3,3)}
-  const r=state.race;
-  MAYO.forEach((m,i)=>{
-    let p=0,sn=0,run=false;
-    if(st.mode==='race'){const fr=st.sim.frames[Math.min(st.sim.frames.length-1,Math.floor(st.t*10))];p=fr[i*2];sn=fr[i*2+1];run=p<1}
-    else if(st.mode==='after')p=st.sim.frames[st.sim.frames.length-1][i*2];
-    const f=run&&!sn?Math.floor(tp/90)%2:0,im=mayoImg(m.id,f),w=im.width*2,hh=im.height*2,X=Math.round(x0+Math.min(1.04,p)*(x1-x0)-w),Y=ly0+i*lh+lh-2-hh;
-    x.drawImage(im,X,Y-(run&&f?1:0),w,hh);
-    if(r&&!r.done&&r.pick===m.id&&(st.mode!=='before'?r.h===st.h:r.h===st.h)){x.fillStyle='#ffd84d';x.fillRect(4,ly0+i*lh+2,3,lh-4)}
-    if(sn){x.fillStyle='#ffffff';x.font='bold 9px sans-serif';x.textAlign='center';x.fillText('킁킁',X+18,Y+6)}
-  });
-  x.textAlign='center';x.font='bold 12px sans-serif';
-  if(st.mode==='before'){x.fillStyle='#2b2230';x.fillText(`다음 경주까지 ${fmtHM(st.left)}`,AW/2,36);refreshLive();
-    if(raceLive.h===st.h&&raceLive.sn){const ch=mayoChances(raceLive.sn,st.h);x.font='bold 9px sans-serif';x.textAlign='right';MAYO.forEach((m,i)=>{x.fillStyle='#fff8e6';x.fillText(`🍖${raceLive.sn[m.id]} ${(ch[i]*100).toFixed(1)}%`,x1-4,ly0+i*lh+lh-6)});x.textAlign='center';x.font='bold 12px sans-serif'}}
-  else if(st.mode==='wait'){x.fillStyle='#c0392b';x.fillText('출발! 결과 받아오는 중...',AW/2,36)}
-  else if(st.mode==='race'){x.fillStyle='#c0392b';x.fillText(`달린다 달려! ${st.t.toFixed(1)}초`,AW/2,36)}
-  else{const w=MAYO_BY[st.sim.winner];x.fillStyle=w.col;x.fillText(`1등: ${w.name}!`,AW/2,36)}
-  // 지난 결과·순위
-  x.font='11px sans-serif';x.fillStyle='#2b2230';
-  if(st.mode==='after'){x.fillText('순위  '+st.sim.order.map((id,k)=>`${k+1}.${MAYO_BY[id].name.split(' ')[0]}`).join(' '),AW/2,ly0+5*lh+18)}
-  const lastH=Math.floor(now()/HOUR)-(st.mode==='before'?0:1),lm=raceMem[lastH];if(!lm)raceRand(lastH);
-  if(st.mode==='before'&&lm){x.fillText(`지난 경주 1등: ${MAYO_BY[lm.sim.winner].name}`,AW/2,ly0+5*lh+18)}
-  if(r&&r.done&&r.win){x.fillStyle=r.win===r.pick?'#3fa34d':'#8a909c';x.fillText(`내 지난 내기: ${MAYO_BY[r.pick].name} → ${r.win===r.pick?`적중! +${won(racePayOf(r))}`:'꽝'}`,AW/2,ly0+5*lh+34)}
+/* ----- 마요 경마 화면 (시즌2 3차: 관중석·흙 트랙·입체 마요·흙먼지·결승 연출) -----
+   그림만 바꿈. 경주 결과(난수·raceSim)·확률·내기·정산은 그대로 */
+const RCX={h:-1,fin:{},last:0,bg:null,spr:null,base:null};
+const RC_LY=54,RC_LH=25,RC_X0=36,RC_X1=AW-16;
+// 마요 한 마리 (26×18, 1배 도트, 빛은 왼쪽 위). 색 칸은 자리표시 색으로 그린 뒤 마요 색으로 바꿈
+const RC_PH=['#100001','#200002','#300003','#400004'],RC_PO='#050005';
+function rcMayoBase(){
+  if(RCX.base)return RCX.base;const W=PXR.white,Wd=['#9a90a8','#c8bfd0','#e2dbe6','#f4f0f4'],o='#3a2a40';
+  const leg=(hx,hy,a,dark)=>({sh:[['e',hx+Math.sin(a)*2.4,hy+Math.cos(a)*2.4,1.25,2.9,-a]],ramp:dark?Wd:W,depth:1,o,bias:dark?-.1:0});
+  const make=(fr)=>{   // fr: 0~3 달리기, 'idle0','idle1', 'sniff'
+    const run=typeof fr==='number',A=run?[.75,.25,-.6,-.15][fr]:0,B=run?[-.6,-.15,.75,.25][fr]:0,sn=fr==='sniff',wag=fr==='idle1'?.5:run?(fr%2?.3:-.2):0;
+    const hy=sn?10.5:7,hx=sn?19.8:19.4;
+    const parts=[
+      leg(14.5,12,run?B*.8:0.1,1),leg(6.5,12,run?A*.8:-.1,1),
+      {sh:[['e',3.6,7-wag*2,2.6,1.9,-.7+wag]],ramp:W,depth:1.4,o},
+      {sh:[['e',11,10,7.6,4.5]],ramp:W,depth:3,o},
+      {sh:[['p',[7.6,6,14.4,6,14.4,9.6,7.6,9.6]]],ramp:RC_PH,depth:1,o:RC_PO,pat:(x,y)=>y===7?RC_PH[3]:null},
+      leg(15.5,12.3,A,0),leg(7.4,12.3,B,0),
+      {sh:[['e',16.2,10.2,1.9,3.6,.15]],ramp:RC_PH,depth:1.2,o:RC_PO},
+      {sh:[['e',hx,hy,4.8,4.3]],ramp:W,depth:2.6,o},
+      {sh:[['e',hx+3.9,hy+1.7,2.4,1.8]],ramp:W,depth:1.4,o,bias:.05},
+      {sh:[['p',[hx-3,hy-2.6,hx-2.4,hy-6.4,hx-.1,hy-3.6]]],ramp:RC_PH,depth:1,o:RC_PO},
+      {sh:[['p',[hx+1,hy-3.8,hx+3,hy-6.6,hx+3.6,hy-2.8]]],ramp:RC_PH,depth:1,o:RC_PO},
+    ];
+    const c=pxArt(26,18,parts),q=c.getContext('2d'),E=Math.round(hx+1.4),Ey=Math.round(hy-1.2);
+    q.fillStyle='#1a1420';q.fillRect(E,Ey,1,2);q.fillStyle='#ffffff';q.fillRect(E,Ey,1,1);
+    q.fillStyle='#1a1420';q.fillRect(Math.round(hx+5.8),Math.round(hy+.6),2,2);
+    if(run&&fr%2===0){q.fillStyle='#ff7a9a';q.fillRect(Math.round(hx+4.4),Math.round(hy+3),2,1)}
+    q.fillStyle='#ff9db4';q.fillRect(Math.round(hx+.4),Math.round(hy+1.4),1,1);
+    return c};
+  const out={};for(const f of [0,1,2,3,'idle0','idle1','sniff'])out[f]=make(f);return RCX.base=out;
 }
+function rcRecolor(src,m){
+  const ramp=[pxMix(m.col,'#000000',.42),m.col,pxMix(m.col,m.lt,.55),m.lt],o=pxMix(m.col,'#000000',.62);
+  const from=[...RC_PH,RC_PO,pxMix(RC_PO,RC_PH[0],.45),pxMix(RC_PH[0],'#000000',.35)],to=[...ramp,o,pxMix(o,ramp[0],.45),pxMix(ramp[0],'#000000',.35)];
+  const h2=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16)),F=from.map(h2),T=to.map(h2);
+  const c=mkCanvas(src.width,src.height),q=c.getContext('2d');q.drawImage(src,0,0);const d=q.getImageData(0,0,c.width,c.height),a=d.data;
+  for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;for(let k=0;k<F.length;k++)if(a[i]===F[k][0]&&a[i+1]===F[k][1]&&a[i+2]===F[k][2]){a[i]=T[k][0];a[i+1]=T[k][1];a[i+2]=T[k][2];break}}
+  q.putImageData(d,0,0);return c;
+}
+function rcMayo(id,f){const k=id+f;RCX.spr=RCX.spr||{};return RCX.spr[k]||(RCX.spr[k]=rcRecolor(rcMayoBase()[f],MAYO_BY[id]))}
+function rcBg(){
+  if(RCX.bg)return RCX.bg;const c=mkCanvas(AW,AH),x=c.getContext('2d'),F=(col,X,Y,w=1,h=1)=>{x.fillStyle=col;x.fillRect(X,Y,w,h)};
+  // 전광판
+  F('#120e1c',0,0,AW,26);F('#1f1830',1,1,AW-2,24);F('#2c2244',1,1,AW-2,1);F('#0a0812',1,24,AW-2,1);
+  for(let X=3;X<AW-3;X+=2)for(let Y=3;Y<23;Y+=2)F('#191428',X,Y);
+  // 관중석: 지붕(줄무늬 차양) + 사람들 자리 + 난간
+  F('#7a4a9a',0,26,AW,2);for(let X=0;X<AW;X+=8){F('#e8394f',X,28,4,4);F('#fff4f0',X+4,28,4,4)}for(let X=0;X<AW;X+=8){F('#b02a3c',X,32,4,1);F('#d8ccc8',X+4,32,4,1)}
+  F('#3a3050',0,33,AW,14);F('#4a4064',0,37,AW,1);F('#4a4064',0,42,AW,1);
+  F('#f4f0f8',0,47,AW,2);F('#a89cb8',0,49,AW,1);for(let X=2;X<AW;X+=12){F('#f4f0f8',X,45,2,5)}
+  // 흙 트랙 (줄마다 살짝 다른 색 + 흙 알갱이)
+  const lane=['#c48c58','#bc8452'];
+  for(let i=0;i<5;i++){const y=RC_LY+i*RC_LH;F(lane[i%2],0,y,AW,RC_LH);
+    for(let k=0;k<70;k++){const X=Math.floor(hash3(i,k,21)*AW),Y=y+1+Math.floor(hash3(k,i,22)*(RC_LH-2));F(hash3(k,i,23)<.5?'#a8703e':'#d8a472',X,Y)}
+    F('#a0683a',0,y+RC_LH-3,AW,1);   // 발자국 자국 줄
+    if(i)for(let X=0;X<AW;X+=6)F('#f2e8dc',X,y,3,1)}
+  F('#8a5a30',0,RC_LY-1,AW,1);
+  // 아래 난간
+  const by=RC_LY+5*RC_LH;F('#f4f0f8',0,by,AW,2);F('#a89cb8',0,by+2,AW,1);for(let X=2;X<AW;X+=12)F('#f4f0f8',X,by,2,4);
+  // 잔디 + 안내판 자리
+  F('#3f9a3a',0,by+3,AW,AH-by-3);for(let k=0;k<90;k++)F(hash3(k,1,31)<.5?'#2e7a32':'#58b048',Math.floor(hash3(k,2,31)*AW),by+3+Math.floor(hash3(k,3,31)*(AH-by-3)));
+  F('#4a2e18',4,by+6,AW-8,AH-by-9);F('#8a5a32',5,by+7,AW-10,AH-by-11);F('#a8743e',5,by+7,AW-10,1);for(let Y=by+12;Y<AH-4;Y+=6)F('#7a4c28',5,Y,AW-10,1);
+  // 출발선 · 25/50/75% 표시 · 결승선(체크무늬 + 기둥)
+  for(let Y=RC_LY;Y<by;Y+=2)F('#fff8ee',RC_X0,Y,1,1);
+  for(const f of [.25,.5,.75]){const X=Math.round(RC_X0+f*(RC_X1-RC_X0));F('#f4f0f8',X,44,1,5);F('#f4f0f8',X,by,1,4)}
+  for(let Y=RC_LY;Y<by;Y+=3)for(let k=0;k<2;k++)F(((Y-RC_LY)/3+k)%2?'#ffffff':'#241c30',RC_X1+k*3,Y,3,3);
+  F('#241c30',RC_X1+6,36,2,by-36);F('#ffffff',RC_X1+6,36,1,by-36);F('#ffd84d',RC_X1+2,34,10,6);F('#b8860b',RC_X1+2,39,10,1);
+  // 번호판 (왼쪽)
+  MAYO.forEach((m,i)=>{const y=RC_LY+i*RC_LH+RC_LH/2-5|0;F('#241c30',0,y,9,11);F(m.col,0,y+1,8,9);F(m.lt,0,y+1,8,1)});
+  return RCX.bg=c;
+}
+function raceDraw(){
+  const x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;const st=raceState(),tp=performance.now(),t=tp/1000;
+  const dt=Math.min(.05,Math.max(0,(tp-(RCX.last||tp))/1000));RCX.last=tp;afxStep(dt);
+  const running=st.mode==='race',r=state.race,by=RC_LY+5*RC_LH;
+  if(RCX.h!==st.h){RCX.h=st.h;RCX.fin={};afxReset();if(running){const fr=st.sim.frames[Math.min(st.sim.frames.length-1,Math.floor(st.t*10))];MAYO.forEach((m,i)=>{if(fr[i*2]>=1)RCX.fin[i]=1})}}
+  afxBegin(x);x.drawImage(rcBg(),0,0);
+  // 관중 (경주 중엔 들썩들썩)
+  for(let row=0;row<3;row++)for(let k=0;k<30;k++){const X=k*6+(row%2?3:0)+1,Y=35+row*4,hc=['#ffd8b8','#e8b48a','#c88a5c'][Math.floor(hash3(k,row,41)*3)],sc=['#e8394f','#3f7fd8','#f2c230','#3fa34d','#ff8a1f','#c08aff','#ffffff'][Math.floor(hash3(k,row,42)*7)];
+    const j=running?Math.round(Math.max(0,Math.sin(t*9+k*1.3+row))*2):st.mode==='after'?Math.round(Math.max(0,Math.sin(t*7+k))*1):0;
+    x.fillStyle=sc;x.fillRect(X,Y+2-j,3,2);x.fillStyle=hc;x.fillRect(X,Y-j,3,2);if(running&&(k+row)%5===0&&j>1){x.fillStyle=hc;x.fillRect(X-1,Y-2-j,1,2);x.fillRect(X+3,Y-2-j,1,2)}}
+  // 내가 건 마요 줄 표시
+  const mine=r&&!r.done&&r.h===st.h?MAYO.findIndex(m=>m.id===r.pick):-1;
+  if(mine>=0){const y=RC_LY+mine*RC_LH;if(Math.floor(t*3)%2){x.fillStyle='#ffd84d';x.fillRect(9,y+1,AW-26,1);x.fillRect(9,y+RC_LH-2,AW-26,1)}x.fillStyle='#ffd84d';x.fillRect(0,y+RC_LH/2-6|0,9,1);x.fillRect(0,y+RC_LH/2+6|0,9,1)}
+  MAYO.forEach((m,i)=>arcText(x,String(i+1),4,RC_LY+i*RC_LH+RC_LH/2+3,'#ffffff',8,'center',pxMix(m.col,'#000000',.6)));
+  // 마요들
+  let lead=-1,lp=-1;const pos=[];
+  MAYO.forEach((m,i)=>{let p=0,sn=0,run=false;
+    if(running){const fr=st.sim.frames[Math.min(st.sim.frames.length-1,Math.floor(st.t*10))];p=fr[i*2];sn=fr[i*2+1];run=p<1}
+    else if(st.mode==='after')p=st.sim.frames[st.sim.frames.length-1][i*2];
+    pos.push([p,sn,run]);if(running&&p<1&&p>lp){lp=p;lead=i}});
+  MAYO.forEach((m,i)=>{const [p,sn,run]=pos[i];
+    const win=st.mode==='after'&&st.sim.winner===m.id,f=run?(sn?'sniff':Math.floor(tp/70+i)%4):(win?'idle'+(Math.floor(tp/140)%2):'idle'+(Math.floor(tp/420+i*.7)%2)),im=rcMayo(m.id,f);
+    const X=Math.round(RC_X0+Math.min(1.06,p)*(RC_X1-RC_X0)-im.width+3),bob=run&&!sn?(Math.floor(tp/70+i)%2):win?Math.round(Math.abs(Math.sin(t*6))*4):0,Y=RC_LY+i*RC_LH+RC_LH-3-im.height-bob;
+    x.fillStyle='rgba(60,30,10,.35)';x.fillRect(X+5,RC_LY+i*RC_LH+RC_LH-4,16,2);
+    x.drawImage(im,X,Y);
+    if(run&&!sn&&Math.random()<.35)afxBurst(X+3,RC_LY+i*RC_LH+RC_LH-5,1,['#d8b48a','#e8ccaa','#b48452'],{sp:18,g:-12,life:.45,ang:3.14,spread:1.2,s:2});
+    if(sn){arcText(x,'킁킁',X+22,Y+2,'#ffffff',8);if(Math.floor(t*4)%2){x.fillStyle='#ffffff';x.fillRect(X+25,Y+12,1,1);x.fillRect(X+27,Y+11,1,1)}}
+    if(i===lead&&!sn){x.fillStyle='#ffd84d';x.fillRect(X+18,Y-5,5,3);x.fillStyle='#241c30';x.fillRect(X+17,Y-5,1,6)}
+    if(win){const cx=X+19,cy=Y-6;x.fillStyle='#8a5a00';x.fillRect(cx-4,cy,9,4);x.fillStyle='#ffd84d';x.fillRect(cx-4,cy,9,3);x.fillRect(cx-4,cy-2,1,2);x.fillRect(cx,cy-3,1,3);x.fillRect(cx+4,cy-2,1,2);x.fillStyle='#ff5a7a';x.fillRect(cx,cy+1,1,1);x.fillStyle='#fff6b0';x.fillRect(cx-3,cy,1,1)}
+    // 결승선 통과 순간
+    if(running&&p>=1&&!RCX.fin[i]){RCX.fin[i]=1;const first=st.sim.winner===m.id,yy=RC_LY+i*RC_LH+RC_LH/2;
+      afxBurst(RC_X1+3,yy,first?30:10,first?['#ffd84d','#ff9db4','#7fe8a0','#5ab0ff','#ffffff']:[m.col,m.lt,'#ffffff'],{kind:first?'conf':'star',sp:first?90:50,g:first?60:20,life:first?1.4:.6});
+      if(first){afxFlash('#ffffff',.3);afxShake(4);afxText(AW/2,RC_LY+RC_LH*2+6,`${m.name} 1등!`,m.col,{big:1,life:1.4,vy:-10});afxBuzz(40)}}
+  });
+  if(st.mode==='after'&&Math.random()<.25)afxBurst(Math.random()*AW,RC_LY-4,1,['#ffd84d','#ff9db4','#7fe8a0','#5ab0ff','#ffffff'],{kind:'conf',sp:20,g:40,life:2.2});
+  // 전광판 글자
+  arcText(x,'마요 경마',AW/2,11,'#ffd84d',10);
+  if(st.mode==='before'){refreshLive();arcText(x,`다음 경주까지 ${fmtHM(st.left)}`,AW/2,22,'#9cf0b8',9);
+    if(raceLive.h===st.h&&raceLive.sn){const ch=mayoChances(raceLive.sn,st.h);MAYO.forEach((m,i)=>{const yy=RC_LY+i*RC_LH+RC_LH-7;x.fillStyle='rgba(36,28,48,.55)';x.fillRect(RC_X1-58,yy-7,55,9);arcText(x,`간식 ${raceLive.sn[m.id]} · ${(ch[i]*100).toFixed(1)}%`,RC_X1-5,yy,'#fff8e6',8,'right')})}}
+  else if(st.mode==='wait'){arcText(x,'출발! 결과 받아오는 중'+'.'.repeat(1+Math.floor(t*3)%3),AW/2,22,'#ff9a8a',9)}
+  else if(running){arcText(x,`달린다 달려! ${st.t.toFixed(1)}초`,AW/2,22,(Math.floor(t*4)%2)?'#ff9a8a':'#ffd0c8',9)}
+  else{const w=MAYO_BY[st.sim.winner];arcText(x,`1등: ${w.name}!`,AW/2,22,w.lt,9)}
+  // 아래 안내판: 순위 · 지난 결과 · 내 지난 내기
+  const L1=by+19,L2=by+31;
+  if(st.mode==='after'){st.sim.order.forEach((id,k)=>{const m=MAYO_BY[id],X=8+k*33,im=rcMayo(id,'idle0');x.fillStyle='#241c30';x.fillRect(X,by+9,32,15);x.fillStyle=k===0?'#ffd84d':'#5a4070';x.fillRect(X+1,by+10,9,13);arcText(x,String(k+1),X+5,by+20,k===0?'#5a3a00':'#ffffff',9,'center',k===0?'#fff6b0':'#241c30');x.fillStyle=pxMix(m.col,'#241c30',.45);x.fillRect(X+11,by+10,20,13);x.drawImage(im,13,0,13,13,X+15,by+10,13,13)})}
+  else if(running&&lead>=0)arcText(x,`선두: ${MAYO[lead].name}`,AW/2,L1,MAYO[lead].lt,9);
+  if(running&&mine>=0)arcText(x,`내가 건 마요: ${MAYO[mine].name}`,AW/2,L2,'#ffe08a',9);
+  const lastH=Math.floor(now()/HOUR)-(st.mode==='before'?0:1),lm=raceMem[lastH];if(!lm)raceRand(lastH);
+  if(st.mode==='before'&&lm){const w=MAYO_BY[lm.sim.winner];arcText(x,`지난 경주 1등: ${w.name}`,AW/2,L1,w.lt,9)}
+  if(r&&r.done&&r.win){const hit=r.win===r.pick;arcText(x,`내 지난 내기: ${MAYO_BY[r.pick].name} → ${hit?`적중! +${won(racePayOf(r))}`:'꽝'}`,AW/2,L2,hit?'#9cf0b8':'#d8ccc8',9)}
+  afxEnd(x);
+}
+
 
 const SPAWN={
   village:{x:1*TILE+16,y:7*TILE+20,fx:1,fy:0,msg:'포로 마을에 왔어요!'},
