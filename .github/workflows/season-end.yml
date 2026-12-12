@@ -1,0 +1,64 @@
+# 매주 시즌 끝 (일요일 23:59 KST) 자동 작업
+#  1) 23:59:00  (12/13 한 번만) 시즌2 게임(index.html)을 공개 주소에 올림
+#  2) 00:02:00  끝난 시즌 순위에 있는 모든 유저의 계정 기록으로 가방·창고를 23:59 시세로 정산해 최종 점수를 씀
+#     - 게임이 이미 스스로 정산해 올린 사람(final)은 건드리지 않음
+#     - 계산은 그 시즌에 공개돼 있던 게임 코드 자신의 정산 함수로 함 (게임과 같은 값)
+#  필요한 것: 저장소 Secrets 에 FIREBASE_SA (Firebase 관리용 열쇠 JSON 전체)
+name: season-end
+on:
+  schedule:
+    - cron: '40 14 * * 0'   # 일 23:40 KST 시작 (예약은 늦게 뜰 수 있어 일찍 켬)
+    - cron: '52 14 * * 0'   # 예비
+    - cron: '0 15 * * 0'    # 예비 (월 00:00 KST)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check = 읽기만 하는 연습 (기다리지 않고 지금 계산만), run = 실제와 똑같이'
+        default: check
+permissions:
+  contents: write
+  pages: write
+concurrency: { group: season-end, cancel-in-progress: false }
+env:
+  GOLIVE_DATE: '2026-12-13'                        # 시즌2 공개하는 일요일 (KST)
+  GOLIVE_SHA: '__SEASON2_SHA__'                    # season2 브랜치에서 검사 끝난 커밋
+jobs:
+  season-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - name: 이번 시즌 번호와 시각 계산
+        run: |
+          node -e '
+            const D=864e5,K=9*3600e3,t=Date.now();
+            const sid=Math.round((t+K+60e3)/(7*D)+3/7-1);          // 가장 가까운 시즌 끝
+            const end=((sid+1)*7-3)*D-K-60e3;                         // 일요일 23:59 KST
+            const day=new Date(end+K).toISOString().slice(0,10);
+            require("fs").appendFileSync(process.env.GITHUB_ENV,`SID=${sid}\nEND_AT=${end}\nEND_DAY=${day}\n`);
+            console.log("시즌",sid-2970,"끝",new Date(end).toISOString(),"KST 날짜",day,"지금",new Date(t).toISOString());'
+          cp index.html /tmp/season.html            # 이번 시즌 동안 공개돼 있던 게임 (정산 계산용)
+      - name: (시즌2 공개 주) 23:59에 시즌2 게임 올리기
+        if: env.END_DAY == env.GOLIVE_DATE && github.event.inputs.mode != 'check'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          wait=$(( (END_AT/1000) - $(date +%s) )); [ $wait -gt 0 ] && sleep $wait
+          git fetch origin season2
+          git show "$GOLIVE_SHA:index.html" > index.html
+          grep -q '^const TEST_MODE=false;' index.html || { echo "TEST_MODE가 false가 아니라 멈춤"; exit 1; }
+          if git diff --quiet; then echo "이미 올라가 있음"; else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "시즌2 공개 (예약)" && git push origin HEAD:main
+          fi
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages 빌드 요청 실패 (자동 빌드가 돌 수도 있음)"
+      - name: 정산 준비
+        run: cd .github/settle && npm install --no-audit --no-fund
+      - name: 00:02에 서버 정산
+        env: { FIREBASE_SA: '${{ secrets.FIREBASE_SA }}' }
+        run: |
+          [ -n "$FIREBASE_SA" ] || { echo "FIREBASE_SA 비밀값이 없어요"; exit 1; }
+          if [ "${{ github.event.inputs.mode }}" = "check" ]; then node .github/settle/settle.js --html /tmp/season.html --sid "$SID" --readonly; exit 0; fi
+          wait=$(( (END_AT/1000) + 180 - $(date +%s) )); [ $wait -gt 0 ] && sleep $wait
+          node .github/settle/settle.js --html /tmp/season.html --sid "$SID"
