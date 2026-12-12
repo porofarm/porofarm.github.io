@@ -4439,29 +4439,167 @@ function fishEnd(ok,msg){
   const more=state.rod&&(state.bait|0)>0;
   arcSet(`${line}\n남은 미끼 ${state.bait|0}개`,[more?arcBtn('다시 던지기',fishCast,'btn on'):arcBtn('미끼가 없어요',()=>{},'btn'),arcBtn('그만하기',closeArcade)]);
 }
-function fishDrawSea(g,ts){
-  const x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;ts=ts||performance.now();const t=ts/1000;
-  const sky=x.createLinearGradient(0,0,0,80);sky.addColorStop(0,'#8fb8de');sky.addColorStop(1,'#dbe9f5');x.fillStyle=sky;x.fillRect(0,0,AW,80);
-  const sea=x.createLinearGradient(0,80,0,AH);sea.addColorStop(0,'#3f86b8');sea.addColorStop(1,'#1f4f7a');x.fillStyle=sea;x.fillRect(0,80,AW,AH-80);
-  x.fillStyle='rgba(255,255,255,.5)';for(let k=0;k<14;k++){const yy=90+k*9,xx=(k*37+t*12*(k%2?1:-1))%AW;x.fillRect((xx+AW)%AW,yy,8,1)}
-  x.fillStyle='#ffffff';x.fillRect(20,74,14,3);x.fillRect(120,70,22,3);
-  if(!g){x.fillStyle='#ffffff';x.font='bold 13px sans-serif';x.textAlign='center';x.fillText('바다 낚시',AW/2,40);return}
-  // 줄과 찌
-  let by=120+Math.sin(t*2.2)*2;if(g.phase==='bite')by=126+Math.sin(t*30)*2;
-  x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=1;x.beginPath();x.moveTo(AW-6,4);x.quadraticCurveTo(AW-20,60,AW/2+1,by-6);x.stroke();
-  x.fillStyle='#e8394f';x.fillRect(AW/2-3,by-6,6,5);x.fillStyle='#ffffff';x.fillRect(AW/2-3,by-1,6,3);
-  if(g.phase==='bite'){x.fillStyle='#ffd84d';x.font='bold 28px sans-serif';x.textAlign='center';x.fillText('!',AW/2,by-14);x.strokeStyle='rgba(255,255,255,.8)';x.beginPath();x.arc(AW/2,by,10+(t*30%8),0,7);x.stroke()}
-  if(g.phase==='reel'||g.phase==='done'&&g.reel&&!g.ok){
-    const R=g.reel,bx=14,bw=AW-28,byy=176;x.fillStyle='rgba(0,0,0,.45)';x.fillRect(bx-3,byy-5,bw+6,24);
-    x.fillStyle='#2a3a4a';x.fillRect(bx,byy,bw,14);x.fillStyle=FTIER[g.fish.t].col;x.globalAlpha=.25;x.fillRect(bx,byy,bw,14);x.globalAlpha=1;
-    x.fillStyle='#3fbf6a';x.fillRect(bx+(R.zc-R.zw/2)*bw,byy,R.zw*bw,14);x.fillStyle='#7fe8a0';x.fillRect(bx+(R.zc-R.zw/2)*bw,byy,R.zw*bw,2);
-    x.fillStyle='#ffffff';x.fillRect(bx+R.pos*bw-2,byy-3,4,20);
-    x.font='bold 11px sans-serif';x.textAlign='left';x.fillStyle='#ffffff';x.fillText(`성공 ${R.hits}/${R.need}`,bx,byy-8);x.textAlign='right';x.fillText('실수하면 끝!',bx+bw,byy-8);
-    x.textAlign='center';x.fillStyle=FTIER[g.fish.t].col;x.fillText('★'.repeat(Math.max(1,g.fish.t)),AW/2,byy-8);
-  }
-  if(g.phase==='done'&&g.ok){const im=fishArt(g.fish.id),T=FTIER[g.fish.t];x.fillStyle='rgba(0,0,0,.35)';x.fillRect(10,132,AW-20,74);x.drawImage(im,AW/2-im.width*2,140,im.width*4,im.height*4);x.font='bold 12px sans-serif';x.textAlign='center';x.fillStyle=T.col;x.fillText(`${'★'.repeat(Math.max(1,g.fish.t))} ${g.fish.name}`,AW/2,200)}
-  x.font='bold 12px sans-serif';x.textAlign='center';for(const p of g.pops){const a=(ts-p.t)/700;if(a>1)continue;x.fillStyle=p.s==='좋아요!'?'#7fe8a0':'#ffd84d';x.fillText(p.s,AW/2,100-a*14)}
+/* ----- 바다 낚시 화면 (시즌2 3차: 도트 바다·낚싯대·찌·물보라 연출) -----
+   그림과 효과만 바꿈. 입질 시각·반응 시간·초록 칸 판정·기록(flog)은 그대로 */
+const FSH={g:null,last:0,pop:0,phase:'',bg:{},sil:{}};
+const FSH_HY=72,FSH_BX=86,FSH_BY=120;
+function fshPal(night){return night?{
+  sky:['#0b1030','#111a42','#18244f','#203060','#2a3c72'],sea:['#24477a','#1f3f6e','#1a3762','#163056','#12294b','#0f2241','#0b1b35'],
+  isl:'#141d3e',isl2:'#1b2750',wave:'#5d80b8',wave2:'#3f62a0',glint:'#e8eeff',line:'#cfd8ff',hor:'#3c5a92'}:{
+  sky:['#4f95d6','#68a8e0','#83bbe8','#a3cff0','#c4e2f6'],sea:['#3c92c8','#3587bd','#2f7bb0','#296fa2','#236293','#1d5583','#174872'],
+  isl:'#5e8fb2',isl2:'#77a6c4',wave:'#a9dcf6',wave2:'#6fb7e2',glint:'#ffffff',line:'#f4f8ff',hor:'#d9f0fb'}}
+function fshBg(night){
+  const k=night?'n':'d';if(FSH.bg[k])return FSH.bg[k];
+  const c=mkCanvas(AW,AH),x=c.getContext('2d'),P=fshPal(night),F=(col,X,Y,w=1,h=1)=>{x.fillStyle=col;x.fillRect(X,Y,w,h)};
+  // 하늘: 계단 그라데이션 + 경계 바둑판
+  const sb=P.sky,sh=FSH_HY/sb.length;
+  for(let i=0;i<sb.length;i++){const a=Math.round(i*sh),b=Math.round((i+1)*sh);F(sb[i],0,a,AW,b-a);if(i<sb.length-1)for(let xx=0;xx<AW;xx++){if(xx%2===0)F(sb[i+1],xx,b-1);else F(sb[i],xx,b)}}
+  if(night){for(let i=0;i<46;i++){const X=Math.floor(hash3(i,1,7)*AW),Y=Math.floor(hash3(i,2,7)*(FSH_HY-14));F(hash3(i,3,7)<.25?'#ffffff':'#8f9fd8',X,Y);if(hash3(i,4,7)<.12){F('#c8d4ff',X-1,Y);F('#c8d4ff',X+1,Y);F('#c8d4ff',X,Y-1);F('#c8d4ff',X,Y+1);F('#ffffff',X,Y)}}
+    pxDisc(x,132,22,8,'#c9d3f2');pxDisc(x,131,21,7,'#eef2ff');F('#c9d3f2',128,19,3,2);F('#c9d3f2',134,24,2,2);F('#d8e0fa',129,25,2,1);F('#ffffff',128,17,2,1)}
+  else{pxDisc(x,40,34,13,'#fff1b8');pxDisc(x,40,34,10,'#ffe48a');pxDisc(x,40,34,8,'#fff6cc');F('#ffffff',36,30,3,2)}
+  // 먼 섬 (두 겹)
+  for(let X=104;X<AW;X++){const h=Math.round(7+Math.sin((X-104)*.09)*4+Math.sin(X*.37)*1.2);F(P.isl2,X,FSH_HY-h,1,h)}
+  for(let X=128;X<AW;X++){const h=Math.round(4+Math.sin((X-128)*.13+.6)*3);F(P.isl,X,FSH_HY-h,1,h)}
+  for(let X=8;X<34;X++){const h=Math.round(3+Math.sin((X-8)*.12)*2);F(P.isl2,X,FSH_HY-h,1,h)}
+  // 등대
+  F(P.isl,118,FSH_HY-20,4,12);F(night?'#3a4672':'#f4f4f4',119,FSH_HY-19,2,10);F(night?'#2a3560':'#e0453c',119,FSH_HY-16,2,2);F(night?'#2a3560':'#e0453c',119,FSH_HY-12,2,2);F(night?'#ffe680':'#ffd84d',119,FSH_HY-21,2,2);F(P.isl,118,FSH_HY-22,4,1);
+  // 바다: 아래로 갈수록 두꺼워지는 띠 (원근)
+  const n=P.sea.length;let prev=FSH_HY;
+  for(let i=0;i<n;i++){const b=Math.round(FSH_HY+(AH-FSH_HY)*Math.pow((i+1)/n,1.5));F(P.sea[i],0,prev,AW,b-prev);if(i>0)for(let xx=0;xx<AW;xx++)if(xx%2===0)F(P.sea[i],xx,prev-1);prev=b}
+  F(P.hor,0,FSH_HY,AW,1);
+  return FSH.bg[k]=c;
 }
+// 물고기 그림자 (그림의 모양만 어둡게)
+function fshSil(id){
+  if(FSH.sil[id])return FSH.sil[id];const im=fishArt(id),c=mkCanvas(im.width,im.height),q=c.getContext('2d');q.drawImage(im,0,0);
+  const d=q.getImageData(0,0,c.width,c.height);for(let i=0;i<d.data.length;i+=4){if(d.data[i+3]>40){d.data[i]=8;d.data[i+1]=30;d.data[i+2]=52;d.data[i+3]=150}else d.data[i+3]=0}
+  q.putImageData(d,0,0);return FSH.sil[id]=c;
+}
+// 점으로 그린 타원 (물결 고리)
+function fshRing(x,cx,cy,rx,col,dash){
+  const ry=Math.max(1,rx/3.2),n=Math.max(12,Math.round(rx*5));x.fillStyle=col;
+  for(let i=0;i<n;i++){if(dash&&i%3===2)continue;const a=i/n*6.283,X=Math.round(cx+Math.cos(a)*rx),Y=Math.round(cy+Math.sin(a)*ry);x.fillRect(X,Y,1,1)}
+}
+// 줄 (곡선을 1점씩 찍음 → 안 번짐)
+function fshLine(x,ax,ay,cx,cy,bx,by,col){
+  x.fillStyle=col;const n=Math.ceil(Math.hypot(bx-ax,by-ay))+8;let px=-99,py=-99;
+  for(let i=0;i<=n;i++){const t=i/n,u=1-t,X=Math.round(u*u*ax+2*u*t*cx+t*t*bx),Y=Math.round(u*u*ay+2*u*t*cy+t*t*by);if(X===px&&Y===py)continue;px=X;py=Y;x.fillRect(X,Y,1,1)}
+}
+// 낚싯대 (오른쪽 아래에서 뻗어 나옴, bend: 0~1 휘어짐)
+function fshRod(x,bend,t){
+  const ax=190,ay=232,tx=150+Math.round(bend*8),ty=32+Math.round(bend*20),cx=172,cy=60;
+  const pts=[];for(let i=0;i<=60;i++){const s=i/60,u=1-s;pts.push([Math.round(u*u*ax+2*u*s*cx+s*s*tx),Math.round(u*u*ay+2*u*s*cy+s*s*ty),s])}
+  for(const [X,Y,s] of pts){const w=s<.45?2:1;x.fillStyle='#24160e';x.fillRect(X-1,Y-1,w+2,w+2)}
+  for(const [X,Y,s] of pts){const w=s<.45?2:1;x.fillStyle=s<.3?'#b88a4a':s<.34?'#d8c070':'#6a3c22';x.fillRect(X,Y,w,w);x.fillStyle=s<.3?'#e0b878':'#a8683c';x.fillRect(X,Y,1,1)}
+  for(const s of [.5,.7,.86]){const p=pts[Math.round(s*60)];x.fillStyle='#d8dde8';x.fillRect(p[0]-2,p[1],2,1)}
+  // 릴
+  const rp=pts[9];pxDisc(x,rp[0]-6,rp[1]+2,5,'#24160e');pxDisc(x,rp[0]-6,rp[1]+2,4,'#8a93a6');pxDisc(x,rp[0]-6,rp[1]+2,2,'#c9d0dc');
+  const a=t*(bend>.05?14:1.5);x.fillStyle='#3a4050';x.fillRect(Math.round(rp[0]-6+Math.cos(a)*3),Math.round(rp[1]+2+Math.sin(a)*3),2,2);x.fillStyle='#ffffff';x.fillRect(rp[0]-8,rp[1]-1,1,1);
+  return [tx,ty];
+}
+// 찌 (물에 잠긴 부분은 물색으로 흐리게)
+function fshBobber(x,X,Y,wl,sea){
+  const rows=['.d.','rrr','rRr','rrr','www','wWw','rrr','.r.'],C={d:'#1a1a22',r:'#e23a4e',R:'#ff8a96',w:'#f4f4f4',W:'#ffffff'};
+  for(let r=0;r<rows.length;r++)for(let c=0;c<3;c++){const ch=rows[r][c];if(ch==='.')continue;const yy=Y+r,col=C[ch];if(yy>wl+1)continue;x.fillStyle=yy>wl?pxMix(col,sea,.55):col;x.fillRect(X+c,yy,1,1)}
+  x.fillStyle='#ffffff';x.fillRect(X-1,wl+1,1,1);x.fillRect(X+3,wl+1,1,1);
+}
+// 빛줄기 (회전 8단계를 미리 그려 둠 → 휴대폰에서도 가벼움)
+function fshRays(col,st){
+  const k=col+st;if(FSH.bg[k])return FSH.bg[k];const c=mkCanvas(141,73),q=c.getContext('2d');q.fillStyle=pxMix(col,'#14243c',.62);const rot=st/8*(6.283/12);
+  for(let yy=-36;yy<=36;yy++)for(let xx=-70;xx<=70;xx++){const d2=xx*xx+yy*yy*2.2;if(d2>4900||d2<120)continue;if(Math.floor(((Math.atan2(yy,xx)+rot)/6.283*24+48))%2)continue;q.fillRect(xx+70,yy+36,1,1)}
+  return FSH.bg[k]=c;
+}
+function fshGauge(x,g,ts){
+  const R=g.reel,T=FTIER[g.fish.t],bx=14,bw=AW-28,by=176,inZ=Math.abs(R.pos-R.zc)<=R.zw/2;
+  // 받침 판 (입체)
+  x.fillStyle='#08101c';x.fillRect(6,150,AW-12,46);x.fillStyle='#1c3250';x.fillRect(7,151,AW-14,44);x.fillStyle='#2c4c74';x.fillRect(7,151,AW-14,1);x.fillStyle='#132540';x.fillRect(7,194,AW-14,1);
+  // 성공 칸 표시 (동그라미)
+  for(let i=0;i<R.need;i++){const cx=bx+5+i*11;pxDisc(x,cx,163,4,'#08101c');pxDisc(x,cx,163,3,i<R.hits?'#3fbf6a':'#22364f');if(i<R.hits){x.fillStyle='#b8f5c8';x.fillRect(cx-1,161,2,1)}}
+  arcText(x,`${R.hits}/${R.need}`,bx+R.need*11+2,167,'#d8e6f6',9,'left');
+  arcText(x,'★'.repeat(Math.max(1,g.fish.t)),AW/2,167,T.col,11);
+  arcText(x,'실수하면 끝!',bx+bw,167,'#ffb0b8',9,'right');
+  // 막대 홈
+  x.fillStyle='#050a12';x.fillRect(bx-1,by-1,bw+2,16);x.fillStyle='#0f1c2e';x.fillRect(bx,by,bw,14);x.fillStyle='#16283e';x.fillRect(bx,by+10,bw,4);x.fillStyle='#08111d';x.fillRect(bx,by,bw,1);
+  for(let i=1;i<8;i++){x.fillStyle='#1d3048';x.fillRect(bx+Math.round(bw*i/8),by+11,1,3)}
+  // 초록 칸
+  const zx=Math.round(bx+(R.zc-R.zw/2)*bw),zw=Math.max(2,Math.round(R.zw*bw)),glow=inZ?(Math.floor(ts/90)%2):0;
+  x.fillStyle='#1c6a3c';x.fillRect(zx,by,zw,14);x.fillStyle=glow?'#5fe08a':'#3fbf6a';x.fillRect(zx,by+1,zw,11);x.fillStyle='#a8f5c0';x.fillRect(zx,by+1,zw,2);x.fillStyle='#2a8f52';x.fillRect(zx,by+10,zw,2);
+  x.fillStyle='#e8fff0';x.fillRect(zx,by,1,14);x.fillRect(zx+zw-1,by,1,14);
+  // 표시 바늘 (위·아래 삼각형)
+  const mx=Math.round(bx+R.pos*bw),mc=inZ?'#ffffff':'#ffe08a';
+  x.fillStyle='#08101c';x.fillRect(mx-2,by-3,5,20);x.fillStyle=mc;x.fillRect(mx-1,by-2,3,18);x.fillStyle='#ffffff';x.fillRect(mx-1,by-2,1,18);
+  x.fillStyle='#08101c';x.fillRect(mx-4,by-6,9,1);x.fillRect(mx-3,by-5,7,1);x.fillStyle=mc;x.fillRect(mx-3,by-6,7,1);x.fillRect(mx-2,by-5,5,1);x.fillRect(mx-1,by-4,3,1);
+  x.fillStyle='#08101c';x.fillRect(mx-4,by+19,9,1);x.fillStyle=mc;x.fillRect(mx-3,by+18,7,1);x.fillRect(mx-2,by+17,5,1);
+}
+function fishDrawSea(g,ts){
+  const x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;ts=ts||performance.now();const t=ts/1000,night=fishNight(),P=fshPal(night);
+  if(g!==FSH.g){afxReset();FSH.g=g;FSH.pop=g?g.pops.length:0;FSH.phase=g?g.phase:'';FSH.last=ts}
+  const dt=Math.min(.05,Math.max(0,(ts-FSH.last)/1000));FSH.last=ts;if(g&&g.phase!=='done')afxStep(dt);
+  // 상태가 바뀐 순간의 연출 (그림만)
+  if(g&&g.phase!==FSH.phase){const ph=g.phase;
+    if(ph==='bite'){afxBurst(FSH_BX+1,FSH_BY+2,14,['#ffffff','#cfefff',P.wave],{ang:-1.57,spread:1.7,sp:70,g:220,life:.5});afxShake(3);afxBuzz(30)}
+    else if(ph==='reel'){afxBurst(FSH_BX+1,FSH_BY+2,18,['#ffffff','#cfefff',P.wave],{ang:-1.57,spread:2.2,sp:90,g:240,life:.6});afxShake(4)}
+    else if(ph==='done'){g._endT=ts;
+      if(g.ok){const T=FTIER[g.fish.t];afxBurst(AW/2,132,26,[T.col,'#ffffff','#ffe9a0'],{kind:'star',sp:95,g:40,life:1.1});if(g.fish.t>=3)afxBurst(AW/2,60,34,['#ffd84d','#ff9db4','#7fe8a0','#5ab0ff','#ffffff'],{kind:'conf',sp:80,g:70,life:1.8,w:120});
+        afxBurst(FSH_BX+1,FSH_BY,16,['#ffffff','#cfefff'],{ang:-1.57,spread:1.6,sp:110,g:260,life:.6});afxFlash('#ffffff',.35);afxBuzz(40)}
+      else{afxBurst(FSH_BX+1,FSH_BY+2,12,['#ffffff','#cfefff'],{ang:-1.57,spread:2.4,sp:60,g:200,life:.5});afxShake(5)}}
+    FSH.phase=ph}
+  if(g)for(;FSH.pop<g.pops.length;FSH.pop++){const s=g.pops[FSH.pop].s;
+    if(s==='좋아요!'){if(!(g.phase==='done'&&g.ok))afxText(AW/2,108,s,'#7fe8a0',{big:1});afxBurst(g._fx||FSH_BX,(g._fy||FSH_BY+16),12,['#7fe8a0','#ffffff','#ffe08a'],{kind:'star',sp:70,g:30,life:.6});afxShake(2);afxBuzz(15)}
+    else if(s==='빗나갔어요!'){afxText(AW/2,108,s,'#ff8a96',{big:1});afxFlash('#ff3040',.3);afxShake(6);afxBuzz([40,40,40])}
+    else afxText(AW/2,104,s,'#ffd84d')}
+  afxBegin(x);
+  x.drawImage(fshBg(night),0,0);
+  // 구름 (낮) · 별 반짝임 (밤)
+  if(!night){for(let i=0;i<3;i++){const w=22+i*8,X=Math.round(((i*71+t*(2+i))%(AW+w*2))-w),Y=10+i*14;pxDisc(x,X,Y+3,5,'#dbeaf6');pxDisc(x,X+8,Y,7,'#ffffff');pxDisc(x,X+17,Y+2,6,'#f4f9fd');x.fillStyle='#ffffff';x.fillRect(X-4,Y+3,w,5);x.fillStyle='#d2e4f2';x.fillRect(X-3,Y+8,w-2,1)}
+    // 갈매기
+    const gx=Math.round((t*9)%(AW+20))-10,gy=24+Math.round(Math.sin(t*1.3)*3),fl=Math.floor(t*4)%2;x.fillStyle='#3a4a5a';x.fillRect(gx,gy,1,1);x.fillRect(gx-2,gy-1+fl,2,1);x.fillRect(gx+1,gy-1+fl,2,1);x.fillRect(gx-3,gy-fl,1,1);x.fillRect(gx+3,gy-fl,1,1)}
+  else for(let i=0;i<6;i++){if(Math.floor(t*2+i*1.7)%5!==0)continue;const X=Math.floor(hash3(i,9,3)*AW),Y=Math.floor(hash3(i,8,3)*(FSH_HY-16));x.fillStyle='#ffffff';x.fillRect(X-1,Y,3,1);x.fillRect(X,Y-1,1,3)}
+  if(night&&Math.floor(t*1.5)%2===0){x.fillStyle='rgba(255,230,128,.35)';x.fillRect(122,FSH_HY-21,14,2);x.fillRect(106,FSH_HY-21,12,2)}
+  // 해·달이 비친 물빛 기둥
+  const rx=night?131:40;for(let i=0;i<10;i++){const Y=FSH_HY+2+i*3+Math.floor(i*i*.15),w=Math.max(1,Math.round((9-i*.5)*(.6+.4*Math.sin(t*3+i*1.9)))),o=Math.round(Math.sin(t*2+i)*2);x.fillStyle=i<3?P.glint:P.wave;x.fillRect(rx-w+o,Y,w*2,1)}
+  // 물결 (멀수록 짧고 느림)
+  for(let i=0;i<34;i++){const d=hash3(i,5,11),Y=Math.round(FSH_HY+3+(AH-FSH_HY-6)*Math.pow(d,1.25)),dep=(Y-FSH_HY)/(AH-FSH_HY),len=2+Math.round(dep*9),sp=(3+dep*10)*(i%2?1:-1),X=Math.round(((hash3(i,6,11)*AW+t*sp)%(AW+20)+AW+20)%(AW+20))-10;
+    x.fillStyle=dep>.35?P.wave2:P.wave;x.fillRect(X,Y,len,1);if(dep>.45){x.fillStyle=P.wave;x.fillRect(X+1,Y-1,Math.max(1,len-3),1)}}
+  if(!g){x.fillStyle='rgba(6,12,28,.35)';x.fillRect(0,86,AW,52);arcText(x,'바다 낚시',AW/2,112,'#ffffff',18);arcText(x,night?'🌙 밤 낚시':'☀️ 낮 낚시',AW/2,130,night?'#cfd8ff':'#ffe08a',10);fshRod(x,0,t);afxEnd(x);return}
+  const R=g.reel,reel=g.phase==='reel',done=g.phase==='done',snap=done&&!g.ok&&!!R,since=done?(ts-(g._endT||ts))/1000:0;
+  // 물고기 그림자 (끌어올리는 동안만 = 미리 알려주지 않음)
+  if(g.fish&&(reel||snap)){const s=fshSil(g.fish.id),sc=g.fish.t>=4?3:2,sw=s.width*sc,shh=s.height*sc;
+    let fx=FSH_BX+Math.round(Math.sin(t*1.7)*16+(R.pos-.5)*14),fy=FSH_BY+14+Math.round(Math.sin(t*2.3)*3);if(snap){fx-=Math.round(since*120);fy+=Math.round(since*20)}
+    g._fx=fx;g._fy=fy;x.globalAlpha=snap?Math.max(0,1-since*1.5):1;
+    const dir=Math.cos(t*1.7)>=0;x.save();x.translate(fx,fy);if(!dir)x.scale(-1,1);x.drawImage(s,-Math.round(sw/2),-Math.round(shh/2),sw,shh);x.restore();x.globalAlpha=1;
+    if(reel&&Math.floor(t*6)%3===0){x.fillStyle='#ffffff';x.fillRect(FSH_BX-3+Math.round(Math.sin(t*9)*4),FSH_BY+2,1,1);x.fillRect(FSH_BX+5+Math.round(Math.cos(t*7)*3),FSH_BY+1,1,1)}}
+  // 찌 + 물결 고리
+  const bite=g.phase==='bite';let wl=FSH_BY+3,by=FSH_BY-3+Math.round(Math.sin(t*2.2)*1.2),bx=FSH_BX;
+  if(bite){by=FSH_BY+1+Math.round(Math.abs(Math.sin(t*28))*2)}
+  else if(reel){by=FSH_BY+Math.round(Math.sin(t*14)*1.5);bx=FSH_BX+Math.round(Math.sin(t*5)*2)}
+  else if(done&&g.ok){by=FSH_BY-3-Math.min(40,Math.round(since*200))}
+  const rs=bite?2.2:reel?1.6:.7;for(let k=0;k<3;k++){const ph=(t*rs+k/3)%1,r=3+ph*(bite?18:12);if(done&&g.ok)break;fshRing(x,bx+1,wl+1,r,ph<.5?P.wave:P.wave2,ph>.6)}
+  const tip=fshRod(x,reel?.6+Math.sin(t*9)*.25:bite?.25:snap?0:0,t);
+  if(snap){fshLine(x,tip[0],tip[1],tip[0]-6,tip[1]+30,tip[0]-14,tip[1]+44+Math.round(Math.sin(t*3)*2),P.line);
+    const fl=Math.min(1,since*1.2);fshBobber(x,bx-1+Math.round(fl*-22),FSH_BY-3+Math.round(Math.sin(t*2)*1),wl,P.sea[0])}
+  else if(!(done&&g.ok&&by<FSH_HY-60)){
+    const slack=g.phase==='wait'||(done&&!g.ok);fshLine(x,tip[0],tip[1],slack?tip[0]-10:(tip[0]+bx)/2,slack?by+10:(tip[1]+by)/2,bx+1,by,P.line);
+    fshBobber(x,bx,by,done&&g.ok?999:wl,P.sea[0])}
+  if(bite){const hop=Math.round(Math.abs(Math.sin(t*12))*3);arcText(x,'!',bx+1,by-8-hop,'#ffd84d',20);fshRing(x,bx+1,wl+1,6+Math.round((t*40)%10),'#ffffff',false)}
+  if(reel||snap)fshGauge(x,g,ts);
+  // 낚은 물고기 자랑 (빛줄기 + 3배 도트)
+  if(done&&g.ok){const T=FTIER[g.fish.t],im=fishArt(g.fish.id),cx=AW/2,cy=132,in_=Math.min(1,since*4),ox=Math.round((1-in_)*-AW);
+    x.save();x.translate(ox,0);
+    x.fillStyle='#08101c';x.fillRect(12,98,AW-24,104);x.fillStyle='#14243c';x.fillRect(13,99,AW-26,102);x.fillStyle=T.col;x.fillRect(13,99,AW-26,1);x.fillRect(13,200,AW-26,1);x.fillStyle='#22385a';x.fillRect(13,100,AW-26,1);
+    x.drawImage(fshRays(T.col,Math.floor(t*6)%8),cx-70,cy-36);
+    pxDisc(x,cx,cy,11,pxMix(T.col,'#14243c',.4));
+    const sc=3,w=im.width*sc,h=im.height*sc,bob=Math.round(Math.sin(t*4)*1.5);
+    x.fillStyle='rgba(0,0,0,.35)';x.fillRect(cx-Math.round(w*.35),cy+Math.round(h/2)+3,Math.round(w*.7),2);
+    x.drawImage(im,Math.round(cx-w/2),Math.round(cy-h/2)+bob,w,h);
+    arcText(x,`${'★'.repeat(Math.max(1,g.fish.t))} ${g.fish.name}`,cx,178,T.col,12);
+    if(g.size)arcText(x,`${fmtCm(g.size)} · ${FTIER[g.fish.t].name}`,cx,193,'#e8eef8',9);
+    x.restore();
+    if(since<1.4){const k=since<.15?1:0;arcText(x,'낚았어요!',cx,90-Math.round(Math.min(1,since*5)*4),'#ffe08a',k?18:16)}}
+  afxEnd(x);
+  if(done&&!g._tail){g._tail=1;arcTail('fish',()=>fishDrawSea(arc.g,performance.now()),2600)}
+}
+
 
 
 /* ===================== 마요 경마장 · 마요맘 ===================== */
