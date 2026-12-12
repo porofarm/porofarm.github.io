@@ -239,6 +239,36 @@ summary{color:var(--sub)}
 .ctrlr{display:flex;align-items:center;gap:8px}
 .chg{font-size:11px;background:var(--accent);color:var(--accent-ink);padding:2px 5px}
 .colorrow .small{font-size:11px}
+#ttlPop{position:fixed;left:50%;top:calc(104px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;background:rgba(22,16,40,.95);padding:12px 16px 12px;text-align:center;color:#f2e8ff;width:max-content;max-width:calc(100vw - 24px);cursor:pointer}
+#ttlPop[hidden]{display:none}
+#ttlPop b{display:block;font-size:18px;color:#ffd84d;margin-bottom:6px}
+#ttlPop canvas{display:block;margin:0 auto}
+#ttlPop .ttlname{font-size:22px;color:#fff;margin:2px 0 0;letter-spacing:.5px}
+#ttlPop span{display:block;font-size:15px;margin-top:6px;line-height:1.35}
+#ttlPop small{display:block;font-size:13px;color:#b8acd8;margin-top:4px}
+.ttlcv{image-rendering:pixelated;display:block}
+.mename{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mename .ititle{font-size:20px;word-break:break-all}
+.mnbtn{min-height:36px;padding:2px 10px;font-size:14px}
+.mnpane{margin:8px 0 4px}
+.mnpane input{width:100%;font:inherit;font-size:16px;padding:8px;border:3px solid var(--line);background:#f4efe4;color:#2a2a35}
+.mnrow{display:flex;gap:6px;margin-top:6px}.mnrow .btn{flex:1;min-height:44px;font-size:15px}
+.mnnote{font-size:13px;color:var(--sub);margin-top:4px}
+.mettl{margin:8px 0 6px}
+.tthead h2{margin-bottom:4px}.tthead .small{font-size:14px;line-height:1.4}
+.ttcur{display:flex;align-items:center;gap:10px;padding:10px;margin:10px 0 4px;background:rgba(255,207,58,.12);border-radius:8px}
+.ttcur small{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}.ttcur b{font-size:16px}
+.ttcat{display:flex;align-items:center;gap:8px;font-size:16px;margin:16px 0 6px;color:var(--text)}
+.trow{padding:10px;margin:0 0 8px;background:rgba(255,255,255,.07);border-radius:8px}
+.trow.own{background:rgba(159,224,138,.12)}
+.tttop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+.tttop .btn{min-height:40px;padding:2px 12px;font-size:14px;flex:none}
+.thow{font-size:15px;line-height:1.4;margin-top:8px;color:var(--text)}
+.trow.hid .thow{color:var(--sub)}
+.tsub{font-size:13px;color:var(--sub);margin-top:3px}
+.tbar{position:relative;height:20px;margin-top:8px;background:rgba(0,0,0,.3);border-radius:4px;overflow:hidden}
+.tbar i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+.tbar em{position:absolute;inset:0;font-style:normal;font-size:13px;line-height:20px;text-align:center;color:#fff;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000}
 </style>
 </head>
 <body>
@@ -529,7 +559,7 @@ function freshState(){
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
     crops:Object.fromEntries(CROPS.map(c=>[c.id,0])),
     can:{level:1,water:0},
-    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,fbig:{},fk:{d:0,s:0,id:''},boss:{d:0,used:0,dmg:0,best:0,given:[],got:0,pb:0},bossPend:[],bossKill:[],bossWon:[],bossBox:0,bossTi:{n:0,d:-1,on:1},bossNewsD:-1,fkPend:[],fkWon:[],race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false,fridge:false},cos:{own:{},wear:{head:'',face:'',back:'',fx:''},col:{}},cfr:{},sfr:{},fridge:{},ffr:{},newsSeen:-1,deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0,flog:null,quest:null};
+    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,fbig:{},fk:{d:0,s:0,id:''},boss:{d:0,used:0,dmg:0,best:0,given:[],got:0,pb:0},bossPend:[],bossKill:[],bossWon:[],bossBox:0,bossTi:{n:0,d:-1,on:1},bossNewsD:-1,ttl:{c:{},st:{},own:{},fans:[],wear:''},fkPend:[],fkWon:[],race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false,fridge:false},cos:{own:{},wear:{head:'',face:'',back:'',fx:''},col:{}},cfr:{},sfr:{},fridge:{},ffr:{},newsSeen:-1,deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0,flog:null,quest:null};
 }
 function load(){
   const base=freshState();
@@ -591,6 +621,9 @@ function load(){
     T(()=>{if(Array.isArray(s.bossPend))base.bossPend=s.bossPend.filter(Number.isFinite).map(x=>x|0).slice(-7);if(Array.isArray(s.bossKill))base.bossKill=s.bossKill.filter(Number.isFinite).map(x=>x|0).slice(-10);});
     T(()=>{if(Array.isArray(s.bossWon))base.bossWon=s.bossWon.filter(x=>x&&Number.isFinite(x.d)&&Number.isFinite(x.r)).map(x=>({d:x.d|0,r:x.r|0,g:x.g|0})).slice(-10);});
     T(()=>{base.bossBox=Math.min(99,Math.max(0,s.bossBox|0));const t=s.bossTi;if(t&&typeof t==='object')base.bossTi={n:Math.min(99,Math.max(0,t.n|0)),d:Number.isFinite(t.d)?t.d|0:-1,on:t.on?1:0};if(Number.isFinite(s.bossNewsD))base.bossNewsD=s.bossNewsD|0;});
+    T(()=>{const t=s.ttl,num=o=>{const r={};if(o&&typeof o==='object')for(const k in o){const v=+o[k];if(k.length<=12&&Number.isFinite(v)&&v>=0)r[k]=Math.min(1e7,Math.floor(v))}return r};   // 칭호 기록
+      if(t&&typeof t==='object'){base.ttl={c:num(t.c),st:num(t.st),own:num(t.own),fans:Array.isArray(t.fans)?t.fans.filter(x=>typeof x==='string'&&x.length<=64).slice(0,20):[],wear:typeof t.wear==='string'?t.wear.slice(0,12):''}}
+      else if(base.bossTi.n>0&&base.bossTi.on)base.ttl.wear='slayer';});
     T(()=>{base.plotsOwned=Math.min(PLOT_COUNT,Math.max(START_PLOTS,Number.isFinite(s.plotsOwned)?s.plotsOwned:0,base.plots.reduce((m,p,i)=>p?i+1:m,0)));});
   }catch(e){}
   return base;
@@ -619,7 +652,7 @@ function applyTestGear(){if(TEST_MODE&&state.furn)state.furn.ward=true;if(TEST_A
 applyTestGear();
 function save(){state.savedAt=Date.now();const ck=contentKey(state),changed=ck!==lastContent;if(changed){lastContent=ck;if(state.owner&&!(typeof online!=='undefined'&&online&&online.cloudChecked))pendingMod=true;else state.modAt=clockNow()}state.ver=APP_VER;try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
   if(typeof online!=='undefined'&&online){
-    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.gcrops,state.fert,state.ores,state.quest,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn,state.cos,state.cfr,state.sfr,state.fridge,state.ffr,state.newsSeen,state.mailGot.length,state.bossBox,state.bossTi]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
+    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.gcrops,state.fert,state.ores,state.quest,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn,state.cos,state.cfr,state.sfr,state.fridge,state.ffr,state.newsSeen,state.mailGot.length,state.bossBox,state.bossTi,state.ttl]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
     if(changed||sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);   // 내용이 바뀔 때마다 곧바로 서버 저장
   }}
 
@@ -3007,7 +3040,7 @@ function arcStart(id){
   const g=ARC_BY[id];
   if(arcLeft(id)<=0){toast('오늘은 이 게임을 다 했어요');return}
   if(state.gold<g.fee){toast(`골드가 부족해요 (${won(g.fee)}골드 필요)`);return}
-  state.gold-=g.fee;const a=arcToday();a.plays[id]=(a.plays[id]|0)+1;save();renderHeader();
+  state.gold-=g.fee;const a=arcToday();a.plays[id]=(a.plays[id]|0)+1;try{ttlAdd('game')}catch(e){console.error(e)}save();renderHeader();
   if(id==='catch') catchStart();else if(id==='memory') memStart();else if(id==='shell') shellStart();
 }
 function arcEnd(reward,line,prize){
@@ -3497,7 +3530,7 @@ function slotTick(ts){
 function slotSpin(bet){
   if(arc.phase==='spin') return;
   if(state.gold<bet){toast(`골드가 부족해요 (${won(bet)}골드 필요)`);return}
-  state.gold-=bet;save();renderHeader();arc.phase='spin';
+  state.gold-=bet;try{ttlAdd('game')}catch(e){console.error(e)}save();renderHeader();arc.phase='spin';
   const g=arc.g,res=[slotPick(),slotPick(),slotPick()],reach=res[0].id===res[1].id,t0=performance.now(),stops=reach?[900,1400,3300]:[900,1400,1900];
   g.bet=bet;g.win=0;g.show=0;g.big=0;
   const p0=g.pos.map(p=>((p%SLOT_STRIP.length)+SLOT_STRIP.length)%SLOT_STRIP.length),L=SLOT_STRIP.length;
@@ -3520,7 +3553,7 @@ function slotSpin(bet){
       else afxText(AW/2,104,reach?'아깝다!':'꽝','#9aa4c8',{life:.9});
       arc.phase='intro';
       if(arc.id==='slot'){if(arc.raf==null||performance.now()-(g.lastDraw||0)>200)slotLoopStart();arcSet(`${line}${win>0?`  +${won(win)}골드`:''}`,[...SLOT_BETS.map(b2=>arcBtn(`${won(b2)}골드 걸기`,()=>slotSpin(b2),'btn on')),arcBtn('나가기',closeArcade)])}
-      if(a.id===b.id&&b.id===c.id){try{announce('slot3',CBY[a.id].name)}catch(e){console.error(e)}}
+      if(a.id===b.id&&b.id===c.id){try{announce('slot3',CBY[a.id].name)}catch(e){console.error(e)}if(a.m>=25)try{ttlGrant('game2')}catch(e){console.error(e)}}
     }catch(e){console.error(e);arc.phase='intro';if(arc.id==='slot')slotIntro()}
   };
   setTimeout(finish,stops[2]+80);
@@ -3758,7 +3791,7 @@ function shellTap(px,py){
   const g=arc.g;if(arc.id!=='shell'||!g||g.phase!=='pick') return;
   let best=-1;for(let c=0;c<3;c++){const [x,y]=shellCupX(g,c);if(Math.abs(px-x)<22&&py>y-44&&py<y+16)best=c}
   if(best<0) return;
-  g.phase='reveal';g.pick=best;g.t0=performance.now();g.shake=best;const win=best===g.ball;
+  g.phase='reveal';g.pick=best;g.t0=performance.now();g.shake=best;const win=best===g.ball;try{ttlStreak('shell',win?-1:1)}catch(e){console.error(e)}
   if(win){let r=Math.random()*SHELL_PRIZES.reduce((s,p)=>s+p.w,0),pz=SHELL_PRIZES[0];for(const p of SHELL_PRIZES){if((r-=p.w)<0){pz=p;break}}g.pz=pz}
   arcSet('두구두구두구...',[]);
   const DRUM=650;let popped=false,shown=false;
@@ -4618,7 +4651,7 @@ function fishEnd(ok,msg){
   let line=msg||'',dexMsg='';
   let freed=false;
   let fkMsg='';
-  if(ok){const f=g.fish,sz=g.size=fishSize(f);fkMsg=fishRecord(f,sz);if(bagRoom('fish:'+f.id))state.fish[f.id]=(state.fish[f.id]|0)+1;else freed=true;const first=!state.fishDex[f.id];state.fishDex[f.id]=1;if(!state.dexPaid&&FISH.every(q=>state.fishDex[q.id])){const g=DEX_REWARD;state.dexPaid=true;state.gold+=g;dexMsg=`\n🎉 물고기 도감 완성! 한람춘이 ${won(g)}골드를 줬어요!`;try{announce('dexDone',`${FISH.length}종`)}catch(e){}}save();refresh();
+  if(ok){const f=g.fish,sz=g.size=fishSize(f);fkMsg=fishRecord(f,sz);if(bagRoom('fish:'+f.id))state.fish[f.id]=(state.fish[f.id]|0)+1;else freed=true;const first=!state.fishDex[f.id];state.fishDex[f.id]=1;try{if(f.t>=1)ttlAdd('fish');else ttlCheck()}catch(e){console.error(e)}if(!state.dexPaid&&FISH.every(q=>state.fishDex[q.id])){const g=DEX_REWARD;state.dexPaid=true;state.gold+=g;dexMsg=`\n🎉 물고기 도감 완성! 한람춘이 ${won(g)}골드를 줬어요!`;try{announce('dexDone',`${FISH.length}종`)}catch(e){}}save();refresh();
     line=`${f.name}${(f.name.charCodeAt(f.name.length-1)-0xAC00)%28?'을':'를'} 낚았어요! 크기 ${fmtCm(sz)} (${FTIER[f.t].name} · ${won(f.p)}골드)${first?' · 도감 새로 등록!':''}${fkMsg}${dexMsg}${freed?'\n가방이 꽉 차서 놓아줬어요 (도감에는 등록돼요). 대장간에서 가방을 늘릴 수 있어요':''}`;
     if(f.t>=4){try{announce('fish',f.name)}catch(e){}}}
   fishDrawSea(g,performance.now());
@@ -5571,7 +5604,7 @@ function drawPlayer(){
   ctx.fillStyle='rgba(70,90,140,.28)';ctx.fillRect(px-7,py-2,14,1);ctx.fillRect(px-8,py-1,16,2);ctx.fillRect(px-6,py+1,12,1);
   const cg=state.cos.wear.fx?cosGear():null;trailEmit('me',px,py,cg&&cg.fx,player.moving);
   const s=playerSprite(dir,frame);ctx.drawImage(s,px-(s.width>>1),py-s.height+2-bob);
-  if(bossTitleOn()){const hc=cosGear();bossTitleTag(ctx,px,py-35-(hc&&hc.head?7:0)-bob)}   // 일일보스 1등 칭호
+  {const tw=ttlWorn();if(tw){const hc=cosGear();ttlTag(ctx,px,py-35-(hc&&hc.head?7:0)-bob,tw,{ts:performance.now()})}}   // 머리 위 칭호
 }
 let curTarget=null;
 
@@ -5972,8 +6005,8 @@ function onPlot(i){
   const left=growOf(p)-(now()-p.at)/1000;
   if(left<=0){
     if(!bagRoom('crop:'+p.crop)&&!bagRoom('good:'+p.crop)){bagFullToast();return}
-    if(p.fert&&Math.random()<FERT_CHANCE&&bagRoom('good:'+p.crop)){state.gcrops[p.crop]=(state.gcrops[p.crop]|0)+1;state.plots[i]=null;save();refresh();toast(`★ 훌륭한 ${c.name} 수확! 팔 때 1.5배예요 (가방에 ★${state.gcrops[c.id]}개)`)}
-    else if(bagRoom('crop:'+p.crop)){state.crops[p.crop]++;state.plots[i]=null;save();refresh();toast(`${c.name} 수확! (가방에 ${state.crops[c.id]}개)`)}
+    if(p.fert&&Math.random()<FERT_CHANCE&&bagRoom('good:'+p.crop)){state.gcrops[p.crop]=(state.gcrops[p.crop]|0)+1;state.plots[i]=null;ttlHarv(c);save();refresh();toast(`★ 훌륭한 ${c.name} 수확! 팔 때 1.5배예요 (가방에 ★${state.gcrops[c.id]}개)`)}
+    else if(bagRoom('crop:'+p.crop)){state.crops[p.crop]++;state.plots[i]=null;ttlHarv(c);save();refresh();toast(`${c.name} 수확! (가방에 ${state.crops[c.id]}개)`)}
     else bagFullToast()}
   else if(canFert(p)) fertPlot(i);
   else toast(`${c.name}: ${fmtDur(left)} 남았어요${p.fert?' · 비료 줌':''}`);
@@ -6225,37 +6258,31 @@ function updateCountdown(){
 /* ===== 내 캐릭터 탭 + 테스트 도구 ===== */
 function buildMe(){
   const root=$('tab-me');
-  meInfoEl=el('div');
-  root.append(el('div',{class:'box'},el('h2',{text:'내 캐릭터'}),meInfoEl),buildNameBox());
+  meInfoEl=el('div');ttlDexEl=el('div',{class:'box'});
+  root.append(el('div',{class:'box'},el('h2',{text:'내 캐릭터'}),meInfoEl),ttlDexEl);
   const ward=el('div',{class:'box'},el('h2',{text:'옷장'}));
   buildPaidEditor(ward);
   $('tab-ward').append(ward);
   renderMeInfo();
 }
 let meInfoEl=null,meView=null;
-function buildNameBox(){   // 이름 바꾸기 (메뉴 내 캐릭터 탭, 한 번만 만듦 → 입력 중에 화면이 새로 그려져도 안 지워짐)
-  // 이름 바꾸기
-  const nm=el('input',{type:'text',maxlength:'12',placeholder:'새 이름 (최대 12자)'});nm.value=state.name;nm.style.cssText='flex:1;min-width:0;font:inherit;padding:6px;border:3px solid var(--line);background:rgba(255,255,255,.92);color:#2a2a35';
-  const nb=el('button',{class:'btn',type:'button',text:`이름 바꾸기 (${won(CHANGE_PRICE.name)}골드)`});
-  nb.addEventListener('click',()=>{const v=nm.value.trim();if(!v){toast('이름을 입력해 주세요');return}if(v===state.name.trim()){toast('지금 이름과 같아요');return}
-    if(state.gold<CHANGE_PRICE.name){toast(`골드가 부족해요 (${won(CHANGE_PRICE.name)}골드 필요)`);return}
-    state.gold-=CHANGE_PRICE.name;state.name=v;save();redrawCritters();refresh();renderMeInfo();nm.value=v;toast(`이름을 '${v}'(으)로 바꿨어요! -${won(CHANGE_PRICE.name)}골드`)});
-  editorSyncs.push(()=>{if(document.activeElement!==nm&&nm.dataset.v!==state.name){nm.value=state.name;nm.dataset.v=state.name}});
-  return el('div',{class:'box'},el('h2',{text:'이름 바꾸기'}),el('div',{class:'row',style:'gap:6px'},nm,nb));
-}
-function renderMeInfo(){   // 메뉴: 장비 입고 벗기 + 이름 바꾸기. 색 꾸미기는 집 안 옷장(가구)에서.
+function renderMeInfo(){   // 메뉴: 이름(바꾸기) · 끼운 칭호 · 장비 입고 벗기 + 칭호 도감. 색 꾸미기는 집 안 옷장(가구)에서.
   if(!meInfoEl) return;
   if(!meView){meView=el('canvas',{class:'bigcritter'});critterViews.push({canvas:meView,scale:8})}
+  if(!meNameEl){buildMeName();meGearEl=el('div');meInfoEl.replaceChildren(el('div',{class:'editor'},meView,el('div',{style:'flex:1;min-width:180px'},meNameEl,meGearEl)))}
   drawCritter(meView,8,state.colors);
-  const list=el('div',{style:'flex:1;min-width:180px'});
-  list.append(el('div',{class:'ititle',text:state.name.trim()||'농부'}));
+  meNameTx.textContent=state.name.trim()||'농부';
+  {const w=ttlWorn();meTtlEl.replaceChildren(w?ttlCanvas(w,{},2):el('span',{class:'small',text:'칭호 없음 · 아래 칭호 도감에서 골라요'}))}
+  const list=[];
   for(const g of GEAR){const own=state.owned[g.id],r=el('div',{class:'irow'},el('span',{class:'small',text:g.name}),el('span',{class:own?'':'sub',text:own?gearFx(g):'없음'}));
     if(own){const on=isWorn(g.id),tg=el('button',{class:'btn'+(on?' on':''),type:'button',text:on?'입는 중':'벗음'});tg.style.cssText='min-height:30px;padding:0 8px;margin-left:6px';
       tg.addEventListener('click',()=>{state.worn[g.id]=!state.worn[g.id];save();redrawCritters();refresh();renderMeInfo();if(paidUI)paidUI.rebuild()});r.append(tg)}
-    list.append(r)}
-  list.append(el('div',{class:'small',style:'margin-top:6px',text:state.furn&&state.furn.ward?'색 꾸미기는 집 안 옷장에서 무료로 할 수 있어요.':'색 꾸미기는 가구점에서 옷장(5,000골드)을 사면 집 안에서 무료로 할 수 있어요.'}));
-  meInfoEl.replaceChildren(el('div',{class:'editor'},meView,list));
+    list.push(r)}
+  list.push(el('div',{class:'small',style:'margin-top:6px',text:state.furn&&state.furn.ward?'색 꾸미기는 집 안 옷장에서 무료로 할 수 있어요.':'색 꾸미기는 가구점에서 옷장(5,000골드)을 사면 집 안에서 무료로 할 수 있어요.'}));
+  meGearEl.replaceChildren(...list);
+  renderTtlDex();
 }
+function ttlHarv(c){try{ttlS().c.harv=(ttlS().c.harv|0)+1;if(c&&c.kind==='jackpot')ttlS().c.jack=(ttlS().c.jack|0)+1;ttlCheck()}catch(e){console.error(e)}}
 /* ===== 시스템 탭: 계정 확인, 쿠폰 등록, 테스트 도구 ===== */
 // 쿠폰 목록 (테스트용). 지금은 게임 파일 안에 있어 누구나 볼 수 있음 → 진짜 쿠폰은 서버가 생긴 뒤 서버에서 확인해야 함
 // 쿠폰 (게임 파일 안에 있어 아는 사람은 볼 수 있음. 계정당 1번이 아니라 저장(기기·계정)당 1번)
@@ -6706,7 +6733,7 @@ function seasonCheck(silent){
   const first=!Number.isFinite(state.season);
   // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
   s1Finalize();   // 시즌 1이 끝났는데 아직 정산 전이면 초기화하기 전에 먼저 정산
-  const keep={s1fin:state.s1fin,name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,tradeHold:state.tradeHold,mailGot:state.mailGot,timeShift:state.timeShift,fk:state.fk,fkPend:state.fkPend,fkWon:state.fkWon,bossPend:state.bossPend,bossKill:state.bossKill,bossWon:state.bossWon,bossNewsD:state.bossNewsD};
+  const keep={s1fin:state.s1fin,name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,tradeHold:state.tradeHold,mailGot:state.mailGot,timeShift:state.timeShift,fk:state.fk,fkPend:state.fkPend,fkWon:state.fkWon,bossPend:state.bossPend,bossKill:state.bossKill,bossWon:state.bossWon,bossNewsD:state.bossNewsD,ttl:state.ttl};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
   if(!first&&!silent){redrawCritters();refresh();toast(`시즌 ${seasonNo()}이 시작됐어요! 모두 처음부터 다시 시작해요`)}
@@ -6811,7 +6838,7 @@ const MP_ROOMS=new Set(['village','beach','track','shopIn','smithIn','arcadeIn',
 const mpRoom=()=>cur&&MP_ROOMS.has(cur.id)?cur.id:null;
 const myPres=()=>R('presence/'+mp.room+'/'+online.user.uid);
 const R=p=>online.rt.D.ref(online.rt.db,p);
-function myLook(){return {name:(state.name.trim()||'농부').slice(0,12),colors:state.colors,gear:wornFlags(),ti:bossTitleOn()?1:0}}
+function myLook(){return {name:(state.name.trim()||'농부').slice(0,12),colors:state.colors,gear:wornFlags(),ti:ttlCode()}}
 function mpJoin(){
   const room=mpRoom();if(!rtReady()||!room) return;
   if(mp.joined&&mp.room===room) return;if(mp.joined) mpLeave();
@@ -6827,7 +6854,7 @@ function mpJoin(){
     for(const [id,p] of Object.entries(v)){
       if(id===uid||!p||typeof p.x!=='number') continue;
       seen[id]=1;const o=mp.others[id]||(mp.others[id]={x:p.x,y:p.y,sayN:p.say&&typeof p.say.t==='string'?p.say.n:null});   // 처음 볼 때 남아 있던 예전 말은 안 띄우고, 그다음 말부터 띄움
-      Object.assign(o,{tx:p.x,ty:p.y,fx:p.fx|0,fy:p.fy|0,mv:!!p.mv,ts:p.ts||0,name:p.name?String(p.name).slice(0,12):(o.name||'농부'),colors:p.colors||o.colors,gear:p.gear||o.gear||{},ti:!!p.ti});
+      Object.assign(o,{tx:p.x,ty:p.y,fx:p.fx|0,fy:p.fy|0,mv:!!p.mv,ts:p.ts||0,name:p.name?String(p.name).slice(0,12):(o.name||'농부'),colors:p.colors||o.colors,gear:p.gear||o.gear||{},ti:p.ti===true?1:Math.max(0,Math.min(99,p.ti|0))});
       onPeerSay(o,p);
     }
     for(const id in mp.others) if(!seen[id]) delete mp.others[id];
@@ -6865,7 +6892,7 @@ function drawPeer(ctx,o){
   ctx.font='bold 6px sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(20,24,34,.75)';
   const w=Math.ceil(ctx.measureText(o.name).width)+4,ly=g.cos&&g.cos.head?7:0;ctx.fillRect(px-w/2,py-35-ly,w,8);
   ctx.fillStyle='#fff8e6';ctx.fillText(o.name,px,py-29-ly);
-  if(o.ti)bossTitleTag(ctx,px,py-46-ly);   // 일일보스 1등 칭호
+  if(o.ti)ttlTagN(ctx,px,py-46-ly,o.ti,performance.now());   // 머리 위 칭호
 }
 function peerAt(){   // 바라보는 쪽 가까이에 있는 사람
   if(!mp.joined) return null;
@@ -6969,7 +6996,7 @@ function resolveHold(){   // 저장된 '건 골드'가 남아 있으면 그 대�
   const off=online.rt.D.onValue(R('duels/'+h.id),snap=>{
     off();const d=snap.val();if(!state.duelHold||state.duelHold.id!==h.id){holdBusy=false;return}
     const myKey=h.role==='a'?'A':'B';let gain=h.bet,msg='끊긴 대결의 건 골드를 돌려받았어요';
-    if(d&&d.winner){gain=d.winner==='tie'?h.bet:d.winner===myKey?h.bet*2:0;msg=d.winner==='tie'?'끊긴 대결은 무승부였어요. 건 골드를 돌려받았어요':d.winner===myKey?`끊긴 대결에서 이겼어요! +${won(h.bet)}골드`:'끊긴 대결에서 졌어요...'}
+    if(d&&d.winner){gain=d.winner==='tie'?h.bet:d.winner===myKey?h.bet*2:0;try{ttlStreak('win',d.winner==='tie'?0:d.winner===myKey?1:-1)}catch(_){}msg=d.winner==='tie'?'끊긴 대결은 무승부였어요. 건 골드를 돌려받았어요':d.winner===myKey?`끊긴 대결에서 이겼어요! +${won(h.bet)}골드`:'끊긴 대결에서 졌어요...'}
     else if(d&&d.status==='accepted'&&srvNow()<(d.startAt||0)+60000){holdBusy=false;return}   // 아직 진행 중: 잠시 뒤 다시 확인
     state.gold+=gain;state.duelHold=null;holdBusy=false;save();refresh();toast(msg);
   });
@@ -7296,6 +7323,7 @@ function finishDuel(){   // 결과는 신청한 쪽(A)이 한 번만 정해서 �
 function applyResult(w){
   const me=mp.duel,d=me.d;if(!me||me.applied) return;me.applied=true;
   const result=w==='tie'?0:w===meKey()?1:-1,bet=me.escrow||0,gain=result===1?bet*2:result===0?bet:0;
+  if(d&&d.type!=='trade')try{ttlStreak('win',result)}catch(e){console.error(e)}
   state.gold+=gain;state.duelHold=null;save();refresh();
   if($('duel').hidden){toast(result===1?`${DUEL_NAME[d.type]} 승리! +${won(bet)}골드`:result===0?`${DUEL_NAME[d.type]} 무승부! 건 골드를 돌려받았어요`:`${DUEL_NAME[d.type]} 패배... -${won(bet)}골드`);if(me.role==='a')setTimeout(()=>online.rt.D.update(R('duels/'+me.id),{status:'done'}),800);endDuelLocal();return}
   $('duelMsg').textContent=result===1?`승리!${bet?` +${won(bet)}골드`:''}`:result===0?`무승부!${bet?' 건 골드는 돌려받았어요':''}`:`패배...${bet?` -${won(bet)}골드`:''}`;
@@ -8011,6 +8039,7 @@ function mineEnd(g){
   let autoSold=0;const soldNames=[];
   for(const k of Object.keys(g.got))if(k!=='estone'){if(bagRoom('ore:'+k))state.ores[k]=(state.ores[k]|0)+(g.got[k]|0);else{autoSold+=ORE[k].v*(g.got[k]|0);soldNames.push(ORE[k].n)}}   // 광석은 가방으로 (가방이 꽉 차서 못 넣는 종류는 바로 팔아 줌)
   if(autoSold)state.gold+=autoSold;
+  try{ttlS().c.ore=(ttlS().c.ore|0)+(g.broken|0);ttlBest('combo',g.best|0)}catch(e){console.error(e)}   // 칭호: 광석 수 · 최고 콤보
   const cBonus=(g.best|0)*MINE_COMBO_GOLD;state.gold+=cBonus;   // 시즌2: 최고 콤보 × 5골드 보너스
   state.stones=(state.stones|0)+st;save();refresh();
   mineDraw(g,performance.now(),true);
@@ -8191,7 +8220,7 @@ async function bossCheersLoad(force){   // 오늘 나를 응원해 준 사람들
   if(!force&&BOSS.cheerAt&&Date.now()-BOSS.cheerAt<20000)return;
   BOSS.cheerAt=Date.now();
   try{const {D}=online.rt,snap=await D.get(D.query(R('duels'),D.orderByChild('to'),D.equalTo(online.user.uid))),v=snap.val()||{},from={};
-    for(const k in v){const c=v[k];if(c&&c.type==='cheer'&&typeof c.from==='string'&&c.from!==online.user.uid&&dayIdx(c.created||0)===BOSS.d)from[c.from]=String(c.fromName||'누군가').slice(0,12)}
+    for(const k in v){const c=v[k];if(c&&c.type==='cheer'&&typeof c.from==='string'&&c.from!==online.user.uid)try{ttlFan(c.from)}catch(_){}if(c&&c.type==='cheer'&&typeof c.from==='string'&&c.from!==online.user.uid&&dayIdx(c.created||0)===BOSS.d)from[c.from]=String(c.fromName||'누군가').slice(0,12)}
     BOSS.cheerFrom=from;const n=Object.keys(from).length;if(n>(state.boss.got|0)){state.boss.got=n;save()}BOSS.cheerErr=''}
   catch(e){console.error(e);BOSS.cheerErr='응원 기록을 불러오지 못했어요'}
 }
@@ -8206,14 +8235,14 @@ async function bossCheer(uid){
   const {D}=online.rt,ref=D.push(R('duels'));
   try{await D.set(ref,{from:online.user.uid,fromName:myLook().name,to:uid,toName:o.name,type:'cheer',bet:0,status:'cheer',created:D.serverTimestamp()})}
   catch(e){console.error(e);toast('서버가 응원을 받아 주지 않았어요. 잠시 뒤 다시 해 주세요');return}
-  g.push(uid);save();
+  g.push(uid);try{ttlAdd('cheer')}catch(e){console.error(e)}save();
   toast(`📣 ${o.name}님을 응원했어요! (오늘 남은 응원 ${BOSS_GIVE-g.length}번) 응원을 서로 다른 3명에게 받으면 일일보스에 1번 더 도전해요`);
   if(mp.joined)try{chat.n++;D.update(myPres(),{say:{t:`📣 ${o.name} 화이팅!`,n:chat.n,ts:D.serverTimestamp()}})}catch(_){}
 }
 function bossOnCheerIn(d){   // 누가 나를 응원했을 때 (대결 신청 감시에서 부름)
   if(!d||d.type!=='cheer'||typeof d.from!=='string')return;
   bossToday();if(dayIdx(d.created||clockNow())!==BOSS.d)return;
-  const had=!!BOSS.cheerFrom[d.from];BOSS.cheerFrom[d.from]=String(d.fromName||'누군가').slice(0,12);
+  const had=!!BOSS.cheerFrom[d.from];try{ttlFan(d.from)}catch(_){}BOSS.cheerFrom[d.from]=String(d.fromName||'누군가').slice(0,12);
   const n=Object.keys(BOSS.cheerFrom).length;if(n>(state.boss.got|0)){state.boss.got=n;save()}
   if(!had&&srvNow()-(d.created||0)<60000)toast(n>=BOSS_NEED?`📣 ${BOSS.cheerFrom[d.from]}님의 응원! 응원 ${BOSS_NEED}명 달성, 오늘 일일보스 1번 더!`:`📣 ${BOSS.cheerFrom[d.from]}님이 응원해 줬어요! (오늘 ${n}/${BOSS_NEED}명)`);
 }
@@ -8524,7 +8553,7 @@ function bossHurt(g){
   if(g.lives<=0)bossFinish(g,'down');
 }
 function bossRecord(g){   // 판이 끝나는 순간 한 번만 기록 (창을 바로 닫아도 남음)
-  if(g.sim||g.recorded)return;g.recorded=1;if(g.practice)return;
+  if(g.sim||g.recorded)return;g.recorded=1;if(!g.practice||TEST_MODE)try{ttlBossRun(g)}catch(e){console.error(e)}if(g.practice){save();return}
   const b=bossToday();if(!b.pb){b.pb=1;state.bossBox=(state.bossBox|0)+1;g.gotBox=1}   // 그날 첫 도전: 보상 상자 1개
   if(!g.dmg){save();return}
   g.pay=g.dmg*BOSS_PER_DMG;state.gold+=g.pay;   // 참가 보상: 대미지 1당 2골드 (판마다 한 번)
@@ -8678,8 +8707,8 @@ function renderBoss(){
   const nb=state.bossBox|0,ob=el('button',{class:'btn'+(nb?' on':''),type:'button',text:nb?`상자 열기 (${nb}개)`:'열 상자가 없어요'});
   ob.addEventListener('click',()=>{if(bossOpenBox())renderBoss()});
   rw.append(el('div',{class:'bmine'},el('div',{},el('b',{text:`내 보상 상자 ${nb}개`}),el('span',{text:BOSS.lastBox?`방금: ${BOSS.lastBox}`:'도전하고 받은 상자를 여기서 열어요'})),ob));
-  if(state.bossTi&&state.bossTi.n>0){const tb=el('button',{class:'btn',type:'button',text:state.bossTi.on?'머리 위에 띄우는 중':'안 띄우는 중'});
-    tb.addEventListener('click',()=>{state.bossTi.on=state.bossTi.on?0:1;save();renderBoss()});
+  if(state.bossTi&&state.bossTi.n>0){const tb=el('button',{class:'btn',type:'button',text:bossTitleOn()?'머리 위에 띄우는 중':'띄우기'});
+    tb.addEventListener('click',()=>{ttlWear(bossTitleOn()?'':'slayer');renderBoss()});
     rw.append(el('div',{class:'bmine'},el('div',{},el('b',{text:`👑 ${BOSS_TITLE}`}),el('span',{text:`1등 ${state.bossTi.n}번 · 이번 시즌이 끝날 때까지`})),tb))}
   rw.append(bossGuide(BOSS_RWD),el('h2',{text:'상자에서 나오는 것',style:'margin-top:16px'}),bossBoxOdds());
   if(state.bossWon.length){rw.append(el('h2',{text:'내 수상 기록',style:'margin-top:16px'}));for(const x of state.bossWon.slice().reverse()){const q=new Date(x.d*DAY_MS);rw.append(el('div',{class:'bnote',style:'text-align:left;margin:4px 0',text:`${q.getUTCMonth()+1}월 ${q.getUTCDate()}일 ${x.r}등 · 상금 ${won(x.g)}골드`}))}}
@@ -8714,7 +8743,7 @@ function bossOpenBox(){   // 상자 하나 열기 (가방에 자리가 없으면
   if(e[0]==='귀함'||e[0]==='대박')try{announce('bossBox',it.name)}catch(_){}
   return e;
 }
-const bossTitleOn=()=>!!(state.bossTi&&state.bossTi.n>0&&state.bossTi.on);
+const bossTitleOn=()=>{const t=ttlWorn();return !!t&&t.id==='slayer'};
 function bossTitleTag(c,x,y){   // 머리 위 칭호 띠: 금 테두리 보라 판 + 작은 왕관
   x=Math.round(x);y=Math.round(y);c.font='bold 6px sans-serif';c.textAlign='center';
   const w=Math.ceil(c.measureText(BOSS_TITLE).width)+6,l=Math.round(x-w/2),P=(col,a,b,ww=1,hh=1)=>{c.fillStyle=col;c.fillRect(a,b,ww,hh)};
@@ -8746,7 +8775,7 @@ async function bossClaim(){   // 지난 날 정산 (그날이 끝나고 5분 뒤
       const r=day.list.findIndex(x=>x.uid===online.user.uid);
       if(r>=0&&r<3&&day.list[r].dmg>0){const g=BOSS_PRIZE[r];state.gold+=g;state.bossWon.push({d,r:r+1,g});state.bossWon=state.bossWon.slice(-10);
         let msg=`😈 ${md} 눈덩이요정 대미지 ${r+1}등! 상금 +${won(g)}골드`;
-        if(r===0&&Math.floor((d+3)/7)===state.season){state.bossTi.n++;state.bossTi.d=d;msg+=` · 칭호 「${BOSS_TITLE}」`}
+        if(r===0&&Math.floor((d+3)/7)===state.season){state.bossTi.n++;state.bossTi.d=d;msg+=` · 칭호 「${BOSS_TITLE}」`;try{ttlGrant('slayer')}catch(e){console.error(e)}}
         toast(msg)}
       save();try{refresh()}catch(_){}}}
   finally{online.bossClaiming=false}
@@ -8756,7 +8785,8 @@ function bossNews(){   // 00시 정산이 끝나면(00:05부터) 어제 1등을 
   online.bossNewsBusy=true;
   bossLoadDay(today-1).then(day=>{if(!day)return;state.bossNewsD=today;save();const w=day.list.find(x=>x.dmg>0);if(w)showNews(`👑 ${BOSS_TITLE} - ${w.name}`)}).finally(()=>{online.bossNewsBusy=false});
 }
-setInterval(()=>{if(!state.created)return;try{bossClaim();bossNews()}catch(e){console.error(e)}},20000);
+setInterval(()=>{if(!state.created)return;try{bossClaim();bossNews()}catch(e){console.error(e)}try{ttlCheck()}catch(e){console.error(e)}},20000);
+setTimeout(()=>{try{if(state.created)ttlCheck()}catch(e){console.error(e)}},4000);
 
 ARC_BY.boss={id:'boss',name:'일일보스 눈덩이요정',fee:0,daily:1};
 function bossAbort(g){   // 판 중간에 창을 닫으면: 그때까지 넣은 대미지는 기록
@@ -8769,6 +8799,183 @@ function bossLights(){   // 동굴 안 불빛 (어둠을 지우는 자리)
   return L;
 }
 /* ===== 메뉴 / 화면 갱신 ===== */
+/* ===== 칭호 (시즌2): 15종 · 메뉴 [내 캐릭터] 칭호 도감 · 머리 위 칭호 띠 =====
+   n = 머리 위 표시 번호(다른 사람 화면에 ti 로 전함, 1 = 눈덩이요정 슬레이어).
+   한 번 얻은 칭호는 시즌이 바뀌어도 남음 (슬레이어만 1등 한 그 시즌 동안). 기록은 이 업데이트부터 셈 (물고기 도감·응원 받은 기록처럼 이미 저장된 건 바로 반영) */
+// 분류: [id, 이름, 판(어두움), 판(밝음), 테두리, 글자]  — 색은 분류마다 4단계 하나씩 (도트 규칙: 어두울수록 채도 낮게, 밝은 쪽은 위)
+const TTL_CAT=[
+  ['farm','농사','#1b3514','#2c5220','#8fd060','#eaffd2'],
+  ['fish','낚시','#10264a','#1c3f70','#6cc8ff','#dcf3ff'],
+  ['mine','광산','#2a221c','#43372c','#d4a46a','#ffe9c8'],
+  ['boss','일일보스','#2a1050','#4a2488','#ffcf3a','#ffe58a'],
+  ['cheer','응원','#4a1430','#6e2048','#ff8ab8','#ffe2ef'],
+  ['game','게임장','#3a2806','#5a420e','#ffd84d','#fff3b8'],
+  ['duel','대결','#460e0e','#6c1a18','#ff6a50','#ffe2da'],
+  ['sp','특별','#1e1038','#33195a','#c48af0','#f2e4ff']
+];
+const TTL_CB=Object.fromEntries(TTL_CAT.map(c=>[c[0],{id:c[0],name:c[1],bg:c[2],hi:c[3],trim:c[4],tx:c[5]}]));
+// 분류 아이콘 5x5 (. 빈칸, a 테두리색, b 글자색, c 진한 점)
+const TTL_IC={
+  farm:['b...b','bb.bb','.bab.','..a..','..a..'],
+  fish:['.....','.bb.a','bcbba','.bb.a','.....'],
+  mine:['.aaa.','abbba','.bcb.','..b..','.....'],
+  boss:['a.a.a','aaaaa','acbca','aaaaa','.....'],
+  cheer:['.....','bb.bb','bbbbb','.bbb.','..b..'],
+  game:['..b..','.bab.','bbbbb','.b.b.','b...b'],
+  duel:['a...a','.a.a.','..c..','.b.b.','b...b'],
+  sp:['..b..','.aba.','bbcbb','.aba.','..b..']
+};
+const TTL=[
+  {id:'farm1', n:2, cat:'farm', name:'새싹 농부',   k:'harv',   goal:50,  how:'작물을 50번 수확하기'},
+  {id:'farm2', n:3, cat:'farm', name:'전설의 농부', k:'jack',   goal:100, how:'수박·인삼 같은 대박 작물을 100개 수확하기',hid:1},
+  {id:'fish1', n:4, cat:'fish', name:'초보 낚시꾼', k:'fish',   goal:30,  how:'물고기 30마리 낚기 (잡동사니는 빼고)'},
+  {id:'fish2', n:5, cat:'fish', name:'강태공',      k:'dex',    goal:0,   how:'물고기 도감을 모두 채우기 (도감은 시즌마다 처음부터)',hid:1},
+  {id:'mine1', n:6, cat:'mine', name:'광린이',      k:'ore',    goal:100, how:'광산에서 광석 100개 캐기'},
+  {id:'mine2', n:7, cat:'mine', name:'드워프',      k:'combo',  goal:80,  how:'광산 한 판에 80콤보',hid:1},
+  {id:'slayer',n:1, cat:'boss', name:BOSS_TITLE,    k:'slay',   goal:1,   how:'일일보스 하루 대미지 1등 (그 시즌이 끝날 때까지 써요)'},
+  {id:'cheer1',n:8, cat:'cheer',name:'응원단원',    k:'cheer',  goal:20,  how:'일일보스 응원 20번 해 주기'},
+  {id:'cheer2',n:9, cat:'cheer',name:'마을의 인싸', k:'fans',   goal:20,  how:'서로 다른 20명에게 응원 받기',hid:1},
+  {id:'game1', n:10,cat:'game', name:'게이머',      k:'game',   goal:50,  how:'게임장 미니게임 50판 (간식 받기·짝 맞추기·야바위·슬롯 한 번 돌리기)'},
+  {id:'game2', n:11,cat:'game', name:'잭팟 포로',   k:'jackpot',goal:1,   how:'포로 슬롯에서 잭팟 터뜨리기 (딸기나 인삼 3개)',hid:1},
+  {id:'duel1', n:12,cat:'duel', name:'무패의 챔피언',k:'win',   goal:10,  how:'대결 10연승 (무승부는 연승을 끊지 않아요)',hid:1},
+  {id:'sp1',   n:13,cat:'sp',   name:'컨트롤의 신', k:'gem',    goal:30,  how:'일일보스 한 판에 보석을 30번 맞히기',hid:1},
+  {id:'sp2',   n:14,cat:'sp',   name:'불사신',      k:'nohit',  goal:3,   how:'일일보스 3판 연속으로 한 대도 안 맞고 끝까지 버티기',hid:1},
+  {id:'sp3',   n:15,cat:'sp',   name:'야바위 피해자',k:'shell', goal:5,   how:'야바위 5판 연속 지기',hid:1}
+];
+TTL.find(t=>t.id==='fish2').goal=FISH.length;
+const TTL_BY=Object.fromEntries(TTL.map(t=>[t.id,t])),TTL_N=Object.fromEntries(TTL.map(t=>[t.n,t]));
+function ttlS(){const t=state.ttl||(state.ttl={});t.c=t.c||{};t.st=t.st||{};t.own=t.own||{};t.fans=t.fans||[];if(typeof t.wear!=='string')t.wear='';return t}
+function ttlOwn(id){if(id==='slayer')return !!(state.bossTi&&state.bossTi.n>0);return ttlS().own[id]!=null}
+function ttlVal(t){const s=ttlS();
+  switch(t.k){case 'dex':return FISH.filter(f=>state.fishDex[f.id]).length;case 'fans':return s.fans.length;case 'slay':return ttlOwn('slayer')?1:0;case 'jackpot':return ttlOwn(t.id)?1:0;
+    case 'combo':case 'gem':return s.st[t.k+'B']|0;case 'win':case 'nohit':case 'shell':return s.st[t.k]|0;default:return s.c[t.k]|0}}
+const ttlWorn=()=>{const id=ttlS().wear;return id&&TTL_BY[id]&&ttlOwn(id)?TTL_BY[id]:null};
+const ttlCode=()=>{const t=ttlWorn();return t?t.n:0};
+function ttlWear(id){const s=ttlS();s.wear=id&&TTL_BY[id]&&ttlOwn(id)?id:'';if(state.bossTi)state.bossTi.on=s.wear==='slayer'?1:0;save();try{redrawCritters()}catch(_){}try{renderMeInfo()}catch(_){}}
+function ttlGrant(id,quiet){   // 칭호 얻기: 끼운 칭호가 없으면 바로 끼워 줌
+  const s=ttlS(),t=TTL_BY[id];if(!t)return;
+  if(id!=='slayer'){if(s.own[id]!=null)return;s.own[id]=dayIdx(clockNow())}
+  if(!ttlWorn())s.wear=id;save();
+  if(!quiet)ttlPopup(t);try{renderMeInfo()}catch(_){}
+}
+function ttlCheck(){for(const t of TTL){if(t.id==='slayer'||ttlOwn(t.id))continue;if(ttlVal(t)>=t.goal)ttlGrant(t.id)}}
+function ttlAdd(k,n=1){const s=ttlS();s.c[k]=Math.min(1e7,(s.c[k]|0)+n);ttlCheck()}
+function ttlBest(k,v){const s=ttlS();if(v>(s.st[k+'B']|0))s.st[k+'B']=v;ttlCheck()}
+function ttlStreak(k,res){const s=ttlS();s.st[k]=res>0?(s.st[k]|0)+1:res<0?0:(s.st[k]|0);ttlCheck()}   // res: 1 이어감, -1 끊김, 0 그대로
+function ttlFan(uid){const s=ttlS();if(typeof uid!=='string'||!uid||s.fans.length>=20||s.fans.includes(uid))return;s.fans.push(uid);save();ttlCheck()}
+function ttlBossRun(g){   // 일일보스 한 판이 끝났을 때 (보석 명중 · 안 맞고 버티기)
+  ttlBest('gem',g.gem|0);
+  ttlStreak('nohit',(g.over==='time'||g.over==='kill')&&g.lives>=BOSS_LIVES?1:-1);
+}
+
+/* --- 칭호 띠 그리기 (머리 위 · 메뉴 공용). 6px 글씨, 높이 9px, 왼쪽에 분류 아이콘. 숨겨진 칭호는 금빛 모서리 + 반짝 지나가는 빛 --- */
+const TTL_GREY={bg:'#2a2a33',hi:'#383844',trim:'#6a6a7a',tx:'#a6a6b6'};
+function ttlIcon(c,X,Y,cat,pal){const rows=TTL_IC[cat];if(!rows)return;
+  for(let j=0;j<5;j++)for(let i=0;i<5;i++){const ch=rows[j][i];if(ch==='.')continue;c.fillStyle=ch==='a'?pal.trim:ch==='b'?pal.tx:pal.bg;c.fillRect(X+i,Y+j,1,1)}}
+function ttlTagW(c,name){c.font='bold 6px sans-serif';return Math.ceil(c.measureText(name).width)+13}
+function ttlTag(c,x,y,t,o={}){   // x = 가운데, y = 띠 위쪽. o.grey 회색(아직 못 얻음), o.q '???', o.ts 반짝임 시각
+  if(t&&t.id==='slayer'&&!o.grey&&!o.q){bossTitleTag(c,x,y);return}
+  const cat=TTL_CB[t?t.cat:'sp'],pal=o.grey||o.q?TTL_GREY:cat,name=o.q?'???':t.name,rare=t&&t.hid&&!o.grey&&!o.q;
+  x=Math.round(x);y=Math.round(y);const w=ttlTagW(c,name),l=Math.round(x-w/2),P=(col,a,b,ww=1,hh=1)=>{c.fillStyle=col;c.fillRect(a,b,ww,hh)};
+  P(pal.bg,l,y,w,9);P(pal.hi,l+1,y+1,w-2,1);                                  // 판 + 위쪽 밝은 줄 (빛은 위에서)
+  P(pal.trim,l+1,y,w-2,1);P(pal.trim,l+1,y+8,w-2,1);P(pal.trim,l,y+1,1,7);P(pal.trim,l+w-1,y+1,1,7);   // 1px 테두리, 모서리는 비워 둥글게
+  if(rare){const G='#ffe27a';P(G,l,y+1);P(G,l+1,y);P(G,l+w-1,y+1);P(G,l+w-2,y);P(G,l,y+7);P(G,l+1,y+8);P(G,l+w-1,y+7);P(G,l+w-2,y+8);   // 금빛 모서리
+    if(o.ts!=null){const per=2600,ph=(o.ts%per)/per*(w+24)-12;for(let j=1;j<8;j++){const X=Math.round(l+ph+j*.5);if(X>l&&X<l+w-2){P(pal.hi,X,y+j);P(pal.trim,X+1,y+j)}}}}
+  if(o.q){c.fillStyle=pal.tx;c.font='bold 6px sans-serif';c.textAlign='center';c.fillText('?',l+5,y+7)}
+  else ttlIcon(c,l+3,y+2,t.cat,pal);
+  c.font='bold 6px sans-serif';c.textAlign='left';c.fillStyle=pal.tx;c.fillText(name,l+10,y+7);c.textAlign='center';
+}
+function ttlTagN(c,x,y,n,ts){const t=TTL_N[n|0];if(t)ttlTag(c,x,y,t,{ts})}
+function ttlCanvas(t,o={},k=2){   // 메뉴용 칭호 띠 그림 (k배)
+  const m=mkCanvas(4,4).getContext('2d'),name=o.q?'???':t.id==='slayer'&&!o.grey?BOSS_TITLE:t.name;m.font='bold 6px sans-serif';
+  const w=(t.id==='slayer'&&!o.grey&&!o.q?Math.ceil(m.measureText(name).width)+6:ttlTagW(m,name))+2,h=t.id==='slayer'&&!o.grey&&!o.q?15:11;
+  const d=window.devicePixelRatio||1,K=Math.max(1,Math.round(k*d));   // 판은 정수 배율 도트 그대로, 글씨는 그 해상도로 선명하게
+  const cv=el('canvas',{class:'ttlcv'});cv.width=w*K;cv.height=h*K;const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.setTransform(K,0,0,K,0,0);
+  ttlTag(c,w/2,h-10,t,o);cv.style.width=(w*K/d)+'px';cv.style.height=(h*K/d)+'px';return cv;
+}
+function ttlCatIcon(cat,k=4){const cv=el('canvas',{class:'ttlcv'});cv.width=5;cv.height=5;ttlIcon(cv.getContext('2d'),0,0,cat,TTL_CB[cat]);cv.style.width=(5*k)+'px';cv.style.height=(5*k)+'px';return cv}
+
+/* --- 칭호를 얻었을 때: 화면 위쪽에 칭호 띠 + pixelfx 꽃가루·반짝임 (3.5초, 눌러서 닫기) --- */
+const TTLP={q:[],on:false,raf:0};
+function ttlPopup(t){TTLP.q.push(t);if(!TTLP.on)ttlPopNext()}
+function ttlPopNext(){
+  const t=TTLP.q.shift();let box=$('ttlPop');if(!t){TTLP.on=false;if(box)box.hidden=true;return}
+  TTLP.on=true;
+  if(!box){box=el('div',{id:'ttlPop',class:'px'});document.body.append(box);box.addEventListener('click',()=>{TTLP.t0=-1e9})}
+  const W=100,H=34,dpr=window.devicePixelRatio||1,K=Math.max(2,Math.floor(Math.min(3,(window.innerWidth-48)/W)*dpr)),cv=el('canvas',{class:'ttlcv'});cv.width=W*K;cv.height=H*K;
+  cv.style.width=(W*K/dpr)+'px';cv.style.height=(H*K/dpr)+'px';
+  box.replaceChildren(el('b',{text:t.hid?'✨ 숨겨진 칭호를 찾았어요!':'🏷 새 칭호를 얻었어요!'}),cv,el('div',{class:'ttlname',text:`「${t.name}」`}),el('span',{text:t.how}),el('small',{text:'메뉴 [내 캐릭터] 칭호 도감에서 바꿔 낄 수 있어요'}));box.hidden=false;
+  const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  const fr=typeof PXFX!=='undefined'?PXFX.createFrame(W,H):null,img=fr?new ImageData(W,H):null,fc=fr?mkCanvas(W,H):null,fx=[];
+  const pal=TTL_CB[t.cat],P=[pal.bg,pal.hi,pal.trim,pal.tx,'#ffffff'];
+  if(fr){try{fx.push(PXFX.createFx(PXFX.FX.collect,{x:W/2,y:24,palette:P,seed:t.n}));fx.push(PXFX.createFx(PXFX.FX.confetti,{x:W/2,y:H-1,seed:t.n*7}))}catch(e){console.error(e)}}
+  TTLP.t0=performance.now();let last=TTLP.t0;cancelAnimationFrame(TTLP.raf);
+  const loop=ts=>{const e=ts-TTLP.t0,dt=Math.min(.05,(ts-last)/1000);last=ts;
+    if(e>3500||box.hidden){ttlPopNext();return}
+    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W*K,H*K);
+    const pop=Math.min(1,e/180),yy=Math.round(13+(1-pop)*6);   // 아래에서 톡 올라옴
+    if(fr){PXFX.clearFrame(fr);for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.update(dt);if(f.done()){fx.splice(i,1);continue}f.draw(fr)}PXFX.composite(fr,img.data,null);fc.getContext('2d').putImageData(img,0,0);x.drawImage(fc,0,0,W*K,H*K)}
+    x.setTransform(K,0,0,K,0,0);ttlTag(x,W/2,yy,t,{ts:e+1700});
+    TTLP.raf=requestAnimationFrame(loop)};
+  TTLP.raf=requestAnimationFrame(loop);
+}
+
+/* --- 메뉴 [내 캐릭터]: 이름(바꾸기) · 끼운 칭호 · 칭호 도감 --- */
+let meNameEl=null,meNameTx=null,meTtlEl=null,meGearEl=null,ttlDexEl=null;
+function buildMeName(){   // 한 번만 만듦 (입력 중에 화면이 새로 그려져도 안 지워지게)
+  meNameTx=el('span',{class:'ititle'});
+  const edit=el('button',{class:'btn mnbtn',type:'button',text:'✏️ 바꾸기'});
+  const nm=el('input',{type:'text',maxlength:'12',placeholder:'새 이름 (최대 12자)',enterkeyhint:'done'});
+  const ok=el('button',{class:'btn on',type:'button',text:`바꾸기 (${won(CHANGE_PRICE.name)}골드)`}),no=el('button',{class:'btn',type:'button',text:'취소'});
+  const pane=el('div',{class:'mnpane',hidden:''},nm,el('div',{class:'mnrow'},ok,no),el('div',{class:'mnnote',text:'최대 12자 · 다른 사람이 쓰고 있는 이름은 못 써요'}));
+  const close=()=>{pane.hidden=true;edit.hidden=false};
+  edit.addEventListener('click',()=>{nm.value=state.name.trim();pane.hidden=false;edit.hidden=true;nm.focus()});
+  no.addEventListener('click',close);
+  nm.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click()}});
+  ok.addEventListener('click',async()=>{const v=nm.value.replace(/\s+/g,' ').trim();
+    if(!v){toast('이름을 입력해 주세요');return}if(v===state.name.trim()){toast('지금 이름과 같아요');return}
+    if(state.gold<CHANGE_PRICE.name){toast(`골드가 부족해요 (${won(CHANGE_PRICE.name)}골드 필요)`);return}
+    ok.disabled=true;ok.textContent='같은 이름이 있는지 확인 중...';
+    let taken=false;try{taken=await nameTaken(v)}catch(e){console.error(e)}
+    ok.disabled=false;ok.textContent=`바꾸기 (${won(CHANGE_PRICE.name)}골드)`;
+    if(taken){toast(`'${v}'은(는) 다른 사람이 쓰고 있어요. 다른 이름을 골라 주세요`);return}
+    if(state.gold<CHANGE_PRICE.name){toast(`골드가 부족해요 (${won(CHANGE_PRICE.name)}골드 필요)`);return}
+    state.gold-=CHANGE_PRICE.name;state.name=v;save();redrawCritters();refresh();close();renderMeInfo();
+    try{if(mp.joined&&online.rt)online.rt.D.update(myPres(),myLook())}catch(_){}
+    toast(`이름을 '${v}'(으)로 바꿨어요! -${won(CHANGE_PRICE.name)}골드`)});
+  meTtlEl=el('div',{class:'mettl'});
+  meNameEl=el('div',{},el('div',{class:'mename'},meNameTx,edit),pane,meTtlEl);
+}
+async function nameTaken(v){   // 같은 이름: 지금 같은 곳에 있는 사람 + 이번 시즌 순위표에 올라간 이름 (서버에 못 물어보면 막지 않음)
+  const me=online&&online.user?online.user.uid:'';
+  try{for(const [uid,o] of Object.entries(mp.others||{}))if(uid!==me&&o&&String(o.name||'').trim()===v)return true}catch(_){}
+  if(!online||online.status!=='ready'||!online.api||!online.api.F.where)return false;
+  const {db,F}=online.api,snap=await F.getDocs(F.query(F.collection(db,'seasons',String(seasonId()),'players'),F.where('name','==',v),F.limit(3)));
+  return snap.docs.some(d=>d.id!==me);
+}
+function renderTtlDex(){
+  if(!ttlDexEl)return;
+  const got=TTL.filter(t=>ttlOwn(t.id)).length,w=ttlWorn();
+  const head=el('div',{class:'tthead'},el('h2',{text:`🏷 칭호 도감 · ${got} / ${TTL.length}`}),el('div',{class:'small',text:'얻은 칭호 하나를 골라 머리 위에 띄울 수 있어요. ??? 칭호는 얻어야 조건이 보여요.'}));
+  const cur=el('div',{class:'ttcur'},el('div',{class:'grow'},el('small',{text:'지금 끼운 칭호'}),w?ttlCanvas(w,{},3):el('b',{text:'없음'})));
+  if(w){const b=el('button',{class:'btn',type:'button',text:'빼기'});b.addEventListener('click',()=>ttlWear(''));cur.append(b)}
+  const list=el('div',{class:'ttlist'});
+  for(const [cid] of TTL_CAT){const ts=TTL.filter(t=>t.cat===cid);if(!ts.length)continue;
+    list.append(el('div',{class:'ttcat'},ttlCatIcon(cid,3),el('span',{text:TTL_CB[cid].name})));
+    for(const t of ts){const own=ttlOwn(t.id),q=t.hid&&!own,on=w&&w.id===t.id,v=ttlVal(t);
+      const top=el('div',{class:'tttop'},ttlCanvas(t,{grey:!own&&!q,q},2));
+      if(own){const b=el('button',{class:'btn'+(on?' on':''),type:'button',text:on?'끼는 중':'끼우기'});b.addEventListener('click',()=>ttlWear(on?'':t.id));top.append(b)}
+      const row=el('div',{class:'trow'+(own?' own':q?' hid':'')},top,el('div',{class:'thow',text:q?'숨겨진 칭호 · 얻으면 조건이 보여요':t.how}));
+      if(own){const d=t.id==='slayer'?null:ttlS().own[t.id];row.append(el('div',{class:'tsub',text:t.id==='slayer'?`1등 ${state.bossTi.n}번 · 이번 시즌이 끝날 때까지`:`얻은 날 ${(q2=>`${q2.getUTCMonth()+1}월 ${q2.getUTCDate()}일`)(new Date(d*DAY_MS))}`}))}
+      else if(!q&&t.goal>1){const p=Math.min(1,v/t.goal);row.append(el('div',{class:'tbar'},el('i',{style:`width:${(p*100).toFixed(1)}%`}),el('em',{text:`${won(Math.min(v,t.goal))} / ${won(t.goal)}`})))}
+      list.append(row)}}
+  const kids=[head,cur,list];
+  if(TEST_MODE){const a=arcBtn('테스트: 칭호 모두 얻기',()=>{for(const t of TTL){if(t.id==='slayer'){if(!(state.bossTi.n>0))state.bossTi.n=1}else if(!ttlOwn(t.id))ttlS().own[t.id]=dayIdx(clockNow())}save();ttlPopup(TTL_BY.sp2);renderMeInfo()});
+    const b=arcBtn('테스트: 칭호 기록 지우기',()=>{state.ttl={c:{},st:{},own:{},fans:[],wear:''};state.bossTi.n=0;save();redrawCritters();renderMeInfo()});
+    kids.push(el('div',{class:'btnrow'},a,b))}
+  ttlDexEl.replaceChildren(...kids);
+}
+
 const TABS=[['me','내 캐릭터'],['bag','가방'],['dex','도감'],['sys','시스템']];
 const STAB_ALL=['buy','sell','market','gear','enh','tool','ward','store','rank','soon','fish','furn','quest','cos','news','fridge','fk','boss','bossCheer','bossRwd','bossRank'];
 const BLD_TABS={smith:[['smith','대장간']],game:[['soon','게임장']],furn:[['furn','가구']]};
