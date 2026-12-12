@@ -6794,9 +6794,9 @@ function seasonCheck(silent){
   const sid=seasonId();
   if(state.season===sid) return false;
   const first=!Number.isFinite(state.season);
-  // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
+  // 이름·색·계정·칭호만 남기고 나머지(골드, 아이템, 밭, 장비, 코스튬, 도감, 쿠폰, 출석, 뜨개질, 우편 등)는 처음으로
   s1Finalize();   // 시즌 1이 끝났는데 아직 정산 전이면 초기화하기 전에 먼저 정산
-  const keep={s1fin:state.s1fin,name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,tradeHold:state.tradeHold,mailGot:state.mailGot,timeShift:state.timeShift,fk:state.fk,fkPend:state.fkPend,fkWon:state.fkWon,bossPend:state.bossPend,bossKill:state.bossKill,bossWon:state.bossWon,bossNewsD:state.bossNewsD,ttl:state.ttl};
+  const keep={s1fin:state.s1fin,name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},loginBonus:state.loginBonus,hideChat:state.hideChat,owner:state.owner,acctRule:state.acctRule,lastSync:state.lastSync,duelHold:state.duelHold,tradeHold:state.tradeHold,timeShift:state.timeShift,fk:state.fk,fkPend:state.fkPend,fkWon:state.fkWon,bossPend:state.bossPend,bossKill:state.bossKill,bossWon:state.bossWon,bossNewsD:state.bossNewsD,ttl:state.ttl};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
   if(!first&&!silent){redrawCritters();refresh();toast(`🎉 시즌 ${seasonNo()} 시작! 모두 처음부터 다시 시작해요`)}
@@ -7582,7 +7582,7 @@ function mailGiftText(c){
   if(c.items.plots)a.push(`밭 ${c.items.plots}칸`);if(c.items.stones)a.push(`강화석 ${c.items.stones}개`);if(c.items.bait)a.push(`미끼 ${c.items.bait}개`);
   return a.join(', ');
 }
-function mailCanGet(m){return m.to!=='*'||(Number(state.since)||0)<m.ts}
+function mailCanGet(m){return m.ts>=seasonEndAt(seasonId()-1)&&(m.to!=='*'||(Number(state.since)||0)<m.ts)}   // 지난 시즌에 보낸 우편은 새 시즌에 안 보임 (우편도 시즌마다 초기화)
 function mailPending(){const t=srvNowMail();return mailList.filter(m=>!state.mailGot.includes(m.id)&&m.exp>t&&mailCanGet(m))}
 function srvNowMail(){return Date.now()}
 function mailWatch(){   // 내 번호·전체 우편을 실시간으로 받아 봄 (구글 로그인 안 해도 됨)
