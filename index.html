@@ -8592,13 +8592,16 @@ async function bossCheerGot(uid,force){   // 그 사람이 오늘 응원을 몇 
 }
 const cheerFull=uid=>{const c=CHEER_GOT[uid];return !!(c&&c.d===BOSS.d&&c.n>=BOSS_NEED)};
 function bossCheerLabel(uid){const g=bossGiven();if(g.includes(uid))return '응원하기 (오늘 이미 응원했어요)';if(cheerFull(uid))return `응원하기 (오늘 응원 ${BOSS_NEED}명을 다 받았어요)`;return `일일보스 응원하기 (오늘 ${BOSS_GIVE-g.length}번 남음)`}
-async function bossCheer(uid){
+async function bossCheer(uid){   // 한 번에 하나만 (빨리 여러 번 눌러도 횟수·같은 사람 검사를 건너뛰지 않게)
+  if(bossCheer.busy){toast('응원을 보내는 중이에요');return}bossCheer.busy=true;try{await bossCheer1(uid)}finally{bossCheer.busy=false}
+}
+async function bossCheer1(uid){
   const o=mp.others[uid],g=bossGiven();
   if(!rtReady()||!o){toast('구글 로그인하고 같은 곳에 있는 사람에게만 응원할 수 있어요');return}
   if(uid===online.user.uid)return;
   if(g.includes(uid)){toast(`${o.name}님은 오늘 이미 응원했어요 (같은 사람에겐 하루 1번)`);return}
   if(g.length>=BOSS_GIVE){toast(`오늘 응원을 다 했어요 (하루 ${BOSS_GIVE}번, 00시 초기화)`);return}
-  if(bossCheer.busy)return;bossCheer.busy=true;let got;try{got=await bossCheerGot(uid,true)}finally{bossCheer.busy=false}   // 보내기 직전에 다시 확인
+  const got=await bossCheerGot(uid,true);   // 보내기 직전에 다시 확인
   if(got!=null&&got>=BOSS_NEED){toast(`${o.name}님은 오늘 응원 ${BOSS_NEED}명을 이미 다 받았어요. 다른 사람을 응원해 주세요 (내 응원 횟수는 그대로예요)`);return}
   const {D}=online.rt,ref=D.push(R('duels'));
   try{await D.set(ref,{from:online.user.uid,fromName:myLook().name,to:uid,toName:o.name,type:'cheer',bet:0,status:'cheer',created:D.serverTimestamp()})}
