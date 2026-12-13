@@ -222,6 +222,9 @@ summary{color:var(--sub)}
 #dlg.v2 .dlgnext .arr{animation:dlgbob .8s infinite;font-size:14px}
 @keyframes dlgbob{50%{transform:translateY(3px)}}
 #dlg.v2 .dlgopts{gap:8px;margin-top:12px}
+/* 선택지가 많으면(마요맘 등) 대화창이 화면 위로 넘쳐 대사가 잘렸음 → 선택지 칸만 높이를 정하고 안에서 밀어 보게 */
+#dlg.v2 .dlgopts{max-height:max(110px,min(42vh,calc(100vh - 270px)));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@supports (height:1dvh){#dlg.v2 .dlgopts{max-height:max(110px,min(42dvh,calc(100dvh - 270px)))}}
 #dlg.v2 .dlgopts .btn{min-height:50px;font-size:16px;border-radius:12px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);display:flex;align-items:center;gap:10px;padding:8px 12px}
 #dlg.v2 .dlgopts .btn .num{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:14px;font-weight:bold}
 #dlg.v2 .dlgopts .btn:active,#dlg.v2 .dlgopts .btn:hover{border-color:var(--accent);background:rgba(255,216,77,.15);color:var(--text)}
@@ -3093,7 +3096,8 @@ function openDlg(name,portrait,text,options){
   const tx=el('div',{class:'dlgtext'}),nx=el('div',{class:'dlgnext'}),opts=el('div',{class:'dlgopts'});
   box.append(head,tx,nx,opts);
   const pages=dlgPages(text);let pi=0,full=false;
-  const showOpts=()=>{opts.replaceChildren();options.forEach(([label,fn],n)=>{const b=el('button',{class:'btn',type:'button'},el('span',{class:'num',text:String(n+1)}),el('span',{text:label}));b.addEventListener('click',()=>fn());opts.append(b)});box._opts=options};
+  const showOpts=()=>{opts.replaceChildren();options.forEach(([label,fn],n)=>{const b=el('button',{class:'btn',type:'button'},el('span',{class:'num',text:String(n+1)}),el('span',{text:label}));b.addEventListener('click',()=>fn());opts.append(b)});box._opts=options;opts.scrollTop=0;
+    requestAnimationFrame(()=>{if(opts.scrollHeight>opts.clientHeight+4)nx.replaceChildren(el('span',{text:''}),el('span',{class:'arr',text:'선택지를 위아래로 밀어 더 볼 수 있어요 ▼'}))})};
   const render=()=>{
     clearInterval(dlgTyping);full=false;const t=pages[pi];let k=0;tx.textContent='';opts.replaceChildren();box._opts=null;
     const last=pi===pages.length-1;
