@@ -10,6 +10,9 @@ on:
     - cron: '40 14 * * 0'   # 일 23:40 KST 시작 (예약은 늦게 뜰 수 있어 일찍 켬)
     - cron: '52 14 * * 0'   # 예비
     - cron: '0 15 * * 0'    # 예비 (월 00:00 KST)
+  push:                     # 예약이 안 돌았을 때: 이 파일을 바꿔 올리면 바로 실행
+    branches: [main]
+    paths: ['.github/settle-now.txt']
   workflow_dispatch:
     inputs:
       mode:
@@ -21,6 +24,7 @@ permissions:
 concurrency: { group: season-end, cancel-in-progress: false }
 env:
   GOLIVE_DATE: '2026-12-13'                        # 시즌2 공개하는 일요일 (KST)
+  S1_SHA: '9feca35'                                 # 시즌1 동안 공개돼 있던 게임 커밋
   GOLIVE_SHA: '60a052ddbd2e35b4c6283a5fabb206869b57ca3e'                    # season2 브랜치에서 검사 끝난 커밋
 jobs:
   season-end:
@@ -39,6 +43,9 @@ jobs:
             require("fs").appendFileSync(process.env.GITHUB_ENV,`SID=${sid}\nEND_AT=${end}\nEND_DAY=${day}\n`);
             console.log("시즌",sid-2970,"끝",new Date(end).toISOString(),"KST 날짜",day,"지금",new Date(t).toISOString());'
           cp index.html /tmp/season.html            # 이번 시즌 동안 공개돼 있던 게임 (정산 계산용)
+      - name: (시즌2 공개 주) 정산은 시즌1 게임 코드로
+        if: env.END_DAY == env.GOLIVE_DATE
+        run: git show "$S1_SHA:index.html" > /tmp/season.html
       - name: (시즌2 공개 주) 23:59에 시즌2 게임 올리기
         if: env.END_DAY == env.GOLIVE_DATE && github.event.inputs.mode != 'check'
         env: { GH_TOKEN: '${{ github.token }}' }
