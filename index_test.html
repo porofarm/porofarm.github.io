@@ -2376,6 +2376,70 @@ function makeTirulOld(){   // (시즌1 그림, 참고용)
      o.upper(px,py) 0번 줄(벽 위쪽)에 이어 그릴 벽 색 (없으면 그대로)
      o.bevel {g:타일 크기} 또는 {gy:판자 폭}: 바닥 타일 모서리 빛·그늘
      o.win  햇빛이 드는 창문 칸 번호들, o.lamps [[x,y,반지름,색]] 불빛 웅덩이 */
+/* ===== 실내 고급 바닥·카펫 (깔끔한 도트: 판자·타일마다 한 가지 색, 빛은 왼쪽 위) ===== */
+const LUX_HB=(()=>{const N=24,id=new Int16Array(N*N).fill(-1),ori=new Int8Array(N*N),u=new Int8Array(N*N),v=new Int8Array(N*N);let n=0;
+  for(let i=-12;i<=12;i++)for(let j=-3;j<=3;j++){const ox=4*i+24*j,oy=-4*i;
+    for(const [x0,y0,w,h,o] of [[ox,oy,4,12,0],[ox+4,oy+8,12,4,1]]){n++;for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++){const X=((x%N)+N)%N,Y=((y%N)+N)%N;
+      if(id[Y*N+X]<0){id[Y*N+X]=n;ori[Y*N+X]=o;u[Y*N+X]=o?x-x0:y-y0;v[Y*N+X]=o?y-y0:x-x0}}}}
+  return {id,ori,u,v}})();
+function luxParquet(x,W,H,c){   // 헤링본 원목 마루. c={seam,tones:[3],hi,lo}
+  const P=(col,a,b)=>{x.fillStyle=col;x.fillRect(a,b,1,1)};
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const k=(py%24)*24+(px%24),pid=LUX_HB.id[k]+1000*(Math.floor(px/24)+37*Math.floor(py/24)),o=LUX_HB.ori[k],uu=LUX_HB.u[k],vv=LUX_HB.v[k];
+    let col=c.tones[Math.floor(hash3(pid,3,17)*3)];
+    if(vv===3||uu===11)col=c.seam;else if(vv===0)col=c.hi;else if(uu===10||vv===2&&uu>3&&uu<8&&hash3(pid,5,19)<.35)col=c.lo;
+    P(col,px,py)}}
+function luxPlanks(x,W,H,c){   // 가로 판자 (가지런한 엇갈림, 판자 끝 황동 못)
+  const P=(col,a,b)=>{x.fillStyle=col;x.fillRect(a,b,1,1)},ph=c.h||6,L=c.len||36;
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const r=Math.floor(py/ph),off=[0,12,24,6,18,30][r%6],lx=(px+off)%L,ly=py%ph,pid=Math.floor((px+off)/L)*31+r;
+    let col=c.tones[Math.floor(hash3(pid,r,23)*3)];
+    if(ly===ph-1||lx===L-1)col=c.seam;else if(ly===0)col=c.hi;else if(ly===ph-2)col=c.lo;
+    if(c.nail&&ly===2&&(lx===1||lx===L-3))col=c.nail;
+    P(col,px,py)}}
+function luxTile(x,W,H,c){   // 큰 돌·대리석 체크 타일. c={g,a:[base,vein,hi,lo],b:[...],grout,inlay,check}
+  const P=(col,a,b)=>{x.fillStyle=col;x.fillRect(a,b,1,1)},g=c.g||24;
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const i=Math.floor(px/g),j=Math.floor(py/g),lx=px%g,ly=py%g,S=(c.check===false?hash3(i,j,61)<.5:(i+j)%2)?c.b:c.a;
+    let col=S[0];
+    const h1=hash3(i,j,71),h2=hash3(i,j,73);   // 결: 타일마다 한 줄, 부드러운 사선
+    if(c.vein&&h1<.75){const k=h2<.5?.45:-.55,y0=h1*g*1.3-(k<0?0:g*.3),yy=y0+lx*k+Math.round(Math.sin((lx+i*7)*.5)*1.2);if(Math.round(yy)===ly)col=S[1]}
+    if(lx===1||ly===1)col=S[2];if(lx===g-1||ly===g-1)col=S[3];
+    if(lx===0||ly===0)col=c.grout;
+    if(c.inlay){const dx=Math.min(lx,g-lx),dy=Math.min(ly,g-ly);if(dx+dy<=2)col=dx+dy===0?c.inlay[1]:c.inlay[0]}
+    P(col,px,py)}}
+function luxCarpet(x,W,H,c){   // 벽에서 벽까지 깔린 카펫: 사선 격자 + 마디 점
+  const P=(col,a,b)=>{x.fillStyle=col;x.fillRect(a,b,1,1)},s=c.s||16;
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const a=((px+py)%s+s)%s,b=((px-py)%s+s)%s;let col=c.base;
+    if(a===0||b===0)col=c.line;
+    if(a===0&&b===0){const n=Math.floor((px+py)/s)+Math.floor((px-py+999*s)/s);col=c.dots[((n%c.dots.length)+c.dots.length)%c.dots.length]}
+    else if((a===0&&(b===1||b===s-1))||(b===0&&(a===1||a===s-1)))col=c.line2||c.line;
+    const ca=((px+py+s/2)%s+s)%s,cb=((px-py+s/2)%s+s)%s;if(Math.abs(ca-0)+Math.abs(cb-0)<1&&c.star)col=c.star;
+    P(col,px,py)}}
+/* 페르시안 카펫: 바깥 테두리 → 금선 → 무늬띠 → 금선 → 바탕(잔격자) + 가운데 메달리온 + 모서리 무늬 + 술 */
+function luxRug(x,rx,ry,rw,rh,c,o={}){
+  const P=(col,a,b)=>{x.fillStyle=col;x.fillRect(a,b,1,1)},B=o.band||5,meds=o.meds||1;
+  for(let j=0;j<rh;j++)for(let i=0;i<rw;i++){const d=Math.min(i,j,rw-1-i,rh-1-j);let col;
+    if(d===0)col=c.edge;else if(d<3)col=c.border;else if(d===3)col=c.gold;
+    else if(d<4+B){col=c.band;const t=(j===d||j===rh-1-d)&&!(i===d||i===rw-1-d)?i:j,m=(d-4)-(B-1)/2,tt=((t%6)+6)%6-2.5;
+      if(Math.abs(tt)+Math.abs(m)<=1.5)col=c.motif;if(Math.abs(tt)<.6&&Math.abs(m)<.6)col=c.gold}
+    else if(d===4+B)col=c.gold;
+    else{col=c.field;const fx=i-(5+B),fy=j-(5+B),FW=rw-2*(5+B),FH=rh-2*(5+B);
+      if(((fx+fy)%6===0)&&((fx-fy)%6===0))col=c.dot;
+      // 메달리온 (세로로 meds개)
+      for(let k=0;k<meds;k++){const cx=FW/2-.5,cy=FH*(k+.5)/meds-.5,ax=Math.min(FW*.38,FH/meds*.62),ay=Math.min(FH/meds*.4,FW*.62),q=Math.abs(fx-cx)/ax+Math.abs(fy-cy)/ay;
+        if(q<=1){col=q>.86?c.gold:q>.62?c.med[0]:q>.5?c.gold:q>.28?c.med[1]:q>.18?c.gold:c.med[2]}}
+      // 모서리 무늬
+      for(const [cx,cy] of [[0,0],[FW-1,0],[0,FH-1],[FW-1,FH-1]]){const q=Math.abs(fx-cx)+Math.abs(fy-cy),R=Math.min(FW,FH)*.28;if(q<=R)col=q>R-1.2?c.gold:c.med[0]}}
+    P(col,rx+i,ry+j)}
+  if(o.fringe==='v')for(let i=1;i<rw-1;i+=2){P(c.fringe,rx+i,ry-1);P(c.fringe,rx+i,ry-2);P(c.fringe,rx+i,ry+rh);P(c.fringe,rx+i,ry+rh+1)}
+  if(o.fringe==='h')for(let j=1;j<rh-1;j+=2){P(c.fringe,rx-1,ry+j);P(c.fringe,rx-2,ry+j);P(c.fringe,rx+rw,ry+j);P(c.fringe,rx+rw+1,ry+j)}
+}
+function luxOval(x,cx,cy,ax,ay,c){   // 타원 카펫
+  const P=(col,a,b)=>{x.fillStyle=col;x.fillRect(a,b,1,1)};
+  for(let j=-ay;j<=ay;j++)for(let i=-ax;i<=ax;i++){const q=Math.sqrt(i*i/(ax*ax)+j*j/(ay*ay));if(q>1)continue;let col;
+    const r=(1-q)*Math.min(ax,ay);   // 가장자리에서 픽셀 거리(대략)
+    if(r<1)col=c.edge;else if(r<3)col=c.border;else if(r<4)col=c.gold;
+    else if(r<9){col=c.band;const t=Math.round(Math.atan2(j*ax/ay,i)*ax/1.0);if(((t%7)+7)%7<2&&r>5&&r<8)col=c.motif}
+    else if(r<10)col=c.gold;else{col=c.field;const m=Math.abs(i)/(ax*.42)+Math.abs(j)/(ay*.42);if(m<=1)col=m>.85?c.gold:m>.5?c.med[0]:m>.3?c.med[1]:c.med[2];else if(((i+j)%6===0)&&((i-j)%6===0))col=c.dot}
+    P(col,cx+i,cy+j)}}
 function roomDepth(x,M,o){
   const T=TILE,cols=M[0].length,rows=M.length,W=cols*T,H=rows*T,P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
   const isW=(tx,ty)=>tx<0||ty<0||tx>=cols||ty>=rows||M[ty][tx]==='w';
@@ -2383,14 +2447,19 @@ function roomDepth(x,M,o){
   const cap=o.cap,BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   // 1) 벽 위쪽: 0번 줄을 벽 면으로 이어 그려 벽이 두 칸 높이로 서 보이게 (맨 위 3줄은 벽 두께)
   if(o.upper)for(let tx=1;tx<cols-1;tx++){if(M[0][tx]!=='w')continue;const ox=tx*T;
-    for(let py=3;py<T-7;py++)for(let px=ox;px<ox+T;px++)P(o.upper(px,py),px,py)}
+    for(let py=3;py<T-7;py++)for(let px=ox;px<ox+T;px++)P(o.upper(px,py),px,py);
+    if(o.trim){const t=o.trim;P(t[2],ox,3,T,1);P(t[1],ox,4,T,2);for(let px=ox;px<ox+T;px+=4)P(t[0],px+2,5,1,1);P(t[0],ox,6,T,1);P(mix(t[0],'#000000',.35),ox,7,T,1)}}
+  if(o.board)for(let tx=1;tx<cols-1;tx++){if(M[1][tx]==='w')continue;const ox=tx*T,b=o.board;P(b[2],ox,2*T-5,T,1);P(b[1],ox,2*T-4,T,3);P(b[0],ox,2*T-1,T,1)}
   // 2) 벽 윗면: 바깥쪽 두꺼운 테두리 (위·왼쪽 모서리 밝게, 아래·오른쪽 어둡게)
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){if(M[ty][tx]!=='w')continue;const ox=tx*T,oy=ty*T;
     const side=tx===0||tx===cols-1,bottom=ty===rows-1;
     if(ty===0&&!side){P(cap[1],ox,0,T,3);P(cap[2],ox,2,T,1);P(cap[0],ox,3,T,1);continue}
     let y0=oy,y1=oy+T;if(bottom&&!side){y0=oy+4}
-    for(let py=y0;py<y1;py++)for(let px=ox;px<ox+T;px++){const r=Math.floor(py/6),lx=(px+(r%2)*4)%8,ly=py%6;   // 벽 윗면 돌·판 무늬 (모서리 빛·그늘)
-      P(lx===0||ly===0?cap[0]:lx===1||ly===1?mix(cap[1],cap[2],.3):lx===7||ly===5?mix(cap[1],cap[0],.4):cap[1],px,py)}
+    P(cap[1],ox,y0,T,y1-y0);   // 벽 윗면: 매끈한 한 색 + 안쪽 몰딩 홈 한 줄
+    if(tx===0){P(cap[0],ox+T-8,y0,1,y1-y0);P(mix(cap[1],cap[2],.35),ox+T-7,y0,1,y1-y0)}
+    if(tx===cols-1){P(cap[0],ox+6,y0,1,y1-y0);P(mix(cap[1],cap[2],.35),ox+7,y0,1,y1-y0)}
+    if(bottom&&!side){P(cap[0],ox,y0+6,T,1);P(mix(cap[1],cap[2],.35),ox,y0+7,T,1)}
+    if(bottom&&side){const gx=tx===0?ox+T-8:ox+6;P(cap[0],tx===0?gx:ox,oy+10,tx===0?T-(T-8):8,1);P(mix(cap[1],cap[2],.35),tx===0?gx:ox,oy+11,tx===0?T-(T-8):8,1)}
     // 방 쪽 가장자리 테두리
     if(tx===0){P(cap[2],ox+T-3,oy,1,T);P(mix(cap[2],cap[1],.5),ox+T-2,oy,1,T);P(cap[0],ox+T-1,oy,1,T)}
     if(tx===cols-1){P(cap[2],ox,oy,1,T);P(cap[0],ox+1,oy,1,T)}
@@ -2404,7 +2473,7 @@ function roomDepth(x,M,o){
   // 벽 면(0~1번 줄): 천장 아래 그늘, 바닥과 만나는 줄, 양쪽 구석 그늘, 왼쪽이 조금 더 밝게
   for(let py=3;py<2*T;py++)for(let px=T;px<W-T;px++){let f=1;
     if(!o.upper&&py<T)continue;
-    const top=o.upper?py-3:py-T;f*=top<1?.6:top<2?.74:top<4?.88:1;
+    const top=o.upper?py-(o.trim?8:3):py-T;if(top<0)continue;f*=top<1?.6:top<2?.74:top<4?.88:1;
     if(py===2*T-1)f*=.72;
     const l=px-T,r=W-T-1-px;f*=l<2?.62:l<4?.78:l<7?.9:1;f*=r<2?.7:r<4?.84:1;
     f*=1.04-.08*Math.floor(4*(px-T)/(W-2*T))/3;
@@ -2454,10 +2523,7 @@ function objShadow(x,img,dx,dy){
 function buildShopInterior(){
   const M=SHOP_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  // 바닥: 크림·세이지 대리석 체크 타일
-  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const cx_=Math.floor(px/12),cy_=Math.floor(py/12),dark=(cx_+cy_)%2;
-    let col=dark?'#8fae98':'#efe6d2';const v=hash3(px>>1,py>>1,31);if(v<.06)col=dark?'#7f9e88':'#e2d7bf';
-    if(px%12===0||py%12===0)col=dark?'#6f8e78':'#cdbf9f';P(col,px,py)}
+  luxTile(x,W,H,{a:['#efe7d6','#ddd2bd','#fbf6ec','#d4c8b0'],b:['#9db9a5','#88a693','#b6cdbb','#7f9b89'],grout:'#c4b494',vein:true,inlay:['#b8902e','#f2d47a']});   // 바닥: 크림·세이지 대리석 + 금 상감
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
     const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
     if(ch==='w'){
@@ -2483,11 +2549,10 @@ function buildShopInterior(){
     if(ch==='D'){P('#1a120c',ox+2,oy,TILE-4,TILE);P('#2f5a44',ox+3,oy+2,TILE-6,TILE-4);P('#3f6e54',ox+5,oy+4,TILE-10,7);P('#3f6e54',ox+5,oy+13,TILE-10,7);P('#c9a24a',ox+TILE-7,oy+11,2,2);P('#c9a24a',ox+3,oy+2,TILE-6,1)}
   }
   // 문에서 계산대까지 러너 카펫
-  {const rx=4*TILE+6,ry=4*TILE,rw=3*TILE-12,rh=4*TILE;P('#7a2232',rx,ry,rw,rh);P('#c9a24a',rx+2,ry+2,rw-4,rh);P('#8e2a3a',rx+3,ry+3,rw-6,rh);
-   for(let j=ry+8;j<ry+rh;j+=12){P('#c9a24a',rx+rw/2-1,j,2,4);P('#c9a24a',rx+rw/2-3,j+1,6,2)}}
+  luxRug(x,4*TILE+6,4*TILE,3*TILE-12,4*TILE,{edge:'#3a0c16',border:'#7a2232',gold:'#d6ae52',band:'#24483a',motif:'#efe2c4',field:'#8e2a3a',dot:'#a03446',med:['#24483a','#efe2c4','#c0404f'],fringe:'#efe6d0'},{meds:2,fringe:'v'});   // 문에서 계산대까지 러너
   // 천장 조명 불빛
   for(const [lx,ly] of [[3*TILE,5*TILE],[8*TILE,5*TILE]]){for(let r=26;r>0;r-=6){x.fillStyle='rgba(255,230,160,.05)';x.beginPath();x.arc(lx,ly,r,0,7);x.fill()}}
-  roomDepth(x,M,{cap:['#122219','#1f3a2c','#3f6e54'],upper:(px,py)=>py>=6&&py<8?(py===6?'#c9a24a':'#2f5a44'):px%6===0?'#dcd0b4':'#e8ddc6',bevel:{g:12},mat:null});
+  roomDepth(x,M,{cap:['#122219','#1f3a2c','#3f6e54'],trim:['#8a6a2a','#c9a24a','#f0d890'],board:['#122219','#1f3a2c','#3f6e54'],upper:(px,py)=>py>=6&&py<8?(py===6?'#c9a24a':'#2f5a44'):px%6===0?'#dcd0b4':'#e8ddc6',mat:null});
   const objs=[],add=(base,X,img,dx,dy)=>{objShadow(x,img,dx,dy);objs.push({base,x:X,draw:cx=>cx.drawImage(img,dx,dy)})};
   const R2=(xx,col,a,b,w,h)=>{xx.fillStyle=col;xx.fillRect(a,b,w,h)};
   // 계산대: 대리석 상판 + 월넛 패널 + 금장 + 황동 금전등록기·종
@@ -2564,11 +2629,7 @@ function makeMaise(){   // 마이새: 머리띠, 덥수룩한 수염, 굵은 팔
 function buildSmithInterior(){
   const M=SMITH_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  // 바닥: 반들반들한 큰 슬레이트 타일 + 황동 줄눈
-  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const gx=Math.floor(px/24),gy=Math.floor(py/24),v=hash3(gx,gy,41);
-    let col=v<.33?'#4a505c':v<.66?'#525866':'#474c58';const lx=px%24,ly=py%24;
-    if(lx+ly<6&&lx<5&&ly<5)col=mix(col,'#ffffff',.08);if(hash3(px,py,42)<.03)col=mix(col,'#000000',.15);
-    if(lx===0||ly===0)col='#2e323a';if((lx===0&&ly===0))col='#c9a24a';P(col,px,py)}
+  luxTile(x,W,H,{a:['#4f5666','#454c5a','#666e7e','#373c47'],b:['#565d6c','#4c5361','#6c7484','#3b404b'],check:false,grout:'#23262d',inlay:['#8a6a2a','#d6b058']});   // 바닥: 큰 슬레이트 + 황동 징
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
     const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
     if(ch==='w'){
@@ -2592,10 +2653,9 @@ function buildSmithInterior(){
     if(ch==='D'){P('#121216',ox+2,oy,TILE-4,TILE);P('#5a3a24',ox+3,oy+2,TILE-6,TILE-4);for(let j=4;j<TILE-2;j+=4)P('#4a2e1c',ox+3,oy+j,TILE-6,1);P('#2e323a',ox+3,oy+6,TILE-6,2);P('#2e323a',ox+3,oy+16,TILE-6,2);P('#c9a24a',ox+TILE-7,oy+11,2,2)}
   }
   // 문에서 작업대까지 러너 카펫
-  {const rx=4*TILE+6,ry=4*TILE,rw=3*TILE-12,rh=4*TILE;P('#5a1a20',rx,ry,rw,rh);P('#c9a24a',rx+2,ry+2,rw-4,rh);P('#7a2228',rx+3,ry+3,rw-6,rh);
-   for(let j=ry+8;j<ry+rh;j+=12){P('#c9a24a',rx+rw/2-1,j,2,4);P('#c9a24a',rx+rw/2-3,j+1,6,2)}}
+  luxRug(x,4*TILE+6,4*TILE,3*TILE-12,4*TILE,{edge:'#1e0a0c',border:'#5a1a20',gold:'#c9a24a',band:'#2a2c34',motif:'#c0404f',field:'#6e2026',dot:'#7e2a30',med:['#2a2c34','#d8c8a8','#a8303a'],fringe:'#d8cdb8'},{meds:2,fringe:'v'});   // 문에서 작업대까지 러너
   x.fillStyle='rgba(0,0,0,.25)';x.fillRect(TILE,2*TILE,(cols-2)*TILE,3);
-  roomDepth(x,M,{cap:['#121318','#1c1e24','#3a3f4c'],upper:(px,py)=>{const row=Math.floor(py/5),off=(row%2)*5;if((px+off)%10===0||py%5===4)return '#2a201e';const c=hash3(Math.floor((px+off)/10),row,43)<.5?'#4e2a24':'#58302a';return py<8?mix(c,'#000000',.3):c},bevel:{g:24},lamps:[[5*TILE,2*TILE+8,30,'#ff8a3a']],mat:null});
+  roomDepth(x,M,{cap:['#121318','#1c1e24','#3a3f4c'],trim:['#2a2c32','#4a4e58','#80868f'],board:['#1a1210','#3a2418','#5a3a24'],upper:(px,py)=>{const row=Math.floor(py/5),off=(row%2)*5;if((px+off)%10===0||py%5===4)return '#2a201e';const c=hash3(Math.floor((px+off)/10),row,43)<.5?'#4e2a24':'#58302a';return py<8?mix(c,'#000000',.3):c},lamps:[[5*TILE,2*TILE+8,30,'#ff8a3a']],mat:null});
   const objs=[],add=(base,X,img,dx,dy)=>{objShadow(x,img,dx,dy);objs.push({base,x:X,draw:cx=>cx.drawImage(img,dx,dy)})};
   const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   // 화로: 다듬은 돌 + 구리 후드 + 아치형 화구
@@ -2695,12 +2755,7 @@ function houseMap(){const f=state.furn||{};return HOUSE_MAP.map(r=>r.replace(/R/
 function buildHouseInterior(){
   const M=houseMap(),cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  // 바닥: 꿀색 헤링본 마루
-  for(let py=0;py<H;py++)for(let px=0;px<W;px++){
-    const u=Math.floor((px+py)/6),v=Math.floor((px-py+600)/6),blk=(Math.floor(px/12)+Math.floor(py/12))%2;
-    const k=blk?u:v,edge=blk?((px+py)%6===0):((px-py+600)%6===0);
-    const shade=hash3(k,blk,7);let col=shade<.33?'#c9955c':shade<.66?'#d4a066':'#bf8a52';
-    if(edge)col='#9a6a3c';if((px%12===0)||(py%12===0))col='#a87545';P(col,px,py)}
+  luxParquet(x,W,H,{seam:'#7a4624',tones:['#b8773e','#bc7c42','#b4743c'],hi:'#c4884c',lo:'#a96a36'});   // 바닥: 꿀색 헤링본 원목 마루
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
     const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
     if(ch==='w'){
@@ -2723,15 +2778,10 @@ function buildHouseInterior(){
     }
     if(ch==='D'){P('#2a1a10',ox+2,oy,TILE-4,TILE);P('#6b3a2a',ox+3,oy+2,TILE-6,TILE-4);P('#7f4a34',ox+5,oy+4,TILE-10,6);P('#7f4a34',ox+5,oy+12,TILE-10,6);P('#c9a24a',ox+TILE-7,oy+11,2,2)}
   }
-  // 큰 러그(버건디 + 금색 테두리 무늬)
-  const rx=3*TILE+2,ry=2*TILE+14,rw=4*TILE-4,rh=2*TILE+2;
-  P('#5a1a24',rx,ry,rw,rh);P('#c9a24a',rx+2,ry+2,rw-4,rh-4);P('#7a2232',rx+3,ry+3,rw-6,rh-6);
-  for(let i=rx+6;i<rx+rw-6;i+=4){P('#c9a24a',i,ry+5,2,1);P('#c9a24a',i,ry+rh-6,2,1)}
-  P('#9a2e40',rx+8,ry+8,rw-16,rh-16);P('#c9a24a',rx+rw/2-4,ry+rh/2-1,8,2);P('#c9a24a',rx+rw/2-1,ry+rh/2-4,2,8);
-  for(let i=rx;i<rx+rw;i+=3){P('#e8dcc0',i,ry-2,1,2);P('#e8dcc0',i,ry+rh,1,2)}
-  // 침대 옆 작은 러그
-  P('#2f5a4a',3*TILE+2,5*TILE+6,TILE+4,TILE+6);P('#c9a24a',3*TILE+4,5*TILE+8,TILE,TILE+2);P('#3f7560',3*TILE+5,5*TILE+9,TILE-2,TILE);
-  roomDepth(x,M,{cap:['#24160e','#3a2418','#7a5230'],upper:(px,py)=>py===9?'#8a5a34':py===10?'#2e1c12':px%6===0?'#2e1c12':hash3(Math.floor(px/6),py>10?1:0,5)<.5?'#4a2e1c':'#523320',win:[...M[1]].map((ch,i)=>ch==='n'?i:-1).filter(i=>i>0),mat:['#5a1a24','#8e2a3a','#c9a24a']});
+  // 큰 페르시안 카펫 + 침대 옆 작은 카펫
+  luxRug(x,3*TILE+2,2*TILE+14,4*TILE-4,2*TILE+2,{edge:'#3a0c16',border:'#6e1a2a',gold:'#d6ae52',band:'#22345a',motif:'#c0404f',field:'#8c2034',dot:'#a02a40',med:['#22345a','#efe2c4','#c0404f'],fringe:'#efe6d0'},{fringe:'h'});
+  luxRug(x,3*TILE+2,5*TILE+6,TILE+4,TILE+6,{edge:'#14302a',border:'#24524a',gold:'#d6ae52',band:'#efe2c4',motif:'#2f6a5a',field:'#2f6a5a',dot:'#377868',med:['#efe2c4','#c0404f','#d6ae52'],fringe:'#efe6d0'},{band:2,fringe:'v'});
+  roomDepth(x,M,{cap:['#24160e','#3a2418','#7a5230'],trim:['#a89878','#e6dcc6','#fbf6ea'],board:['#24140a','#5a3420','#8a5a34'],upper:(px,py)=>py===9?'#8a5a34':py===10?'#2e1c12':px%6===0?'#2e1c12':hash3(Math.floor(px/6),py>10?1:0,5)<.5?'#4a2e1c':'#523320',win:[...M[1]].map((ch,i)=>ch==='n'?i:-1).filter(i=>i>0),mat:['#5a1a24','#8e2a3a','#c9a24a']});
   const objs=[],add=(base,X,img,dx,dy)=>{objShadow(x,img,dx,dy);objs.push({base,x:X,draw:cx=>cx.drawImage(img,dx,dy)})};
   const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   // 벽난로: 크림색 대리석 맨틀 + 아치형 화구 + 황동 장식
@@ -2751,7 +2801,7 @@ function buildHouseInterior(){
   objs.push({base:2*TILE,x:TILE,draw:cx=>{const X0=TILE-1,Y0=2*TILE-44;cx.drawImage(fire,X0,Y0);const t=performance.now()/120,cxm=X0+TILE+1;
     cx.fillStyle='rgba(255,140,40,.35)';cx.fillRect(cxm-10,Y0+24,20,14);
     for(let k=0;k<5;k++){const fx=cxm-8+k*3.5|0,h=5+Math.floor((Math.sin(t+k*1.7)+1)*3.5);cx.fillStyle='#ff7a1a';cx.fillRect(fx,Y0+37-h,3,h);cx.fillStyle='#ffd84d';cx.fillRect(fx+1,Y0+37-Math.max(2,h-3),1,Math.max(2,h-3))}
-    cx.fillStyle='rgba(255,170,80,.08)';cx.fillRect(0,2*TILE,5*TILE,3*TILE)}});
+    cx.fillStyle='rgba(255,170,80,.08)';cx.fillRect(TILE,2*TILE,4*TILE,3*TILE)}});
   if(state.furn&&state.furn.ward) add(2*TILE,5*TILE,FURN_IMG.ward(),5*TILE-1,2*TILE-48);
   if(state.furn&&state.furn.fridge) add(2*TILE,7*TILE,FURN_IMG.fridge(),7*TILE+1,2*TILE-46);   // 냉장고 (시즌2)   // 옷장은 가구점에서 사야 생김
   // 보물 상자형 창고
@@ -2977,9 +3027,7 @@ ARC_BY.race={id:'race',name:'마요 경마',fee:0,daily:99999};
 function buildArcadeInterior(){
   const M=ARCADE_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  // 바닥: 남색 카펫에 작은 별·동그라미 무늬
-  for(let py=0;py<H;py++)for(let px=0;px<W;px++){let col=((px>>1)+(py>>1))%2?'#232a4a':'#20274a';if((px%12===6)&&(py%12===6))col=['#ff5fa2','#5fd3b8','#ffd84d','#5ab0ff'][(Math.floor(px/12)+Math.floor(py/12))%4];
-    else if(((px+6)%12===0&&(py%12===0)))col='#2e3866';P(col,px,py)}
+  luxCarpet(x,W,H,{base:'#1d2346',line:'#2b3566',line2:'#232b54',dots:['#ff5fa2','#5fd3b8','#ffd84d','#5ab0ff'],s:16});   // 바닥: 남색 카펫 + 사선 격자 + 네온 점
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
     const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
     if(ch==='w'){
@@ -2999,10 +3047,9 @@ function buildArcadeInterior(){
    for(const L of 'GAME'){F[L].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){P('rgba(255,216,77,.35)',gx+i*2-1,gy+j*2-1,4,4)}}));gx+=9}gx=3*TILE+6;
    for(const L of 'GAME'){F[L].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1')P('#ffd84d',gx+i*2,gy+j*2,2,2)}));gx+=9}}
   // 입구 러너 카펫
-  {const rx=4*TILE+6,ry=3*TILE,rw=3*TILE-12,rh=5*TILE;P('#5a1a40',rx,ry,rw,rh);P('#c9a24a',rx+2,ry+2,rw-4,rh);P('#7a2252',rx+3,ry+3,rw-6,rh);
-   for(let j=ry+8;j<ry+rh;j+=12){P('#c9a24a',rx+rw/2-1,j,2,4);P('#c9a24a',rx+rw/2-3,j+1,6,2)}}
+  luxRug(x,4*TILE+6,3*TILE,3*TILE-12,5*TILE,{edge:'#1e0a1c',border:'#5a1a40',gold:'#ffd84d',band:'#1a1a3a',motif:'#5fd3b8',field:'#7a2252',dot:'#8a2a60',med:['#1a1a3a','#ff5fa2','#ffd84d'],fringe:'#f0d8ec'},{meds:2,fringe:'v'});   // 입구 러너
   x.fillStyle='rgba(0,0,0,.25)';x.fillRect(TILE,2*TILE,(cols-2)*TILE,3);
-  roomDepth(x,M,{cap:['#120e24','#1a1430','#3a2e60'],upper:(px,py)=>py===8?'#5ab0ff':py===7||py===9?'#2e3866':hash3(px,py,91)<.015?'#ffd84d':px%8===0?'#2a2148':'#33295a',lamps:[[2*TILE+12,2*TILE+6,18,'#ff5fa2'],[5*TILE+12,2*TILE+6,18,'#ffd84d'],[8*TILE+12,2*TILE+6,18,'#5ab0ff']],lampK:.55,mat:null});
+  roomDepth(x,M,{cap:['#120e24','#1a1430','#3a2e60'],trim:['#3a2e60','#6a5aa8','#c9b8ff'],board:['#120e24','#2e2450','#5ab0ff'],upper:(px,py)=>py===8?'#5ab0ff':py===7||py===9?'#2e3866':hash3(px,py,91)<.015?'#ffd84d':px%8===0?'#2a2148':'#33295a',lamps:[[2*TILE+12,2*TILE+6,18,'#ff5fa2'],[5*TILE+12,2*TILE+6,18,'#ffd84d'],[8*TILE+12,2*TILE+6,18,'#5ab0ff']],lampK:.35,mat:null});
   const objs=[],add=(base,X,img,dx,dy)=>{objShadow(x,img,dx,dy);objs.push({base,x:X,draw:cx=>cx.drawImage(img,dx,dy)})};
   const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   // 게임기: 각 게임마다 모양이 다른 아케이드 기계
@@ -4370,7 +4417,7 @@ const FURNI_MAP=[
 function buildFurnShop(){
   const M=FURNI_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const k=(Math.floor(px/12)+Math.floor(py/12))%2,v=hash3(Math.floor(px/12),Math.floor(py/12),81);let col=k?(v<.5?'#d8b88a':'#d2b080'):(v<.5?'#c9a272':'#c49c6c');if(px%12===0||py%12===0)col='#a8825a';P(col,px,py)}
+  luxParquet(x,W,H,{seam:'#a87a48',tones:['#d6ac74','#dbb27a','#d1a66e'],hi:'#e6c48c',lo:'#c89c66'});   // 바닥: 밝은 참나무 헤링본
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
     if(ch==='w'){P('#4a3424',ox,oy,TILE,TILE);if(ty===0){P('#6b4a30',ox,oy+TILE-6,TILE,3);P('#ffd84d',ox,oy+TILE-6,TILE,1)}}
     if(ch==='s'){for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++)P(((ox+i)>>2)%2?'#f2d8c8':'#ead0c0',ox+i,oy+j);   // 줄무늬 벽지
@@ -4380,8 +4427,8 @@ function buildFurnShop(){
     if(ch==='D'){P('#1a120c',ox+2,oy,TILE-4,TILE);P('#ff8a1f',ox+3,oy+2,TILE-6,TILE-4);P('#ffd84d',ox+TILE-7,oy+11,2,2)}
   }
   // 동그란 러그
-  for(let j=-18;j<=18;j++)for(let i=-30;i<=30;i++){if(i*i/900+j*j/324<=1){const r=i*i/900+j*j/324;P(r>.82?'#c9a24a':r>.5?'#8e2a3a':'#a8384a',4*TILE+12+i,4*TILE+14+j)}}
-  roomDepth(x,M,{cap:['#2e2016','#4a3424','#7a5a3a'],upper:(px,py)=>((px>>2)%2?'#e2c6b6':'#d8bcac'),bevel:{g:12},lamps:[1,3,5,7].map(t=>[t*TILE+12,2*TILE+4,16,'#ffe8a0']),lampK:.6,mat:['#8a3048','#a8384a','#ffd84d']});
+  luxOval(x,4*TILE+12,4*TILE+14,32,19,{edge:'#3a0c16',border:'#7a2232',gold:'#d6ae52',band:'#efe2c4',motif:'#8e2a3a',field:'#8e2a3a',dot:'#a03446',med:['#efe2c4','#22345a','#d6ae52']});
+  roomDepth(x,M,{cap:['#2e2016','#4a3424','#7a5a3a'],trim:['#a89878','#efe4cc','#fffaf0'],board:['#3a2414','#6b4428','#9a6a40'],upper:(px,py)=>((px>>2)%2?'#e2c6b6':'#d8bcac'),lamps:[1,3,5,7].map(t=>[t*TILE+12,2*TILE+4,16,'#ffe8a0']),lampK:.6,mat:['#8a3048','#a8384a','#ffd84d']});
   const objs=[],add=(base,X,im,dx,dy)=>{objShadow(x,im,dx,dy);objs.push({base,x:X,draw:cx=>cx.drawImage(im,dx,dy)})},R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   const counter=(()=>{const CW=3*TILE+2,T=10,cv=mkCanvas(CW,30+T),q=cv.getContext('2d');R2(q,'#8a5a34',1,8+T,CW-2,20);for(let i=4;i<CW-6;i+=24)R2(q,'#a0643a',i,11+T,20,14);R2(q,'#f4e4c8',0,3+T,CW,6);R2(q,'#ffd84d',0,3+T,CW,1);R2(q,'#c9a24a',1,27+T,CW-2,2);
     R2(q,'#ffffff',8,T-4,10,7);R2(q,'#c9a24a',8,T+2,10,1);R2(q,'#e8394f',CW-18,T-6,8,9);R2(q,'#3fa34d',CW-16,T-9,4,3);   // 장부·화분
@@ -4431,8 +4478,7 @@ const BOUT_MAP=[
 function buildBoutique(){
   const M=BOUT_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const k=(Math.floor(px/12)+Math.floor(py/12))%2,v=vnoise(px,py,4,7);   // 흑백 대리석
-    let col=k?(v<.45?'#f4f0ea':v<.8?'#ebe5dc':'#d9d1c4'):(v<.45?'#24202a':v<.8?'#2c2733':'#3a3442');if(px%12===0||py%12===0)col='#c9a24a';P(col,px,py)}
+  luxTile(x,W,H,{a:['#f3efe8','#dad2c6','#ffffff','#d2cabd'],b:['#27232d','#3d3746','#3a3444','#18151d'],grout:'#9a7a32',vein:true,inlay:['#c9a24a','#fff0a8']});   // 바닥: 흑백 대리석 + 금 상감
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
     if(ch==='w'){P('#1e0c12',ox,oy,TILE,TILE);if(ty===0){P('#3a1420',ox,oy+TILE-6,TILE,3);P('#ffd84d',ox,oy+TILE-6,TILE,1)}}
     if(ch==='s'){for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++){const d=((ox+i)%8===4&&(oy+j)%8===4)||((ox+i+4)%8===4&&(oy+j+4)%8===4);P(d?'#b0384c':((ox+i)>>3)%2?'#7a1a2c':'#74182a',ox+i,oy+j)}   // 다마스크 벽지
@@ -4442,8 +4488,8 @@ function buildBoutique(){
     if(ch==='D'){P('#120a08',ox+2,oy,TILE-4,TILE);P('#8e2a3a',ox+3,oy+2,TILE-6,TILE-4);P('#ffd84d',ox+TILE-7,oy+11,2,2)}
   }
   // 레드 카펫 (문에서 카운터까지)
-  P('#c9a24a',4*TILE-1,4*TILE+2,TILE+2,2*TILE-2);P('#a01c30',4*TILE,4*TILE+2,TILE,2*TILE-2);for(let j=4*TILE+4;j<6*TILE;j+=6)P('#b8283e',4*TILE+2,j,TILE-4,1);
-  roomDepth(x,M,{cap:['#12060a','#1e0c12','#4a1a26'],upper:(px,py)=>((px>>3)%2?'#5e1422':'#64162a'),bevel:{g:12},lamps:[[1*TILE+12,2*TILE+4,16,'#ffe6a0'],[3*TILE+12,2*TILE+4,16,'#ffe6a0'],[5*TILE+12,2*TILE+4,16,'#ffe6a0'],[7*TILE+12,2*TILE+4,16,'#ffe6a0'],[4*TILE+12,4*TILE,26,'#fff3b0']],lampK:.7,mat:null});
+  luxRug(x,4*TILE-2,4*TILE+2,TILE+4,2*TILE-2,{edge:'#3a0610',border:'#a01c30',gold:'#ffd84d',band:'#1a1420',motif:'#ffd84d',field:'#a01c30',dot:'#b4283e',med:['#1a1420','#ffd84d','#a01c30'],fringe:'#fff3d0'},{band:2});
+  roomDepth(x,M,{cap:['#12060a','#1e0c12','#4a1a26'],trim:['#8a6a2a','#c9a24a','#ffe89a'],board:['#0e0608','#2a0c14','#4a1a26'],upper:(px,py)=>((px>>3)%2?'#5e1422':'#64162a'),lamps:[[1*TILE+12,2*TILE+4,16,'#ffe6a0'],[3*TILE+12,2*TILE+4,16,'#ffe6a0'],[5*TILE+12,2*TILE+4,16,'#ffe6a0'],[7*TILE+12,2*TILE+4,16,'#ffe6a0'],[4*TILE+12,4*TILE,26,'#fff3b0']],lampK:.7,mat:null});
   const objs=[],add=(base,X,im,dx,dy)=>{objShadow(x,im,dx,dy);objs.push({base,x:X,draw:cx=>cx.drawImage(im,dx,dy)})},R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   const counter=(()=>{const CW=3*TILE+2,T=10,cv=mkCanvas(CW,30+T),q=cv.getContext('2d');R2(q,'#14101a',1,8+T,CW-2,20);for(let i=4;i<CW-6;i+=24){R2(q,'#221a2a',i,11+T,20,14);R2(q,'#c9a24a',i,11+T,20,1)}R2(q,'#f4f0ea',0,3+T,CW,6);R2(q,'#ffd84d',0,3+T,CW,1);R2(q,'#ffd84d',0,8+T,CW,1);R2(q,'#c9a24a',1,27+T,CW-2,2);
     for(let i=0;i<5;i++){R2(q,'#c9962a',8+i*2,T-1-i,4,2);R2(q,'#ffd84d',8+i*2,T-1-i,3,1)}   // 금화 더미
@@ -4597,7 +4643,7 @@ function talkRulview(text){
 function buildFishHut(){
   const M=FHUT_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
-  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const plank=Math.floor(py/6),v=hash3(Math.floor((px+plank*7)/18),plank,65);let col=v<.33?'#9a7450':v<.66?'#a67e58':'#8f6a48';if(py%6===0)col='#6e4e32';if((px+plank*7)%18===0)col='#7a5838';P(col,px,py)}
+  luxPlanks(x,W,H,{tones:['#9c6c44','#a6754a','#95673f'],seam:'#5a3820',hi:'#bc8c5a',lo:'#875b38',nail:'#d6b058',h:6,len:36});   // 바닥: 티크 판자 + 황동 못
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
     if(ch==='w'){P('#3a2a1c',ox,oy,TILE,TILE);if(ty===0){P('#5a4028',ox,oy+TILE-6,TILE,3);P('#c9a24a',ox,oy+TILE-6,TILE,1)}}
     if(ch==='s'){for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++)P((ox+i)%8===0?'#7a5a3a':'#8a6a48',ox+i,oy+j);
@@ -4608,7 +4654,8 @@ function buildFishHut(){
   // 벽 장식: 물고기 액자, 부표
   for(const [i,id] of [[1,'seabream'],[3,'tuna'],[6,'salmon']]){const ox=i*TILE+3,oy=TILE+2;P('#c9a24a',ox-1,oy-1,20,14);P('#2a3a4a',ox,oy,18,12);x.drawImage(fishArt(id),ox,oy)}
   P('#e8394f',7*TILE+8,TILE+4,8,8);P('#ffffff',7*TILE+8,TILE+7,8,2);
-  roomDepth(x,M,{cap:['#241a10','#3a2a1c','#6b4e30'],upper:(px,py)=>px%8===0?'#5a4028':hash3(px>>3,0,66)<.5?'#6e5236':'#7a5a3a',bevel:{gy:6},mat:['#2a4a50','#3f7f8a','#c9a24a']});
+  luxRug(x,3*TILE+6,4*TILE+2,3*TILE-12,TILE+8,{edge:'#101c2c',border:'#22345a',gold:'#d6ae52',band:'#efe2c4',motif:'#3f7f8a',field:'#2a4a6a',dot:'#325878',med:['#efe2c4','#3f7f8a','#d6ae52'],fringe:'#efe6d0'},{band:3,fringe:'h'});   // 남색 바다 카펫
+  roomDepth(x,M,{cap:['#241a10','#3a2a1c','#6b4e30'],trim:['#4a3424','#8a6a48','#b8946a'],board:['#24180e','#4a3424','#6b4e30'],upper:(px,py)=>px%8===0?'#5a4028':hash3(px>>3,0,66)<.5?'#6e5236':'#7a5a3a',mat:['#2a4a50','#3f7f8a','#c9a24a']});
   const objs=[],add=(base,X,im,dx,dy)=>{objShadow(x,im,dx,dy);objs.push({base,x:X,draw:cx=>cx.drawImage(im,dx,dy)})},R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
   const counter=(()=>{const CW=3*TILE+2,cv=mkCanvas(CW,30),q=cv.getContext('2d');R2(q,'#5a3a24',1,8,CW-2,20);for(let i=4;i<CW-6;i+=24){R2(q,'#7a5434',i,11,20,14)}R2(q,'#c9a878',0,3,CW,6);R2(q,'#e4ccA0'.toLowerCase(),0,3,CW,1);R2(q,'#c9a24a',1,27,CW-2,2);
     R2(q,'#9fd0f5',6,0,22,4);q.drawImage(fishArt('mackerel'),8,-6);q.drawImage(fishArt('squid'),40,-7);R2(q,'#e8394f',58,-1,6,5);return addOutline(cv,.6)})();
