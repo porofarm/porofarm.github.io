@@ -206,7 +206,7 @@ summary{color:var(--sub)}
 .knitdone{color:var(--ok);margin:8px 0}
 .knitbtn{width:100%;min-height:72px;font-size:18px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #dlg{position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:13;margin:0 auto;max-width:560px;background:rgba(24,32,46,.9);color:var(--text);padding:12px;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
-#dlg[hidden]{display:none}
+#dlg[hidden],#dlg.v2[hidden]{display:none!important}
 .dlghead{display:flex;gap:12px;align-items:flex-start}
 /* 시즌2 대화창: 얼굴 일러스트 + 넘겨 읽기 + 큰 선택지 */
 #dlg.v2{background:linear-gradient(180deg,rgba(30,38,56,.97),rgba(20,26,40,.97));border:2px solid rgba(255,216,77,.55);border-radius:14px;padding:14px 14px 12px;max-width:560px;overflow:visible}
@@ -226,8 +226,8 @@ summary{color:var(--sub)}
 #dlg.v2 .dlgopts{max-height:max(110px,min(42vh,calc(100vh - 270px)));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 @supports (height:1dvh){#dlg.v2 .dlgopts{max-height:max(110px,min(42dvh,calc(100dvh - 270px)))}}
 /* 대화창이 화면 높이를 넘지 않게 (작은 폰·가로 화면·긴 대사): 이름·넘김 줄은 그대로, 대사 칸과 선택지 칸만 줄어들고 안에서 밀어 봄 */
-#dlg.v2{display:flex;flex-direction:column;max-height:calc(100vh - 28px - env(safe-area-inset-bottom))}
-@supports (height:1dvh){#dlg.v2{max-height:calc(100dvh - 28px - env(safe-area-inset-bottom))}}
+#dlg.v2:not([hidden]){display:flex;flex-direction:column;max-height:calc(100vh - 28px - env(safe-area-inset-bottom))}
+@supports (height:1dvh){#dlg.v2:not([hidden]){max-height:calc(100dvh - 28px - env(safe-area-inset-bottom))}}
 #dlg.v2>*{flex:none}
 #dlg.v2 .dlgtext{flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #dlg.v2 .dlgopts{flex:0 1 auto;min-height:min(104px,30vh)}#dlg.v2 .dlgopts:empty{min-height:0;margin-top:0}
@@ -7266,14 +7266,17 @@ function openPeerMenu(uid){
   const o=mp.others[uid];if(!o) return;
   const col={...DEFAULT_COLORS};if(o.colors&&typeof o.colors==='object')for(const k in col)if(typeof o.colors[k]==='string'&&/^#[0-9a-fA-F]{6}$/.test(o.colors[k]))col[k]=o.colors[k];
   const pic=mkCanvas(1,1);drawCritter(pic,1,col,'down',0,{feet:!!o.gear.feet,hands:!!o.gear.hands,scarf:!!o.gear.scarf,ears:!!o.gear.ears,cos:cosClean(o.gear.cos)});
-  openDlg(o.name+'\u200b',pic,`${o.name}님에게 무엇을 할까요?`,[
+  const ops=[
     ['교환하기 (수확물·골드)',()=>{closeDlg();sendInvite(uid,'trade',0)}],
     ['팔씨름 (10초 동안 많이 누르기)',()=>chooseBet(uid,'arm',pic)],
     ['반응속도 대결 (신호 보고 먼저 누르기)',()=>chooseBet(uid,'react',pic)],
     ['가위바위보 (한 판 승부)',()=>chooseBet(uid,'rps',pic)],
     [bossCheerLabel(uid),()=>{closeDlg();bossCheer(uid)}],
     ['그만두기',()=>closeDlg()]
-  ]);
+  ];
+  openDlg(o.name+'\u200b',pic,`${o.name}님에게 무엇을 할까요?`,ops);
+  if(!bossGiven().includes(uid))bossCheerGot(uid).then(()=>{if(!dlgOpen||!cheerFull(uid))return;   // 응원 다 받은 사람이면 버튼 글자 바꿈
+    const lb=bossCheerLabel(uid);ops[4][0]=lb;const put=()=>{for(const b of $('dlg').querySelectorAll('.dlgopts button')){const sp=b.lastChild;if(sp&&/응원하기/.test(sp.textContent))sp.textContent=lb}};put();setTimeout(put,1500)});
 }
 function chooseBet(uid,type,pic){
   const o=mp.others[uid];if(!o){closeDlg();return}
@@ -8578,17 +8581,29 @@ async function bossCheersLoad(force){   // 오늘 나를 응원해 준 사람들
   catch(e){console.error(e);BOSS.cheerErr='응원 기록을 불러오지 못했어요'}
 }
 const bossGiven=()=>bossToday().given;
-function bossCheerLabel(uid){const g=bossGiven();if(g.includes(uid))return '응원하기 (오늘 이미 응원했어요)';return `일일보스 응원하기 (오늘 ${BOSS_GIVE-g.length}번 남음)`}
+const CHEER_GOT={};   // 다른 사람이 오늘 받은 응원 수 (서로 다른 사람 수) {uid:{d,n,at}}
+async function bossCheerGot(uid,force){   // 그 사람이 오늘 응원을 몇 명에게 받았는지. 못 읽으면 null
+  bossToday();const c=CHEER_GOT[uid];if(!force&&c&&c.d===BOSS.d&&Date.now()-c.at<20000)return c.n;
+  if(!rtReady()||!online.rt.D.get)return null;
+  try{const {D}=online.rt,snap=await Promise.race([D.get(D.query(R('duels'),D.orderByChild('to'),D.equalTo(uid))),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),5000))]),v=snap.val()||{},from={};
+    for(const k in v){const x=v[k];if(x&&x.type==='cheer'&&typeof x.from==='string'&&x.from!==uid&&dayIdx(x.created||0)===BOSS.d)from[x.from]=1}
+    const n=Object.keys(from).length;CHEER_GOT[uid]={d:BOSS.d,n,at:Date.now()};return n}
+  catch(e){console.error(e);return null}
+}
+const cheerFull=uid=>{const c=CHEER_GOT[uid];return !!(c&&c.d===BOSS.d&&c.n>=BOSS_NEED)};
+function bossCheerLabel(uid){const g=bossGiven();if(g.includes(uid))return '응원하기 (오늘 이미 응원했어요)';if(cheerFull(uid))return `응원하기 (오늘 응원 ${BOSS_NEED}명을 다 받았어요)`;return `일일보스 응원하기 (오늘 ${BOSS_GIVE-g.length}번 남음)`}
 async function bossCheer(uid){
   const o=mp.others[uid],g=bossGiven();
   if(!rtReady()||!o){toast('구글 로그인하고 같은 곳에 있는 사람에게만 응원할 수 있어요');return}
   if(uid===online.user.uid)return;
   if(g.includes(uid)){toast(`${o.name}님은 오늘 이미 응원했어요 (같은 사람에겐 하루 1번)`);return}
   if(g.length>=BOSS_GIVE){toast(`오늘 응원을 다 했어요 (하루 ${BOSS_GIVE}번, 00시 초기화)`);return}
+  if(bossCheer.busy)return;bossCheer.busy=true;let got;try{got=await bossCheerGot(uid,true)}finally{bossCheer.busy=false}   // 보내기 직전에 다시 확인
+  if(got!=null&&got>=BOSS_NEED){toast(`${o.name}님은 오늘 응원 ${BOSS_NEED}명을 이미 다 받았어요. 다른 사람을 응원해 주세요 (내 응원 횟수는 그대로예요)`);return}
   const {D}=online.rt,ref=D.push(R('duels'));
   try{await D.set(ref,{from:online.user.uid,fromName:myLook().name,to:uid,toName:o.name,type:'cheer',bet:0,status:'cheer',created:D.serverTimestamp()})}
   catch(e){console.error(e);toast('서버가 응원을 받아 주지 않았어요. 잠시 뒤 다시 해 주세요');return}
-  g.push(uid);try{ttlAdd('cheer')}catch(e){console.error(e)}save();
+  g.push(uid);if(got!=null)CHEER_GOT[uid]={d:BOSS.d,n:got+1,at:Date.now()};try{ttlAdd('cheer')}catch(e){console.error(e)}save();
   toast(`📣 ${o.name}님을 응원했어요! (오늘 남은 응원 ${BOSS_GIVE-g.length}번) 응원을 서로 다른 3명에게 받으면 일일보스에 1번 더 도전해요`);
   if(mp.joined)try{chat.n++;D.update(myPres(),{say:{t:`📣 ${o.name} 화이팅!`,n:chat.n,ts:D.serverTimestamp()}})}catch(_){}
 }
