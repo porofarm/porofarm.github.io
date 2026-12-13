@@ -6852,7 +6852,7 @@ async function loadFk(d,force){
   if(c&&!force&&Date.now()-c.at<15000) return c.list;
   try{const {db,F}=online.api,snap=await F.getDocs(F.query(F.collection(db,'seasons','fk'+d,'players'),F.orderBy('gold','desc'),F.limit(10)));
     const list=snap.docs.map(x=>{const v=x.data();return {uid:x.id,name:String(v.name||'농부').slice(0,12),s:(v.gold|0)/10,id:FISH_BY[v.fish]?v.fish:'mackerel'}});online.fkCache[d]={at:Date.now(),list};return list}
-  catch(e){console.error(e);return c?c.list:null}
+  catch(e){console.error(e);online.fkFail={d,at:Date.now()};return c?c.list:null}
 }
 async function fkClaim(){   // 지난 날 기록이 1~3등이면 상금 받기 (그날이 끝나고 5분 뒤부터, 날마다 한 번만)
   if(online.fkClaiming||online.status!=='ready'||!online.user||!state.fkPend.length) return;
@@ -6878,13 +6878,15 @@ function renderFk(){
   const box=el('div',{class:'box'});root.append(box);
   if(online.status!=='ready'){box.append(el('div',{class:'small',text:'로그인하면 낚시왕 순위를 볼 수 있어요'}));return}
   const c=online.fkCache&&online.fkCache[d];
-  if(!c){box.append(el('div',{class:'small',text:'불러오는 중...'}));loadFk(d).then(()=>{if(shopOpen&&curBld==='fk')renderFk()});return}
+  const fkFailed=online.fkFail&&online.fkFail.d===d&&Date.now()-online.fkFail.at<15000,fkAt0=c?c.at:0,fkF0=online.fkFail,fkRe=()=>{const n=online.fkCache[d];if(shopOpen&&curBld==='fk'&&((n?n.at:0)!==fkAt0||online.fkFail!==fkF0))renderFk()};
+  if(!c){if(fkFailed){const rb=el('button',{class:'btn on',type:'button',text:'다시 불러오기'});rb.addEventListener('click',()=>{online.fkFail=null;renderFk()});box.append(el('div',{class:'small',text:'⚠ 순위를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'}),rb);return}
+    box.append(el('div',{class:'small',text:'불러오는 중...'}));loadFk(d).then(fkRe);return}
   if(!c.list.length) box.append(el('div',{class:'small',text:fkView?'어제는 낚시왕 기록이 없어요':'아직 오늘 기록이 없어요. 첫 낚시왕이 되어 보세요!'}));
   c.list.forEach((x,i)=>{const me=online.user&&x.uid===online.user.uid;
     box.append(el('div',{class:'row'+(me?' me':'')},el('b',{text:i<3?['🥇','🥈','🥉'][i]:`${i+1}`,style:'width:28px;text-align:center'}),iconEl(fishArt(x.id),2),
       el('span',{class:'grow'},el('div',{},el('b',{text:x.name}),me?el('span',{class:'small',text:' (나)'}):''),el('div',{class:'small',text:`${FISH_BY[x.id].name} ${fmtCm(x.s)}`})),
       i<3?el('span',{class:'small',text:`${fkView?'상금 ':''}${won(FK_PRIZE[i])}골드`}):''))});
-  if(Date.now()-c.at>15000) loadFk(d).then(()=>{if(shopOpen&&curBld==='fk')renderFk()});
+  if(Date.now()-c.at>15000&&!fkFailed) loadFk(d).then(fkRe);
   if(state.fkWon.length){const w=el('div',{class:'box'},el('h2',{text:'내 낚시왕 수상 기록'}));for(const x of state.fkWon.slice().reverse()){const q=new Date(x.d*DAY_MS);w.append(el('div',{class:'small',text:`${q.getUTCMonth()+1}월 ${q.getUTCDate()}일 ${x.r}등 · +${won(x.g)}골드`}))}root.append(w)}
 }
 async function refreshRanks(force){   // 순위는 순위판을 열 때만 한 번 불러옴 (15초 안에 다시 열면 그대로 보여 줌)
@@ -7146,7 +7148,7 @@ const RTDB_URL='https://poro-farm-default-rtdb.asia-southeast1.firebasedatabase.
 const BET_MAX=1000;
 var mp={on:false,joined:false,others:{},lastSend:0,lastX:0,lastY:0,offset:0,unsubP:null,unsubInv:null,duel:null,seen:{}};
 const srvNow=()=>Date.now()+mp.offset;
-const PEER_STALE=120000;   // 2분 넘게 생존 신호(30초마다)가 없는 사람은 접속이 끊긴 것으로 보고 안 보여 줌 (끊겼는데 자리가 안 지워진 경우 대비)
+const PEER_STALE=75000;   // 75초 넘게 생존 신호(30초마다)가 없는 사람은 접속이 끊긴 것으로 (앱을 그냥 내려 버린 폰이 오래 서 있지 않게) 보고 안 보여 줌 (끊겼는데 자리가 안 지워진 경우 대비)
 const peerLive=o=>!!o&&o.ts>0&&srvNow()-o.ts<PEER_STALE;
 async function initRT(A_app){
   if(!RTDB_URL) return;
@@ -7195,6 +7197,11 @@ function mpLeave(){
   mp.joined=false;if(mp.unsubP){mp.unsubP();mp.unsubP=null}if(mp.unsubC){mp.unsubC();mp.unsubC=null}mp.others={};
   if(rtReady()&&mp.room){const r=myPres();online.rt.D.onDisconnect(r).cancel();online.rt.D.remove(r)}mp.room=null;
 }
+function mpHide(h){   // 화면을 내리거나(다른 앱·잠금·탭 전환) 페이지를 닫으면 내 캐릭터를 바로 안 보이게, 돌아오면 바로 다시 보이게
+  if(!mp.joined||!rtReady()) return;
+  if(h){try{online.rt.D.update(myPres(),{ts:0,mv:false})}catch(e){console.error(e)}}else{mp.lastBeat=0;mp.lastSend=0}   // ts 0 = 남들 화면에서 숨김, 돌아오면 다음 순간 생존 신호를 새로 보냄
+}
+document.addEventListener('visibilitychange',()=>mpHide(document.hidden));window.addEventListener('pagehide',()=>mpHide(true));window.addEventListener('pageshow',()=>{if(!document.hidden)mpHide(false)});
 function mpTick(){   // 위치는 바뀔 때만 0.3초마다, 모습(이름·색·장비)은 바뀔 때만, 가만히 있으면 30초마다 생존 신호
   if(!mp.joined||!rtReady()) return;
   const t=Date.now(),pos={x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy,mv:player.moving},pk=JSON.stringify(pos);
@@ -8538,8 +8545,8 @@ async function bossLoad(force){   // 오늘 대미지 순위 + 합계 (15초에 
       if(d!==BOSS.d)return BOSS.list;
       const list=snap.docs.map(x=>{const v=x.data();return {uid:x.id,name:String(v.name||'농부').slice(0,12),dmg:Math.max(0,v.gold|0)}});
       const me=online.user&&list.find(x=>x.uid===online.user.uid);if(me&&me.dmg<(state.boss.dmg|0))me.dmg=state.boss.dmg|0;   // 방금 올린 내 기록이 아직 안 보이면 내 쪽 값으로
-      list.sort((a,b)=>b.dmg-a.dmg);BOSS.list=list;BOSS.total=list.reduce((s,x)=>s+x.dmg,0);BOSS.at=Date.now();BOSS.err='';try{bossKillCheck()}catch(_){}return list}
-    catch(e){console.error(e);BOSS.err='순위를 불러오지 못했어요';return BOSS.list}
+      list.sort((a,b)=>b.dmg-a.dmg);BOSS.list=list;BOSS.total=list.reduce((s,x)=>s+x.dmg,0);BOSS.at=Date.now();BOSS.failAt=0;BOSS.err='';try{bossKillCheck()}catch(_){}return list}
+    catch(e){console.error(e);BOSS.err='순위를 불러오지 못했어요';BOSS.failAt=Date.now();return BOSS.list}
     finally{BOSS.loading=null}})();
   return BOSS.loading;
 }
@@ -9066,7 +9073,9 @@ function renderBoss(){
   if(!bossOnline()){box.append(el('div',{class:'bnote',text:'로그인하면 보스 체력과 오늘 순위를 볼 수 있어요'}));return fin()}
   const hp=bossHpLeft(),bar=el('div',{style:'height:14px;border-radius:7px;background:#3a1030;overflow:hidden;margin:6px 0 10px'},el('div',{style:`height:100%;width:${Math.round(hp/BOSS_HP*100)}%;background:#e0245a`}));
   box.append(el('div',{class:'bnote',style:'text-align:left',text:bossDead()?'눈덩이요정이 오늘 쓰러졌어요! 00시에 다시 나타나요':`보스 남은 체력 ${won(hp)} / ${won(BOSS_HP)}`}),bar);
-  if(!BOSS.at){box.append(el('div',{class:'bnote',text:'불러오는 중...'}));fin();bossLoad(true).then(()=>{if(shopOpen&&curBld==='boss')renderBoss()});return}
+  const bossFailed=BOSS.failAt&&Date.now()-BOSS.failAt<15000,at0=BOSS.at,f0=BOSS.failAt,bossRe=()=>{if(shopOpen&&curBld==='boss'&&(BOSS.at!==at0||BOSS.failAt!==f0))renderBoss()};   // 새로 불러왔거나 실패했을 때만 다시 그림 (안 그러면 '불러오기→그대로→다시 그림'이 끝없이 돌아 화면이 멈춤)   // 불러오기에 실패하면 15초 동안은 저절로 다시 부르지 않음 (실패→다시 그림→다시 부름이 끝없이 돌면 화면이 멈춤)
+  if(!BOSS.at){if(bossFailed){const rb=el('button',{class:'btn on',type:'button',text:'다시 불러오기'});rb.addEventListener('click',()=>{BOSS.failAt=0;box.replaceChildren(el('div',{class:'bnote',text:'불러오는 중...'}));bossLoad(true).then(bossRe)});box.append(el('div',{class:'bnote',text:'⚠ 순위를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'}),rb);return fin()}
+    box.append(el('div',{class:'bnote',text:'불러오는 중...'}));fin();bossLoad(true).then(bossRe);return}
   if(BOSS.err)box.append(el('div',{class:'bnote',text:'⚠ '+BOSS.err}));
   if(!BOSS.list.length)box.append(el('div',{class:'bnote',text:'아직 오늘 도전한 사람이 없어요. 첫 대미지를 넣어 보세요!'}));
   BOSS.list.slice(0,10).forEach((x,i)=>{const me=online.user&&x.uid===online.user.uid;
@@ -9076,7 +9085,7 @@ function renderBoss(){
   const r=online.user?BOSS.list.findIndex(x=>x.uid===online.user.uid):-1;if(r>=10)box.append(el('div',{class:'bnote',text:`내 순위: ${r+1}등 (대미지 ${won(BOSS.list[r].dmg)})`}));
   box.append(el('div',{class:'bnote',text:'순위 상금은 23:58에 마감하고 바로 정산해요'}));
   fin();
-  if(Date.now()-BOSS.at>15000)bossLoad().then(()=>{if(shopOpen&&curBld==='boss')renderBoss()});
+  if(Date.now()-BOSS.at>30000&&!bossFailed&&!BOSS.loading)bossLoad().then(bossRe);   // bossLoad가 30초 동안은 저장해 둔 순위를 돌려주므로 같은 기준
 }
 /* ----- 보상: 참가(대미지 1당 2골드 + 그날 첫 도전 상자) · 격파(도전한 모두 2,000골드 + 상자) · 순위(5,000·3,000·2,000, 다음 날 00시 이후) · 1등 칭호 ----- */
 function bossBoxItem(e){const [,k,id,n]=e;return k==='crop'?{key:'crop:'+id,name:CBY[id].name,unit:'개',n}:k==='fish'?{key:'fish:'+id,name:FISH_BY[id].name,unit:'마리',n}:{key:'ore:'+id,name:ORE[id].n,unit:'개',n}}
