@@ -7148,7 +7148,7 @@ const RTDB_URL='https://poro-farm-default-rtdb.asia-southeast1.firebasedatabase.
 const BET_MAX=1000;
 var mp={on:false,joined:false,others:{},lastSend:0,lastX:0,lastY:0,offset:0,unsubP:null,unsubInv:null,duel:null,seen:{}};
 const srvNow=()=>Date.now()+mp.offset;
-const PEER_STALE=120000;   // 2분 넘게 생존 신호(30초마다)가 없는 사람은 접속이 끊긴 것으로 보고 안 보여 줌 (끊겼는데 자리가 안 지워진 경우 대비)
+const PEER_STALE=75000;   // 75초 넘게 생존 신호(30초마다)가 없는 사람은 접속이 끊긴 것으로 (앱을 그냥 내려 버린 폰이 오래 서 있지 않게) 보고 안 보여 줌 (끊겼는데 자리가 안 지워진 경우 대비)
 const peerLive=o=>!!o&&o.ts>0&&srvNow()-o.ts<PEER_STALE;
 async function initRT(A_app){
   if(!RTDB_URL) return;
@@ -7197,6 +7197,11 @@ function mpLeave(){
   mp.joined=false;if(mp.unsubP){mp.unsubP();mp.unsubP=null}if(mp.unsubC){mp.unsubC();mp.unsubC=null}mp.others={};
   if(rtReady()&&mp.room){const r=myPres();online.rt.D.onDisconnect(r).cancel();online.rt.D.remove(r)}mp.room=null;
 }
+function mpHide(h){   // 화면을 내리거나(다른 앱·잠금·탭 전환) 페이지를 닫으면 내 캐릭터를 바로 안 보이게, 돌아오면 바로 다시 보이게
+  if(!mp.joined||!rtReady()) return;
+  if(h){try{online.rt.D.update(myPres(),{ts:0,mv:false})}catch(e){console.error(e)}}else{mp.lastBeat=0;mp.lastSend=0}   // ts 0 = 남들 화면에서 숨김, 돌아오면 다음 순간 생존 신호를 새로 보냄
+}
+document.addEventListener('visibilitychange',()=>mpHide(document.hidden));window.addEventListener('pagehide',()=>mpHide(true));window.addEventListener('pageshow',()=>{if(!document.hidden)mpHide(false)});
 function mpTick(){   // 위치는 바뀔 때만 0.3초마다, 모습(이름·색·장비)은 바뀔 때만, 가만히 있으면 30초마다 생존 신호
   if(!mp.joined||!rtReady()) return;
   const t=Date.now(),pos={x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy,mv:player.moving},pk=JSON.stringify(pos);
