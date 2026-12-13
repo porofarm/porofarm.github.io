@@ -7251,7 +7251,7 @@ function peerAt(){   // 바라보는 쪽 가까이에 있는 사람
 }
 
 /* ----- 신청 보내기 / 받기 ----- */
-const DUEL_NAME={trade:'교환',arm:'팔씨름',react:'반응속도 대결',rps:'가위바위보'};
+const DUEL_NAME={trade:'골드 교환',arm:'팔씨름',react:'반응속도 대결',rps:'가위바위보'};
 const RPS_IC={r:'✊',s:'✌️',p:'✋'},RPS_NM={r:'바위',s:'가위',p:'보'},RPS_PICK_MS=6000;
 const rpsBeats=(a,b)=>(a==='r'&&b==='s')||(a==='s'&&b==='p')||(a==='p'&&b==='r');
 async function rpsHash(txt){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));return [...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -7269,7 +7269,7 @@ function openPeerMenu(uid){
   const col={...DEFAULT_COLORS};if(o.colors&&typeof o.colors==='object')for(const k in col)if(typeof o.colors[k]==='string'&&/^#[0-9a-fA-F]{6}$/.test(o.colors[k]))col[k]=o.colors[k];
   const pic=mkCanvas(1,1);drawCritter(pic,1,col,'down',0,{feet:!!o.gear.feet,hands:!!o.gear.hands,scarf:!!o.gear.scarf,ears:!!o.gear.ears,cos:cosClean(o.gear.cos)});
   const ops=[
-    ['교환하기 (수확물·골드)',()=>{closeDlg();sendInvite(uid,'trade',0)}],
+    ['골드 교환하기',()=>{closeDlg();sendInvite(uid,'trade',0)}],
     ['팔씨름 (10초 동안 많이 누르기)',()=>chooseBet(uid,'arm',pic)],
     ['반응속도 대결 (신호 보고 먼저 누르기)',()=>chooseBet(uid,'react',pic)],
     ['가위바위보 (한 판 승부)',()=>chooseBet(uid,'rps',pic)],
