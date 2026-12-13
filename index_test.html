@@ -225,6 +225,13 @@ summary{color:var(--sub)}
 /* 선택지가 많으면(마요맘 등) 대화창이 화면 위로 넘쳐 대사가 잘렸음 → 선택지 칸만 높이를 정하고 안에서 밀어 보게 */
 #dlg.v2 .dlgopts{max-height:max(110px,min(42vh,calc(100vh - 270px)));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 @supports (height:1dvh){#dlg.v2 .dlgopts{max-height:max(110px,min(42dvh,calc(100dvh - 270px)))}}
+/* 대화창이 화면 높이를 넘지 않게 (작은 폰·가로 화면·긴 대사): 이름·넘김 줄은 그대로, 대사 칸과 선택지 칸만 줄어들고 안에서 밀어 봄 */
+#dlg.v2{display:flex;flex-direction:column;max-height:calc(100vh - 28px - env(safe-area-inset-bottom))}
+@supports (height:1dvh){#dlg.v2{max-height:calc(100dvh - 28px - env(safe-area-inset-bottom))}}
+#dlg.v2>*{flex:none}
+#dlg.v2 .dlgtext{flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#dlg.v2 .dlgopts{flex:0 1 auto;min-height:min(104px,30vh)}#dlg.v2 .dlgopts:empty{min-height:0;margin-top:0}
+#dlg.v2 .dlgopts .btn{flex:none;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;text-align:left;line-height:1.35;min-width:0;max-width:100%;box-sizing:border-box}#dlg.v2 .dlgopts .btn>span:last-child{min-width:0;flex:1 1 auto}   /* 버튼 글자는 원래 한 줄 고정(.btn nowrap)이라 긴 선택지가 잘렸음 → 대화창 선택지만 줄바꿈 */
 #dlg.v2 .dlgopts .btn{min-height:50px;font-size:16px;border-radius:12px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);display:flex;align-items:center;gap:10px;padding:8px 12px}
 #dlg.v2 .dlgopts .btn .num{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:14px;font-weight:bold}
 #dlg.v2 .dlgopts .btn:active,#dlg.v2 .dlgopts .btn:hover{border-color:var(--accent);background:rgba(255,216,77,.15);color:var(--text)}
@@ -3092,9 +3099,10 @@ let _dwolImg=null;const DWOL_IMG=()=>_dwolImg||(_dwolImg=makeDwol());
 
 /* ===== 대화창 ===== */
 let dlgOpen=false;
-function dlgPages(text){   // 긴 말을 넘겨 읽을 장으로 나눔 (문장 단위, 한 장에 약 55자)
-  const parts=String(text).split(/(?<=[.!?…~)])\s+|\n/).map(x=>x.trim()).filter(Boolean),out=[];let curp='';
-  for(const t of parts){if(curp&&(curp+' '+t).length>55){out.push(curp);curp=t}else curp=curp?curp+' '+t:t}
+function dlgPages(text,lim=55){   // 긴 말을 넘겨 읽을 장으로 나눔 (문장 단위, 한 장에 약 lim자: 대화창이 좁으면 짧게)
+  const split=t=>{if(t.length<=lim)return [t];const r=[];let c='';for(const w of t.split(' ')){if(c&&(c+' '+w).length>lim){r.push(c);c=w}else c=c?c+' '+w:w}if(c)r.push(c);return r};   // 한 문장이 너무 길면 띄어쓰기에서 나눔
+  const parts=String(text).split(/(?<=[.!?…~)])\s+|\n/).map(x=>x.trim()).filter(Boolean).flatMap(split),out=[];let curp='';
+  for(const t of parts){if(curp&&(curp+' '+t).length>lim){out.push(curp);curp=t}else curp=curp?curp+' '+t:t}
   if(curp)out.push(curp);return out.length?out:[''];
 }
 let dlgTyping=null;
@@ -3109,7 +3117,7 @@ function openDlg(name,portrait,text,options){
   const head=(P||ART)?el('div',{},el('div',{class:'dlgname',text:name})):el('div',{class:'dlghead'},iconEl(portrait,3),el('div',{class:'dlgname',text:name}));
   const tx=el('div',{class:'dlgtext'}),nx=el('div',{class:'dlgnext'}),opts=el('div',{class:'dlgopts'});
   box.append(head,tx,nx,opts);
-  const pages=dlgPages(text);let pi=0,full=false;
+  box.hidden=false;const cw=tx.clientWidth||0,pages=dlgPages(text,cw>0?Math.max(30,Math.min(55,Math.floor(cw/17)*4)):55);let pi=0,full=false;   // 대사 칸 너비로 한 장에 4줄쯤 들어가게
   const showOpts=()=>{opts.replaceChildren();options.forEach(([label,fn],n)=>{const b=el('button',{class:'btn',type:'button'},el('span',{class:'num',text:String(n+1)}),el('span',{text:label}));b.addEventListener('click',()=>fn());opts.append(b)});box._opts=options;opts.scrollTop=0;
     requestAnimationFrame(()=>{if(opts.scrollHeight>opts.clientHeight+4)nx.replaceChildren(el('span',{text:''}),el('span',{class:'arr',text:'선택지를 위아래로 밀어 더 볼 수 있어요 ▼'}))})};
   const render=()=>{
@@ -6248,10 +6256,14 @@ function upgradeCan(){
 }
 const SPLASH=[];
 function addSplash(i){const tx=PLOT_X0+i%PLOT_COLS,ty=PLOT_Y0+Math.floor(i/PLOT_COLS);for(let k=0;k<14;k++)SPLASH.push({x:tx*TILE+4+Math.random()*16,y:ty*TILE+2+Math.random()*6,vy:30+Math.random()*30,life:.5+Math.random()*.3})}
-function buyPlot(){
+function buyPlot(sure){
   if(state.plotsOwned>=PLOT_COUNT){toast('밭을 모두 늘렸어요!');return}
   const price=plotPrice(state.plotsOwned);
   if(state.gold<price){toast(`골드가 부족해요 (${won(price)}골드 필요)`);return}
+  if(!sure){   // 실수로 누르지 않게 한 번 더 묻기
+    let done=false;
+    openDlg('밭 늘리기',ICONS.plant,`${won(price)}골드를 내고 밭을 ${state.plotsOwned+1}칸으로 늘릴까요?\n(지금 ${won(Math.floor(state.gold))}골드 → ${won(Math.floor(state.gold-price))}골드)`,[
+      [`늘리기 (${won(price)}골드)`,()=>{if(done)return;done=true;closeDlg();buyPlot(true)}],['그만두기',()=>closeDlg()]]);return}
   state.gold-=price;state.plotsOwned++;save();refresh();toast(`밭이 ${state.plotsOwned}칸이 됐어요!`);
 }
 function onPlot(i){
