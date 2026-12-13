@@ -613,7 +613,7 @@ function load(){
     T(()=>{if(s.can&&Number.isFinite(s.can.level)){base.can.level=Math.max(1,Math.min(CAN_LEVELS.length,s.can.level));base.can.water=Math.max(0,Math.min(canCap(base.can.level),s.can.water|0))}});
     T(()=>{if(Array.isArray(s.plotLv)) for(let i=0;i<PLOT_COUNT;i++) base.plotLv[i]=Math.max(0,Math.min(FIELD_UP.length,s.plotLv[i]|0));
     else if((s.fieldLv|0)>0) base.plotLv[0]=Math.max(0,Math.min(FIELD_UP.length,s.fieldLv|0));});   // 예전 '모든 밭' 업그레이드는 첫 번째 밭 1칸으로 옮김
-    T(()=>{base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.furn&&typeof s.furn==='object')for(const k of ['stand','desk','pc','ward','cellar','fridge'])base.furn[k]=!!s.furn[k];base.deskPend=Math.max(0,Math.min(99,s.deskPend|0));if(s.snack&&Number.isFinite(s.snack.h)){const n=zeroSn();for(const m of MAYO)n[m.id]=Math.max(0,Math.min(SNACK_MAX,(s.snack.n||{})[m.id]|0));base.snack={h:s.snack.h|0,n}}});T(()=>{if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick]){base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};if(Number.isFinite(s.race.bet))base.race.bet=Math.max(RACE_BET_MIN,Math.min(RACE_BET_MAX,s.race.bet|0));if(Number.isFinite(s.race.x))base.race.x=s.race.x}});T(()=>{base.bait=Math.max(0,Math.min(9999,s.bait|0));});
+    T(()=>{base.rod=!!s.rod;base.rodLv=Math.max(1,Math.min(ROD_LV.length,s.rodLv|0||1));base.dexPaid=!!s.dexPaid;if(s.s2fix&&typeof s.s2fix==='object')base.s2fix={dex:s.s2fix.dex?1:0,att:s.s2fix.att?1:0};if(s.furn&&typeof s.furn==='object')for(const k of ['stand','desk','pc','ward','cellar','fridge'])base.furn[k]=!!s.furn[k];base.deskPend=Math.max(0,Math.min(99,s.deskPend|0));if(s.snack&&Number.isFinite(s.snack.h)){const n=zeroSn();for(const m of MAYO)n[m.id]=Math.max(0,Math.min(SNACK_MAX,(s.snack.n||{})[m.id]|0));base.snack={h:s.snack.h|0,n}}});T(()=>{if(s.race&&Number.isFinite(s.race.h)&&MAYO_BY[s.race.pick]){base.race={h:s.race.h|0,pick:s.race.pick,done:!!s.race.done,win:MAYO_BY[s.race.win]?s.race.win:undefined};if(Number.isFinite(s.race.bet))base.race.bet=Math.max(RACE_BET_MIN,Math.min(RACE_BET_MAX,s.race.bet|0));if(Number.isFinite(s.race.x))base.race.x=s.race.x}});T(()=>{base.bait=Math.max(0,Math.min(9999,s.bait|0));});
     T(()=>{if(s.fish&&typeof s.fish==='object')for(const k in s.fish)if(FISH_BY[k])base.fish[k]=Math.max(0,s.fish[k]|0);});
     T(()=>{if(s.fishDex&&typeof s.fishDex==='object')for(const k in s.fishDex)if(FISH_BY[k])base.fishDex[k]=1;});
     T(()=>{if(s.fbig&&typeof s.fbig==='object')for(const k in s.fbig){const v=+s.fbig[k];if(FISH_BY[k]&&Number.isFinite(v)&&v>0)base.fbig[k]=Math.min(1000,v)}});
@@ -3004,7 +3004,21 @@ function renderStore(){
 /* ===== 뜨개질: 한 번 누를 때마다 1골드, 하루 한도는 첫날 100골드에서 매일 +100 ===== */
 const KNIT_STEP=100;   // 시작한 날 100골드, 하루 지날 때마다 한도 +100
 function knitToday(){const d=dayIdx(now()),k=state.knit;if(k.day!==d){k.day=d;k.earned=0}return k}
-const knitMax=()=>KNIT_STEP*Math.max(1,dayIdx(now())-dayIdx(state.since||Date.now())+1);
+const S2FIX_AT=Date.UTC(2026,11,14,15,0,0);   // 12/15(화) 00:00 KST: 시즌2 출석·뜨개질 한 번 초기화
+function knitBase(){   // 뜨개질 한도를 세기 시작하는 날: 시즌 시작일 (계정 만든 날이 더 늦으면 그날)
+  const s=dayIdx(state.since||Date.now()),sid=seasonId();
+  if(sid===2972) return clockNow()>=S2FIX_AT?Math.max(s,dayIdx(S2FIX_AT)):s;
+  return Math.max(s,dayIdx(seasonStartAt(sid)));
+}
+const knitMax=()=>KNIT_STEP*Math.max(1,dayIdx(now())-knitBase()+1);
+function s2Fix(){   // 시즌2 시작 때 시즌1 화면에서 넘어온 사람에게 남은 도감·출석·뜨개질 기록 정리 (한 사람에 한 번씩)
+  if(!state.created||state.season!==2972) return false;
+  const f=state.s2fix||(state.s2fix={dex:0,att:0});let ch=false;
+  if(!f.dex){state.fishDex={};state.dexPaid=false;f.dex=1;ch=true}
+  if(!f.att&&clockNow()>=S2FIX_AT){state.attend={day:-1,count:0,streak:0};state.knit={day:-1,earned:0};f.att=1;ch=true}
+  if(ch){save();try{refresh()}catch(_){}}
+  return ch;
+}
 function openKnit(){
   menuOpen=true;resetJoy();keys.clear();$('knit').hidden=false;$('hud').style.visibility='hidden';drawKnit();
 }
@@ -7030,7 +7044,7 @@ function maintAnim(){
   requestAnimationFrame(loop);
 }
 function maintTick(){
-  s1Finalize();pushS1Final();
+  s1Finalize();pushS1Final();try{s2Fix()}catch(_){}
   const on=maintActive(),m=$('maint');if(!m) return;
   if(on&&m.hidden){m.hidden=false;try{closeDlg();closeShop&&closeShop()}catch(_){}clearTimeout(online.pushT);maintRankAt=0}
   else if(!on&&!m.hidden) m.hidden=true;
