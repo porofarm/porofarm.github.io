@@ -3926,7 +3926,7 @@ function newsText(k,n,v){const f=NEWS_TPL[k];if(!f) return '';return f(String(n|
 let newsBarT=0;
 function showNews(text){if(!text)return;chatLog('📢 시스템',text);const b=$('newsBar');b.hidden=true;void b.offsetWidth;b.textContent='📢 '+text;b.hidden=false;clearTimeout(newsBarT);newsBarT=setTimeout(()=>{b.hidden=true},6000)}
 function announce(k,v){
-  const name=(state.name.trim()||'농부').slice(0,12);
+  const name=myName();
   showNews(newsText(k,name,v));
   if(!online.user||!online.rt) return;
   const n=Math.random().toString(36).slice(2,10);newsSeen=n;
@@ -6574,7 +6574,7 @@ async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저�
     if(cmp!==online.lastJson){const at=Date.now();state.lastSync=at;try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(_){}
       await serverBackup(db,F,u);
       await F.setDoc(F.doc(db,'saves',u.uid),{json:JSON.stringify(state),savedAt:at,modAt:state.modAt||at,sess:online.sess});online.lastJson=cmp;online.myPushAt=at}
-    const name=(state.name.trim()||'농부').slice(0,12),gold=Math.floor(state.gold),key=JSON.stringify([state.season,name,gold,state.colors]);
+    const name=myName(),gold=Math.floor(state.gold),key=JSON.stringify([state.season,name,gold,state.colors]);
     const rankWait=180000-(Date.now()-(online.lastRankAt||0));   // 순위 기록은 3분에 한 번까지
     if(key!==online.lastRankKey&&rankWait>0){clearTimeout(online.rankT);online.rankT=setTimeout(()=>pushNow(),rankWait+500)}   // 1분 안에 또 바뀌면 1분 뒤에 꼭 한 번 더 올림 (순위가 옛 골드로 멈추지 않게)
     if(key!==online.lastRankKey&&rankWait<=0&&!seasonGap()&&state.season===seasonId()){online.lastRankAt=Date.now();await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name,gold,colors:state.colors,updatedAt:F.serverTimestamp()});online.lastRankKey=key}
@@ -6697,7 +6697,7 @@ async function pushS1Final(){   // 정산한 점수를 끝난 시즌 순위에 �
   const f=state.s1fin;if(!f||f.sent||s1Sending||seasonClock()>=seasonStartAt(f.sid+1)) return;
   if(online.status!=='ready'||!online.user||!online.api||!online.cloudChecked) return;
   s1Sending=true;
-  try{const {db,F}=online.api;await F.setDoc(F.doc(db,'seasons',String(f.sid),'players',online.user.uid),{name:(state.name.trim()||'농부').slice(0,12),gold:f.gold,colors:state.colors,updatedAt:F.serverTimestamp(),final:true});
+  try{const {db,F}=online.api;await F.setDoc(F.doc(db,'seasons',String(f.sid),'players',online.user.uid),{name:myName(),gold:f.gold,colors:state.colors,updatedAt:F.serverTimestamp(),final:true});
     f.sent=true;save();maintRankAt=0}catch(e){console.error(e)}
   s1Sending=false;
 }
@@ -6829,7 +6829,7 @@ function renderRank(){
       box.append(el('div',{class:'row'},el('span',{class:i<3?'acc':'',style:'width:28px;font-size:18px',text:`${i+1}`}),av,el('div',{class:'grow',text:`${String(p.name||'농부').slice(0,12)}${me?' (나)':''}`}),el('span',{class:'acc',text:`${won(Number(p.gold)||0)}`})));
     });
     if(!online.rankLoading&&online.ranks.length&&!online.ranks.some(p=>online.user&&p.uid===online.user.uid))
-      box.append(el('div',{class:'row',style:'margin-top:6px;border-top:2px dashed rgba(255,255,255,.2);padding-top:6px'},el('span',{style:'width:28px;font-size:14px',text:online.myRank?`${online.myRank}`:'-'}),el('div',{class:'grow',text:`${(state.name.trim()||'농부').slice(0,12)} (나)`}),el('span',{class:'acc',text:`${won(Math.floor(state.gold))}`})));
+      box.append(el('div',{class:'row',style:'margin-top:6px;border-top:2px dashed rgba(255,255,255,.2);padding-top:6px'},el('span',{style:'width:28px;font-size:14px',text:online.myRank?`${online.myRank}`:'-'}),el('div',{class:'grow',text:`${myName()} (나)`}),el('span',{class:'acc',text:`${won(Math.floor(state.gold))}`})));
     if(online.rankAt) box.append(el('div',{class:'small',style:'margin-top:6px',text:`${new Date(online.rankAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 기준 · 다른 사람 골드는 그 사람이 마지막으로 저장한 값이에요`}));
   }
   root.append(box);
@@ -6902,7 +6902,10 @@ const MP_ROOMS=new Set(['village','beach','track','shopIn','smithIn','arcadeIn',
 const mpRoom=()=>cur&&MP_ROOMS.has(cur.id)?cur.id:null;
 const myPres=()=>R('presence/'+mp.room+'/'+online.user.uid);
 const R=p=>online.rt.D.ref(online.rt.db,p);
-function myLook(){return {name:(state.name.trim()||'농부').slice(0,12),colors:state.colors,gear:wornFlags(),ti:ttlCode()}}
+/* 이름 정리: 안 보이는 글자(폭 없는 공백, 한글 채움 문자 등)를 빼고 공백을 하나로 → 같은 이름 검사가 속지 않게 */
+function cleanName(s){return String(s||'').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/g,'').replace(/\s+/g,' ').trim()}
+function myName(){return cleanName(state.name).slice(0,12)||'농부'}
+function myLook(){return {name:myName(),colors:state.colors,gear:wornFlags(),ti:ttlCode()}}
 function mpJoin(){
   const room=mpRoom();if(!rtReady()||!room) return;
   if(mp.joined&&mp.room===room) return;if(mp.joined) mpLeave();
@@ -8282,7 +8285,7 @@ async function bossLoad(force){   // 오늘 대미지 순위 + 합계 (15초에 
 async function bossPush(){   // 내 오늘 합계 대미지 올리기
   if(!bossOnline()||!state.boss.dmg)return false;
   try{const {db,F}=online.api,u=online.user;
-    await F.setDoc(F.doc(db,'seasons','boss'+state.boss.d,'players',u.uid),{name:(state.name.trim()||'농부').slice(0,12),gold:Math.floor(Math.max(state.boss.dmg,(BOSS.list.find(x=>x.uid===u.uid)||{}).dmg|0)),colors:state.colors,updatedAt:F.serverTimestamp()});return true}
+    await F.setDoc(F.doc(db,'seasons','boss'+state.boss.d,'players',u.uid),{name:myName(),gold:Math.floor(Math.max(state.boss.dmg,(BOSS.list.find(x=>x.uid===u.uid)||{}).dmg|0)),colors:state.colors,updatedAt:F.serverTimestamp()});return true}
   catch(e){console.error(e);BOSS.err='대미지 기록을 서버에 올리지 못했어요 (잠시 뒤 다시 올려요)';setTimeout(bossPush,20000);return false}
 }
 async function bossCheersLoad(force){   // 오늘 나를 응원해 준 사람들 (서로 다른 사람만 셈)
@@ -8629,7 +8632,7 @@ function bossRecord(g){   // 판이 끝나는 순간 한 번만 기록 (창을 �
   if(!g.dmg){save();return}
   g.pay=g.dmg*BOSS_PER_DMG;state.gold+=g.pay;   // 참가 보상: 대미지 1당 2골드 (판마다 한 번)
   b.dmg+=g.dmg;b.best=Math.max(b.best|0,g.dmg);save();try{refresh()}catch(_){}
-  if(online.user){const me=BOSS.list.find(x=>x.uid===online.user.uid);if(me)me.dmg=b.dmg;else BOSS.list.push({uid:online.user.uid,name:(state.name.trim()||'농부').slice(0,12),dmg:b.dmg});
+  if(online.user){const me=BOSS.list.find(x=>x.uid===online.user.uid);if(me)me.dmg=b.dmg;else BOSS.list.push({uid:online.user.uid,name:myName(),dmg:b.dmg});
     BOSS.total=Math.max(BOSS.total+g.dmg,BOSS.list.reduce((s,x)=>s+x.dmg,0));BOSS.list.sort((a,c)=>c.dmg-a.dmg)}
   if(bossOnline())g.pushing=bossPush().then(()=>bossLoad(true));
 }
@@ -8734,9 +8737,19 @@ function bossIntroUI(){
   btns.push(arcBtn('나가기',closeArcade));
   arcSet(bossInfoText(),btns);
 }
-function bossStart(practice){
+let bossChecking=false;
+async function bossStart(practice){
   bossToday();
-  if(!practice){if(bossClosed()){toast('23:58~00:00은 정산 시간이라 쉬어요. 00시에 다시 열려요');return}if(bossDead()){toast('오늘은 이미 쓰러졌어요');return}if(bossLeft()<=0){toast('오늘 도전을 다 했어요');return}state.boss.used++;if(!state.bossPend.includes(state.boss.d)){state.bossPend.push(state.boss.d);state.bossPend=state.bossPend.slice(-7)}save()}
+  if(!practice){
+    if(bossChecking)return;
+    const stop=()=>{if(bossClosed()){toast('23:58~00:00은 정산 시간이라 쉬어요. 00시에 다시 열려요');return true}if(bossDead()){toast('오늘은 이미 쓰러졌어요');return true}if(bossLeft()<=0){toast('오늘 도전을 다 했어요');return true}return false};
+    if(stop())return;
+    if(bossOnline()){   // 켜 둔 화면이면 그사이 보스가 쓰러졌을 수 있어서, 도전 횟수를 쓰기 전에 서버에서 체력을 새로 읽음
+      bossChecking=true;toast('보스 체력을 확인하는 중...');
+      try{await bossLoad(true)}catch(e){console.error(e)}finally{bossChecking=false}
+      if(arc.id!=='boss'||arc.phase==='play')return;
+      bossToday();if(stop()){if(arc.phase!=='end')bossIntroUI();return}}
+    state.boss.used++;if(!state.bossPend.includes(state.boss.d)){state.bossPend.push(state.boss.d);state.bossPend=state.bossPend.slice(-7)}save()}
   afxReset();arc.phase='play';const g=bossNew(false);g.practice=!!practice;if(practice)g.hpStart=BOSS_HP;arc.g=g;bossInitFx(g);
   arcSet('화면을 누른 채 좌우로 움직여요. 가운데 하얀 점에만 안 맞으면 돼요!',[arcBtn('그만하기 (지금까지 대미지는 기록돼요)',()=>{if(!g.over)bossFinish(g,'down')})]);
   bossLoop();
@@ -9019,8 +9032,8 @@ function buildMeName(){   // 한 번만 만듦 (입력 중에 화면이 새로 �
   edit.addEventListener('click',()=>{nm.value=state.name.trim();pane.hidden=false;edit.hidden=true;nm.focus()});
   no.addEventListener('click',close);
   nm.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click()}});
-  ok.addEventListener('click',async()=>{const v=nm.value.replace(/\s+/g,' ').trim();
-    if(!v){toast('이름을 입력해 주세요');return}if(v===state.name.trim()){toast('지금 이름과 같아요');return}
+  ok.addEventListener('click',async()=>{const v=cleanName(nm.value).slice(0,12);
+    if(!v){toast('이름을 입력해 주세요');return}if(v===cleanName(state.name)){toast('지금 이름과 같아요');return}
     if(state.gold<CHANGE_PRICE.name){toast(`골드가 부족해요 (${won(CHANGE_PRICE.name)}골드 필요)`);return}
     ok.disabled=true;ok.textContent='같은 이름이 있는지 확인 중...';
     let taken=false;try{taken=await nameTaken(v)}catch(e){console.error(e)}
@@ -9029,16 +9042,20 @@ function buildMeName(){   // 한 번만 만듦 (입력 중에 화면이 새로 �
     if(state.gold<CHANGE_PRICE.name){toast(`골드가 부족해요 (${won(CHANGE_PRICE.name)}골드 필요)`);return}
     state.gold-=CHANGE_PRICE.name;state.name=v;save();redrawCritters();refresh();close();renderMeInfo();
     try{if(mp.joined&&online.rt)online.rt.D.update(myPres(),myLook())}catch(_){}
+    try{if(online.user){online.lastRankAt=0;pushNow()}}catch(_){}   // 새 이름을 순위표에 바로 올림 (다른 사람이 같은 이름을 못 고르게)
     toast(`이름을 '${v}'(으)로 바꿨어요! -${won(CHANGE_PRICE.name)}골드`)});
   meTtlEl=el('div',{class:'mettl'});
   meNameEl=el('div',{},el('div',{class:'mename'},meNameTx,edit),pane,meTtlEl);
 }
-async function nameTaken(v){   // 같은 이름: 지금 같은 곳에 있는 사람 + 이번 시즌 순위표에 올라간 이름 (서버에 못 물어보면 막지 않음)
+async function nameTaken(v){   // 같은 이름: 지금 같은 곳에 있는 사람 + 이번 시즌·지난 시즌 순위표에 올라간 이름 (서버에 못 물어보면 막지 않음)
+  v=cleanName(v);if(!v||v==='농부')return false;   // '농부'는 이름을 안 정한 사람의 기본 이름이라 겹쳐도 됨
   const me=online&&online.user?online.user.uid:'';
-  try{for(const [uid,o] of Object.entries(mp.others||{}))if(uid!==me&&o&&String(o.name||'').trim()===v)return true}catch(_){}
+  try{for(const [uid,o] of Object.entries(mp.others||{}))if(uid!==me&&o&&cleanName(o.name)===v)return true}catch(_){}
   if(!online||online.status!=='ready'||!online.api||!online.api.F.where)return false;
-  const {db,F}=online.api,snap=await F.getDocs(F.query(F.collection(db,'seasons',String(seasonId()),'players'),F.where('name','==',v),F.limit(3)));
-  return snap.docs.some(d=>d.id!==me);
+  const {db,F}=online.api,sid=seasonId();
+  for(const s of [sid,sid-1]){try{const snap=await F.getDocs(F.query(F.collection(db,'seasons',String(s),'players'),F.where('name','==',v),F.limit(3)));
+    if(snap.docs.some(d=>d.id!==me))return true}catch(e){console.error(e)}}
+  return false;
 }
 function renderTtlDex(){
   if(!ttlDexEl)return;
@@ -9189,8 +9206,11 @@ if(!state.created){
     if(online.user){afterLogin();return}
     m.textContent='구글 로그인 창을 여는 중이에요...';googleLogin();
   });
-  $('startBtn').addEventListener('click',()=>{
-    if(!state.name.trim()) state.name='농부';
+  $('startBtn').addEventListener('click',async()=>{
+    const sb=$('startBtn');if(sb.disabled)return;
+    state.name=cleanName(state.name).slice(0,12)||'농부';save();
+    if(state.name!=='농부'&&online.status==='ready'){sb.disabled=true;let taken=false;try{taken=await nameTaken(state.name)}catch(e){console.error(e)}sb.disabled=false;
+      if(taken){$('introMsg').textContent=`'${state.name}'은(는) 다른 사람이 쓰고 있어요. 위에서 이름을 바꿔 주세요`;toast('같은 이름이 있어요. 다른 이름을 골라 주세요');return}}
     state.created=true;save();$('intro').hidden=true;refresh();
     if(online.user) pushOnline(true);
     if(loginNoticePending) showLoginNotice(' 화면을 누른 채 끌면 걸을 수 있고, 밭 앞에서 [행동]을 누르면 농사를 지어요!');
