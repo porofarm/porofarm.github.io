@@ -4754,6 +4754,7 @@ function renderNews(){
   const root=$('tab-news');if(!root)return;root.replaceChildren();
   const d=newsTodayDay(),out=newsOut();if(out&&state.newsSeen<d){state.newsSeen=d;save()}
   const day=out?d:d-1,date=new Date((day*6*4)*3600000+0).toISOString().slice(5,10).replace('-','월 ')+'일';
+  if(newsOpen&&(!out||newsOpen.day!==d))newsOpen=null;   // 12시 전엔 어제 기사도 안 보여 줌
   if(newsOpen){   // 기사 펼쳐 보기
     const o=newsOf(newsOpen.day).find(x=>x.id===newsOpen.id);const n=o&&newsLine(o,newsOpen.day);
     const back=el('button',{class:'btn',type:'button',text:'← 목록으로'});back.addEventListener('click',()=>{newsOpen=null;renderNews()});
@@ -4762,7 +4763,8 @@ function renderNews(){
       el('div',{style:'line-height:1.7;font-size:14px',text:n?n.body:''}),
       el('div',{class:'small',style:'margin-top:12px;opacity:.7;text-align:right',text:n?`— 포로일보 ${n.rep} 기자`:''}),
       el('div',{class:'btnrow'},back)));return}
-  const box=el('div',{class:'box'},el('h2',{text:`📰 ${out?'오늘':'어제'}의 농산물 뉴스`}),el('div',{class:'small',text:`${date} · 포로일보`+(out?'':' · 오늘 뉴스는 낮 12시에 나와요')}));
+  if(!out){root.append(el('div',{class:'box'},el('h2',{text:'📰 농산물 뉴스'}),el('div',{class:'small',style:'margin-top:6px',text:today()<MKT3_FROM?'시즌 2부터 매일 낮 12시에 농산물 뉴스가 나와요!':'오늘 뉴스는 낮 12시에 나와요'})));return}   // 00~12시: 전날 뉴스는 안 보여 줌
+  const box=el('div',{class:'box'},el('h2',{text:'📰 오늘의 농산물 뉴스'}),el('div',{class:'small',text:`${date} · 포로일보`}));
   if(today()<MKT3_FROM){box.append(el('div',{class:'small',style:'margin-top:6px',text:'시즌 2부터 매일 낮 12시에 농산물 뉴스가 나와요!'}));root.append(box);return}
   for(const o of newsOf(day)){const n=newsLine(o,day);
     const b=el('button',{type:'button',class:'row',style:'width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(255,255,255,.08);color:inherit;padding:10px 2px;cursor:pointer'},
