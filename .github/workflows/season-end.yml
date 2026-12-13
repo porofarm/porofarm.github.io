@@ -47,7 +47,7 @@ jobs:
         if: env.END_DAY == env.GOLIVE_DATE
         run: git show "$S1_SHA:index.html" > /tmp/season.html
       - name: (시즌2 공개 주) 23:59에 시즌2 게임 올리기
-        if: env.END_DAY == env.GOLIVE_DATE && github.event.inputs.mode != 'check'
+        if: false   # 시즌2 공개는 끝남. 늦게 도는 예약 실행이 새 수정을 덮어쓰지 않게 끔 (12/14 00:44에 한 번 되돌림)
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           wait=$(( (END_AT/1000) - $(date +%s) )); [ $wait -gt 0 ] && sleep $wait
