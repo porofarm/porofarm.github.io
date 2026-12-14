@@ -2,14 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#2b3445">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>포로수용소 농장 (시즌2 테스트)</title>
 <style>
 :root{--bg:#2b3445;--panel:#f6ecd2;--ink:#3a2a3f;--line:#3a2a3f}
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:manipulation}   /* 빠르게 두 번 눌러도 화면이 확대되지 않게 (따로 정한 곳은 그대로) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}input,textarea,select{font-size:16px}   /* 가로로 돌려도 글자가 커지지 않게 · 입력칸 눌러도 확대 안 되게 */
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-weight:700;-webkit-user-select:none;user-select:none}
 input{-webkit-user-select:text;user-select:text}
@@ -9524,6 +9525,15 @@ showTab('me');
 resize();
 window.addEventListener('resize',resize);window.addEventListener('resize',fitArcCv);
 window.addEventListener('orientationchange',()=>setTimeout(resize,200));
+/* 화면 확대 막기 (아이폰은 user-scalable=no를 무시함): 두 손가락 확대를 막고, 그래도 확대돼 있으면 앱으로 돌아오거나 화면을 돌리거나 입력을 마칠 때 원래 크기로 */
+(()=>{const stop=e=>{if(e.cancelable)e.preventDefault()};for(const t of ['gesturestart','gesturechange','gestureend'])document.addEventListener(t,stop,{passive:false});
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale!==undefined&&e.scale!==1))stop(e)},{passive:false});
+  const vp=document.querySelector('meta[name=viewport]'),vc=vp&&vp.content;
+  const unzoom=()=>{const v=window.visualViewport;if(v&&v.scale>1.01&&vp){vp.content=vc.replace('maximum-scale=1','maximum-scale=1.01');setTimeout(()=>{vp.content=vc},60)}if(window.scrollX||window.scrollY)window.scrollTo(0,0);if(document.scrollingElement)document.scrollingElement.scrollTop=0};
+  window.addEventListener('pageshow',()=>setTimeout(unzoom,100));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(unzoom,150)});
+  window.addEventListener('orientationchange',()=>setTimeout(unzoom,350));
+  document.addEventListener('focusout',e=>{if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))setTimeout(()=>{const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))unzoom()},120)});
+  if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>{clearTimeout(unzoom.t);unzoom.t=setTimeout(()=>{const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))unzoom()},400)})})();
 refresh();
 setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){last=performance.now();tick()}});
