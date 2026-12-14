@@ -570,7 +570,7 @@ function freshState(){
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
     crops:Object.fromEntries(CROPS.map(c=>[c.id,0])),
     can:{level:1,water:0},
-    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,fbig:{},fk:{d:0,s:0,id:''},boss:{d:0,used:0,dmg:0,best:0,given:[],got:0,pb:0},bossPend:[],bossKill:[],bossWon:[],bossBox:0,bossTi:{n:0,d:-1,on:1},bossNewsD:-1,ttl:{c:{},st:{},own:{},fans:[],wear:''},fkPend:[],fkWon:[],race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false,fridge:false},cos:{own:{},wear:{head:'',face:'',back:'',fx:''},col:{}},cfr:{},sfr:{},fridge:{},ffr:{},newsSeen:-1,deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0,flog:null,quest:null};
+    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,fbig:{},fk:{d:0,s:0,id:''},boss:{d:0,used:0,dmg:0,best:0,given:[],got:0,pb:0},bossPend:[],bossKill:[],bossWon:[],bossBox:0,bossTi:{n:0,d:-1,on:1},bossNewsD:-1,ttl:{c:{},st:{},own:{},fans:[],wear:''},fkPend:[],fkWon:[],race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false,fridge:false},cos:{own:{},wear:{head:'',face:'',back:'',fx:''},col:{}},cfr:{},sfr:{},fridge:{},ffr:{},gfr:{},gfridge:{},gffr:{},newsSeen:-1,deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0,flog:null,quest:null};
 }
 function load(){
   const base=freshState();
@@ -600,8 +600,9 @@ function load(){
     T(()=>{if(Number.isFinite(s.gold)) base.gold=s.gold;});
     T(()=>{if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;});
     T(()=>{Object.assign(base.colors,s.colors||{});});
-    T(()=>{const f=s.fridge;if(f&&typeof f==='object'){let kinds=0;for(const id in f){const n=Math.max(0,Math.min(FRIDGE_MAX,f[id]|0));if(CBY[id]&&n>0&&kinds<FRIDGE_KINDS){base.fridge[id]=n;kinds++}}}});   // 냉장고
-    T(()=>{for(const [k,dst] of [['cfr','t'],['sfr','t'],['ffr','age']]){const o=s[k];if(o&&typeof o==='object')for(const id in o){const v=o[id];if(CBY[id]&&v&&Number.isFinite(v.n)&&Number.isFinite(v[dst]))base[k][id]={n:Math.max(0,v.n|0),[dst]:+v[dst]}}}
+    T(()=>{const f=s.fridge;if(f&&typeof f==='object'){let kinds=0;for(const id in f){const n=Math.max(0,Math.min(FRIDGE_MAX,f[id]|0));if(CBY[id]&&n>0&&kinds<FRIDGE_KINDS){base.fridge[id]=n;kinds++}}}
+      let kinds=Object.keys(base.fridge).length;const g=s.gfridge;if(g&&typeof g==='object')for(const id in g){const n=Math.max(0,Math.min(FRIDGE_MAX,g[id]|0));if(CBY[id]&&n>0&&kinds<FRIDGE_KINDS){base.gfridge[id]=n;kinds++}}});   // 냉장고 (★ 훌륭한 작물은 따로 한 종류)
+    T(()=>{for(const [k,dst] of [['cfr','t'],['sfr','t'],['ffr','age'],['gfr','t'],['gffr','age']]){const o=s[k];if(o&&typeof o==='object')for(const id in o){const v=o[id];if(CBY[id]&&v&&Number.isFinite(v.n)&&Number.isFinite(v[dst]))base[k][id]={n:Math.max(0,v.n|0),[dst]:+v[dst]}}}
       if(Number.isFinite(s.newsSeen))base.newsSeen=s.newsSeen|0;});   // 신선도·뉴스 읽음
     T(()=>{const c=s.cos;if(c&&typeof c==='object'){for(const k in c.own||{})if(COS_BY[k]&&c.own[k])base.cos.own[k]=1;for(const [sl] of COS_SLOTS){const id=(c.wear||{})[sl];if(id&&COS_BY[id]&&COS_BY[id].slot===sl)base.cos.wear[sl]=id}
       for(const k in c.col||{})if(COS_BY[k]&&Array.isArray(c.col[k]))base.cos.col[k]=c.col[k].slice(0,2).map((v,i)=>HEXC.test(v||'')?v:COS_BY[k].cols[i]||COS_BY[k].cols[0])}});   // 꾸미기
@@ -663,7 +664,7 @@ function applyTestGear(){if(TEST_MODE&&state.furn)state.furn.ward=true;if(TEST_A
 applyTestGear();
 function save(){state.savedAt=Date.now();const ck=contentKey(state),changed=ck!==lastContent;if(changed){lastContent=ck;if(state.owner&&!(typeof online!=='undefined'&&online&&online.cloudChecked))pendingMod=true;else state.modAt=clockNow()}state.ver=APP_VER;try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
   if(typeof online!=='undefined'&&online){
-    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.gcrops,state.fert,state.ores,state.quest,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn,state.cos,state.cfr,state.sfr,state.fridge,state.ffr,state.newsSeen,state.mailGot.length,state.bossBox,state.bossTi,state.ttl]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
+    const sig=JSON.stringify([state.gold,state.seeds,state.crops,state.gcrops,state.fert,state.ores,state.quest,state.stones,state.storage,state.fish,state.bait,state.rod,state.rodLv,state.race,state.furn,state.cos,state.cfr,state.sfr,state.fridge,state.ffr,state.gfr,state.gfridge,state.gffr,state.newsSeen,state.mailGot.length,state.bossBox,state.bossTi,state.ttl]);   // 골드·가방·창고가 바뀌면 바로 서버 저장
     if(changed||sig!==online.lastSig){online.lastSig=sig;pushSoon()}else pushOnline(false);   // 내용이 바뀔 때마다 곧바로 서버 저장
   }}
 
@@ -6171,7 +6172,7 @@ function showTip(slot){
   else if(type==='crop'){const c=CBY[id];icon=CROP_ART[id];name=c.name;kind='수확물';desc=CROP_DESC[id];
     rows=[row('보유량',`${state.crops[id]}개`),row('신선도',`${Math.round(freshMul(id)*100)}% (하루마다 -10%, 냉장고에선 멈춤)`,'sub'),row('판매 가격','상점에서 확인','sub')];}
   else if(type==='good'){const c=CBY[id];icon=CROP_ART[id];name=`★ 훌륭한 ${c.name}`;kind='수확물 · 훌륭함';desc=`비료를 준 밭에서 가끔 나오는 아주 잘 자란 ${c.name}예요. 상점이나 판매대에서 보통보다 ${GOOD_MUL}배 비싸게 팔 수 있어요.`;
-    rows=[row('보유량',`${state.gcrops[id]|0}개`),row('판매 가격',`${won(goodPrice(c))}골드`,'acc')];}
+    rows=[row('보유량',`${state.gcrops[id]|0}개`),row('신선도',`${Math.round(gfreshMul(id)*100)}% (하루마다 -10%, 냉장고에선 멈춤)`,'sub'),row('판매 가격',`${won(goodPrice(c))}골드`,'acc')];}
   else if(type==='ore'){const O=ORE[id];icon=oreIcon(id);name=O.n;kind='광석';desc='광산에서 캔 광석이에요. 티룰공의 가게(또는 내 판매대)에서 팔 수 있어요.';
     rows=[row('보유량',`${state.ores[id]|0}개`),row('판매 가격',`${won(O.v)}골드`,'acc')];}
   else if(type==='mat'&&id==='fert'){icon=FERT_IC;name='비료';kind='재료';desc=`심어 둔 밭 앞에서 [행동]을 누르면 뿌릴 수 있어요 (밭 한 칸에 한 번). 수확할 때 ${Math.round(FERT_CHANCE*100)}% 확률로 ★훌륭한 작물이 나와요. 오래 자라는 비싼 작물에 쓰면 좋아요.`;
@@ -6301,11 +6302,11 @@ function onPlot(i){
 const canFert=p=>p&&!p.fert&&(state.fert|0)>0&&(p.at===null||growOf(p)-(now()-p.at)/1000>0);
 function fertPlot(i){const p=state.plots[i];if(!canFert(p))return;state.fert--;p.fert=1;save();refresh();addSplash(i);
   toast(`${CBY[p.crop].name}에 비료를 뿌렸어요! 수확할 때 ${Math.round(FERT_CHANCE*100)}% 확률로 훌륭한 작물 (남은 비료 ${state.fert})`)}
-const goodPrice=c=>Math.round(sellPrice(c)*GOOD_MUL);
+const goodPrice=c=>Math.round(cropVal(c,gfreshMul(c.id))*GOOD_MUL);   // ★ 훌륭한 작물: 자기 신선도 × 1.5배
 function sellGood(id,n){
   n=Math.min(n,state.gcrops[id]|0);if(n<=0)return;
   const gain=n*goodPrice(CBY[id]);
-  state.gcrops[id]-=n;if(!state.gcrops[id])delete state.gcrops[id];state.gold+=gain;save();refresh();toast(`★ 훌륭한 ${CBY[id].name} ${n}개 판매: +${won(gain)}골드`);
+  state.gcrops[id]-=n;if(!state.gcrops[id]){delete state.gcrops[id];delete state.gfr[id]}state.gold+=gain;save();refresh();toast(`★ 훌륭한 ${CBY[id].name} ${n}개 판매: +${won(gain)}골드`);
 }
 
 /* ===== 상점 ===== */
@@ -6339,7 +6340,7 @@ function renderShop(){
     ba.addEventListener('click',()=>sellCrop(c.id,have));
     row.append(b1,ba);sell.append(row);
     const gh=state.gcrops[c.id]|0;if(gh>0){const gp=goodPrice(c),r2=el('div',{class:'row'});
-      r2.append(el('div',{class:'grow'},el('div',{text:`★ 훌륭한 ${c.name} (보유 ${gh})`,style:'color:#ffd84d'}),el('div',{class:'small',text:`지금 ${won(gp)}골드 (보통의 ${GOOD_MUL}배)`})));
+      r2.append(el('div',{class:'grow'},el('div',{text:`★ 훌륭한 ${c.name} (보유 ${gh})`,style:'color:#ffd84d'}),el('div',{class:'small',text:`지금 ${won(gp)}골드 (보통의 ${GOOD_MUL}배)${gfreshMul(c.id)<1?` · 신선도 ${Math.round(gfreshMul(c.id)*100)}%`:''}`})));
       const g1=el('button',{class:'btn',type:'button',text:'1개 팔기'});g1.addEventListener('click',()=>sellGood(c.id,1));
       const ga=el('button',{class:'btn',type:'button',text:`모두 팔기 (${won(gh*gp)})`});ga.addEventListener('click',()=>sellGood(c.id,gh));
       r2.append(g1,ga);sell.append(r2)}
@@ -6439,47 +6440,53 @@ function freshSync(id){
 }
 function storeFreshSync(id){const cur=(state.storage.crops[id]|0),f=state.sfr[id]||(state.sfr[id]={n:0,t:now()});if(cur>f.n)f.t=f.n>0?(f.t*f.n+now()*(cur-f.n))/cur:now();f.n=cur;return f}
 function fridgeFreshSync(id){const cur=(state.fridge[id]|0),f=state.ffr[id]||(state.ffr[id]={n:0,age:0});if(cur>f.n)f.age=f.n>0?f.age*f.n/cur:0;f.n=cur;if(!cur)delete state.ffr[id];return f}
-const fridgeKinds=()=>Object.keys(state.fridge).filter(k=>(state.fridge[k]|0)>0);
-function fridgeMove(id,toFridge,n){   // 가방 ↔ 냉장고 (작물만, 3종류 × 10개)
+function gfreshSync(id){const cur=state.gcrops[id]|0,f=state.gfr[id]||(state.gfr[id]={n:0,t:now()});if(cur>f.n)f.t=f.n>0?(f.t*f.n+now()*(cur-f.n))/cur:now();f.n=cur;if(!cur)delete state.gfr[id];return f}   // ★ 훌륭한 작물 (가방)
+function gfridgeFreshSync(id){const cur=(state.gfridge[id]|0),f=state.gffr[id]||(state.gffr[id]={n:0,age:0});if(cur>f.n)f.age=f.n>0?f.age*f.n/cur:0;f.n=cur;if(!cur)delete state.gffr[id];return f}   // ★ 훌륭한 작물 (냉장고)
+const fridgeKinds=()=>[...Object.keys(state.fridge).filter(k=>(state.fridge[k]|0)>0),...Object.keys(state.gfridge||{}).filter(k=>(state.gfridge[k]|0)>0).map(k=>'g:'+k)];   // ★ 훌륭한 작물은 보통 작물과 다른 한 종류
+function fridgeMove(id,toFridge,n,g){   // 가방 ↔ 냉장고 (작물만, 3종류 × 10개)
   const c=CBY[id];if(!c)return;
+  const BAG=g?state.gcrops:state.crops,FR=g?state.gfridge:state.fridge,FF=g?state.gffr:state.ffr,BF=g?state.gfr:state.cfr,bs=g?gfreshSync:freshSync,fs=g?gfridgeFreshSync:fridgeFreshSync,nm=(g?'★ 훌륭한 ':'')+c.name;
   if(toFridge){
-    const have=state.crops[id]|0,inF=state.fridge[id]|0;
+    const have=BAG[id]|0,inF=FR[id]|0;
     if(!inF&&fridgeKinds().length>=FRIDGE_KINDS){toast(`냉장고에는 ${FRIDGE_KINDS}종류까지만 넣을 수 있어요`);return}
-    n=Math.min(n,have,FRIDGE_MAX-inF);if(n<=0){if(inF>=FRIDGE_MAX)toast(`${c.name}은(는) 냉장고에 ${FRIDGE_MAX}개까지만 들어가요`);return}
-    const b=freshSync(id),f=fridgeFreshSync(id),age=Math.max(0,now()-b.t);
-    f.age=(f.age*f.n+age*n)/(f.n+n);f.n+=n;b.n-=n;state.crops[id]=have-n;state.fridge[id]=inF+n;
-    state.ffr[id]=f;
+    n=Math.min(n,have,FRIDGE_MAX-inF);if(n<=0){if(inF>=FRIDGE_MAX)toast(`${nm}은(는) 냉장고에 ${FRIDGE_MAX}개까지만 들어가요`);return}
+    const b=bs(id),f=fs(id),age=Math.max(0,now()-b.t);
+    f.age=(f.age*f.n+age*n)/(f.n+n);f.n+=n;b.n-=n;BAG[id]=have-n;FR[id]=inF+n;
+    FF[id]=f;if(g&&!BAG[id]){delete BAG[id];delete BF[id]}
   }else{
-    const inF=state.fridge[id]|0;n=Math.min(n,inF);if(n<=0)return;
-    if(!needRoom('crop:'+id))return;
-    const b=freshSync(id),f=fridgeFreshSync(id),t=now()-f.age;
-    b.t=b.n>0?(b.t*b.n+t*n)/(b.n+n):t;b.n+=n;f.n-=n;state.crops[id]=(state.crops[id]|0)+n;
-    if(inF-n>0)state.fridge[id]=inF-n;else{delete state.fridge[id];delete state.ffr[id]}
+    const inF=FR[id]|0;n=Math.min(n,inF);if(n<=0)return;
+    if(!needRoom((g?'good:':'crop:')+id))return;
+    const b=bs(id),f=fs(id),t=now()-f.age;
+    b.t=b.n>0?(b.t*b.n+t*n)/(b.n+n):t;b.n+=n;f.n-=n;BAG[id]=(BAG[id]|0)+n;BF[id]=b;
+    if(inF-n>0)FR[id]=inF-n;else{delete FR[id];delete FF[id]}
   }
   save();refresh();renderFridge();
 }
-const fridgeMul=id=>{const f=fridgeFreshSync(id);return Math.max(FRESH_MIN,1-FRESH_STEP*Math.floor(f.age/FRESH_DAY))};
+const fridgeMul=(id,g)=>{const f=(g?gfridgeFreshSync:fridgeFreshSync)(id);return Math.max(FRESH_MIN,1-FRESH_STEP*Math.floor(f.age/FRESH_DAY))};
 function renderFridge(){
   const root=$('tab-fridge');if(!root)return;root.replaceChildren();
   const kinds=fridgeKinds();
   const fb=el('div',{class:'box'},el('h2',{text:'🧊 냉장고'}),el('div',{class:'small',text:`넣어 둔 작물은 신선도가 떨어지지 않아요. ${FRIDGE_KINDS}종류까지, 종류마다 ${FRIDGE_MAX}개까지 (${kinds.length}/${FRIDGE_KINDS}칸 사용 중)`}));
   if(!kinds.length)fb.append(el('div',{class:'small',style:'margin-top:6px',text:'비어 있어요. 아래 가방에서 작물을 넣어 보세요.'}));
-  for(const id of kinds){const c=CBY[id],n=state.fridge[id];
+  for(const k of kinds){const g=k.startsWith('g:'),id=g?k.slice(2):k,c=CBY[id],n=(g?state.gfridge:state.fridge)[id];
     const b1=el('button',{class:'btn',type:'button',text:'1개 꺼내기'}),ba=el('button',{class:'btn',type:'button',text:'전부 꺼내기'});
-    b1.addEventListener('click',()=>fridgeMove(id,false,1));ba.addEventListener('click',()=>fridgeMove(id,false,n));
-    fb.append(el('div',{class:'row'},iconEl(CROP_ART[id],2),el('div',{class:'grow'},el('div',{text:`${c.name} ${n}/${FRIDGE_MAX}`}),el('div',{class:'small',text:`신선도 ${Math.round(fridgeMul(id)*100)}% (멈춤)`})),el('div',{class:'btnrow',style:'margin:0'},b1,ba)))}
+    b1.addEventListener('click',()=>fridgeMove(id,false,1,g));ba.addEventListener('click',()=>fridgeMove(id,false,n,g));
+    fb.append(el('div',{class:'row'},iconEl(CROP_ART[id],2),el('div',{class:'grow'},el('div',{text:`${g?'★ 훌륭한 ':''}${c.name} ${n}/${FRIDGE_MAX}`,style:g?'color:#ffd84d':''}),el('div',{class:'small',text:`신선도 ${Math.round(fridgeMul(id,g)*100)}% (멈춤)`})),el('div',{class:'btnrow',style:'margin:0'},b1,ba)))}
   root.append(fb);
   const bb=el('div',{class:'box'},el('h2',{text:'가방의 작물'}));let any=false;
-  for(const c of CROPS){const n=state.crops[c.id]|0;if(n<=0)continue;any=true;const inF=state.fridge[c.id]|0,full=(!inF&&kinds.length>=FRIDGE_KINDS)||inF>=FRIDGE_MAX;
+  for(const c of CROPS)for(const g of [false,true]){const n=(g?state.gcrops:state.crops)[c.id]|0;if(n<=0)continue;any=true;const inF=(g?state.gfridge:state.fridge)[c.id]|0,full=(!inF&&kinds.length>=FRIDGE_KINDS)||inF>=FRIDGE_MAX;
     const b1=el('button',{class:'btn',type:'button',text:'1개 넣기'}),bm=el('button',{class:'btn on',type:'button',text:`${Math.min(n,FRIDGE_MAX-inF)}개 넣기`});b1.disabled=bm.disabled=full;
-    b1.addEventListener('click',()=>fridgeMove(c.id,true,1));bm.addEventListener('click',()=>fridgeMove(c.id,true,FRIDGE_MAX));
-    bb.append(el('div',{class:'row'},iconEl(CROP_ART[c.id],2),el('div',{class:'grow'},el('div',{text:`${c.name} ${n}개`}),el('div',{class:'small',text:`신선도 ${Math.round(freshMul(c.id)*100)}%`})),el('div',{class:'btnrow',style:'margin:0'},b1,bm)))}
+    b1.addEventListener('click',()=>fridgeMove(c.id,true,1,g));bm.addEventListener('click',()=>fridgeMove(c.id,true,FRIDGE_MAX,g));
+    bb.append(el('div',{class:'row'},iconEl(CROP_ART[c.id],2),el('div',{class:'grow'},el('div',{text:`${g?'★ 훌륭한 ':''}${c.name} ${n}개`,style:g?'color:#ffd84d':''}),el('div',{class:'small',text:`신선도 ${Math.round((g?gfreshMul:freshMul)(c.id)*100)}%`})),el('div',{class:'btnrow',style:'margin:0'},b1,bm)))}
   if(!any)bb.append(el('div',{class:'small',text:'가방에 작물이 없어요.'}));
   root.append(bb);
 }
 const freshDays=id=>{const f=freshSync(id);return f.n>0?Math.max(0,Math.floor((now()-f.t)/FRESH_DAY)):0};
 const freshMul=id=>Math.max(FRESH_MIN,1-FRESH_STEP*freshDays(id));
-const sellPrice=c=>Math.round(priceAt(c,today())*(1+gearVal('gloves'))*freshMul(c.id));
+const gfreshMul=id=>{const f=gfreshSync(id);return f.n>0?Math.max(FRESH_MIN,1-FRESH_STEP*Math.max(0,Math.floor((now()-f.t)/FRESH_DAY))):1};   // ★ 훌륭한 작물의 신선도 (보통 작물과 따로)
+const storeMul=id=>{const f=storeFreshSync(id);return f.n>0?Math.max(FRESH_MIN,1-FRESH_STEP*Math.max(0,Math.floor((now()-f.t)/FRESH_DAY))):1};
+const cropVal=(c,mul)=>Math.round(priceAt(c,today())*(1+gearVal('gloves'))*mul);   // 시세 × 장갑 × 신선도
+const sellPrice=c=>cropVal(c,freshMul(c.id));
 const growOf=p=>Number.isFinite(p.dur)?p.dur:CBY[p.crop].grow;
 function sellCrop(id,n){
   n=Math.min(n,state.crops[id]);if(n<=0)return;
@@ -6975,7 +6982,9 @@ function s1Finalize(){
   for(const k in state.gcrops||{}){const n=state.gcrops[k]|0;if(n>0&&CBY[k])items+=n*goodPrice(CBY[k])}state.gcrops={};
   for(const k in state.fish){const n=state.fish[k]|0;if(n>0&&FISH_BY[k])items+=n*fishPrice(FISH_BY[k]);state.fish[k]=0}
   for(const k in state.ores||{}){const n=state.ores[k]|0;if(n>0&&ORE[k])items+=n*ORE[k].v}state.ores={};
-  const sc=state.storage&&state.storage.crops;if(sc)for(const k in sc){const n=sc[k]|0;if(n>0&&CBY[k])items+=n*sellPrice(CBY[k]);sc[k]=0}   // 창고에 넣어 둔 작물도 정산
+  const sc=state.storage&&state.storage.crops;if(sc)for(const k in sc){const n=sc[k]|0;if(n>0&&CBY[k])items+=n*cropVal(CBY[k],storeMul(k));sc[k]=0}   // 창고에 넣어 둔 작물도 정산 (창고 신선도로)
+  for(const k in state.fridge||{}){const n=state.fridge[k]|0;if(n>0&&CBY[k])items+=n*cropVal(CBY[k],fridgeMul(k))}state.fridge={};   // 냉장고 작물도 정산
+  for(const k in state.gfridge||{}){const n=state.gfridge[k]|0;if(n>0&&CBY[k])items+=n*Math.round(cropVal(CBY[k],fridgeMul(k,true))*GOOD_MUL)}state.gfridge={};
   }finally{state.timeShift=ts0}
   items=Math.floor(items);state.gold+=items;state.s1fin={sid,gold:Math.floor(state.gold),items,sent:false};
   save();refresh();return true;
