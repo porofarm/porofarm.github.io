@@ -6506,7 +6506,7 @@ function renderMarket(){
   const box=el('div',{class:'box'},el('h2',{text:'오늘의 농작물 시세'}),el('div',{class:'small',style:'margin-bottom:6px',text:'한국시간 00·04·08·12·16·20시, 4시간마다 가격이 바뀌어요. 한 번에 바뀌는 최대 폭은 작물마다 달라요.'}));
   const charts=[];
   for(const c of CROPS){
-    const p=priceAt(c,d),diff=(factorAt(c,d)/factorAt(c,d-1)-1)*100,up=diff>=0;
+    const p=priceAt(c,d),pp=priceAt(c,d-1),diff=(p/pp-1)*100,up=diff>=0;   // 화면에 보이는 직전 가격 → 지금 가격으로 등락 계산
     const vals=[];for(let k=6;k>=0;k--) vals.push(priceAt(c,d-k));
     const info=`한 번에 최대 ±${Math.round(c.vol*100)}%`;
     const cvs=el('canvas',{class:'mkchart'});
