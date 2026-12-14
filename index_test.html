@@ -8398,8 +8398,7 @@ function mineEnd(g){
   state.stones=(state.stones|0)+st;save();refresh();
   mineDraw(g,performance.now(),true);
   if(g.got.dia) try{announce('mine',`다이아 ${g.got.dia}개`)}catch(_){}
-  const left=mineLeft();
-  arcSet('',left>0?[arcBtn('한 번 더',mineStart,'btn on'),arcBtn('그만하기',closeArcade)]:[arcBtn('나가기',closeArcade)]);
+  arcSet('',[arcBtn('나가기',closeArcade)]);   // 결과창은 항상 [나가기]만 (다시 하려면 광산 입구에서)
   {const tb=el('div',{class:'mres'}),row=(ic,name,cnt,val,cls)=>el('div',{class:'mrow'+(cls?' '+cls:'')},ic||el('span',{class:'mic'}),el('span',{class:'grow',text:name}),el('span',{class:'mcnt',text:cnt}),el('span',{class:'mval',text:val}));
     tb.append(el('div',{class:'mhead',text:`⛏️ 광산 결과 · ${g.broken}개 부숨 · ${g.stage+1}단계까지`}));
     const ks=Object.keys(ORE).filter(k=>g.got[k]|0);
