@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><title>btn test</title>
+<style>body{margin:0;font:13px monospace;background:#ddd}#rep{white-space:pre-wrap;padding:6px;margin:0}iframe{border:0;display:block;background:#fff}</style></head><body>
+<pre id="rep">running...</pre><div id="host"></div>
+<script>
+const Q=new URLSearchParams(location.search);
+const SIZES=(Q.get('sizes')||'360x640,390x844,412x915,768x1024,844x390,1280x720').split(',').map(s=>s.split('x').map(Number));
+const SC={
+ dlg:t=>t.talkTirul(), dlgMom:t=>t.talkMom(), dlgSun:t=>t.talkSunday(), dlgRam:t=>t.talkRam(),
+ fish:t=>t.openArcade('fish'), slot:t=>t.openArcade('slot'), mine:t=>t.openArcade('mine'), boss:t=>t.openArcade('boss'), race:t=>t.openArcade('race'), shell:t=>t.openArcade('shell'), catch:t=>t.openArcade('catch'), memory:t=>t.openArcade('memory'),
+ knit:t=>t.openKnit(), smith:t=>t.openBuilding('smith'), bossSign:t=>t.bossOpenSign(), duel:t=>t.openDuelUI(), picker:t=>t.openPicker(0)
+};
+const CLOSE=t=>{for(const f of ['closeDlg','closeArcade','closeKnit','closeShop','closeDuelUI'])try{t[f]()}catch(e){}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function measure(w){const d=w.document,a=d.getElementById('actBtn').getBoundingClientRect();
+ const vis=e=>{const s=w.getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||+s.opacity===0)return false;for(let p=e;p;p=p.parentElement){if(p.hidden)return false;const ps=w.getComputedStyle(p);if(ps.display==='none'||ps.visibility==='hidden')return false}return true};
+ const hits=[];for(const e of d.querySelectorAll('button,.btn,[role=button]')){if(e.id==='actBtn'||e.closest('#actBtn'))continue;const r=e.getBoundingClientRect();if(!r.width||!r.height||!vis(e))continue;
+  if(r.right>a.left&&r.left<a.right&&r.bottom>a.top&&r.top<a.bottom)hits.push(`${e.id||''}"${e.textContent.trim().slice(0,12)}"[${r.left|0},${r.top|0},${r.right|0},${r.bottom|0}]`)}
+ const pts=[[a.left+a.width/2,a.top+a.height/2],[a.left+6,a.top+6],[a.right-6,a.bottom-6]];
+ const tops=pts.map(([x,y])=>{const e=d.elementFromPoint(x,y);return e?(e.closest('#actBtn')?'ACT':(e.id||e.className||e.tagName).toString().slice(0,20)):'-'});
+ return `act[${a.left|0},${a.top|0},${a.right|0},${a.bottom|0}] top:${tops.join('/')} hits:${hits.join(' ')||'-'}`}
+async function boot(w,h){const host=document.getElementById('host');host.replaceChildren();const f=document.createElement('iframe');f.width=w;f.height=h;f.style.width=w+'px';f.style.height=h+'px';f.src='game.html';host.append(f);
+ await new Promise(r=>f.onload=r);await sleep(1200);const cw=f.contentWindow,d=cw.document;
+ for(const id of ['introNew','startBtn']){const b=d.getElementById(id);if(b&&b.offsetParent){b.click();await sleep(700)}}
+ await sleep(500);return cw}
+(async()=>{const rep=document.getElementById('rep');const out=[];
+ const only=Q.get('s');const list=only?[only]:Object.keys(SC);
+ for(const [w,h] of SIZES){let cw;try{cw=await boot(w,h)}catch(e){out.push(`${w}x${h} boot fail ${e}`);continue}
+  out.push(`== ${w}x${h} base ${measure(cw)}`);rep.textContent=out.join('\n');
+  for(const k of list){try{CLOSE(cw.__t);await sleep(150);SC[k](cw.__t);await sleep(+(Q.get('wait')||2600));out.push(`${k}: ${measure(cw)}`)}catch(e){out.push(`${k}: ERR ${String(e).slice(0,80)}`)}rep.textContent=out.join('\n');
+   if(only)break}
+  if(only)break}
+ rep.textContent=out.join('\n')+'\nDONE';})();
+</script></body></html>
