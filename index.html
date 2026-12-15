@@ -6237,7 +6237,7 @@ function upgradeField(){
   if(!Array.isArray(state.plotLv)) state.plotLv=Array(PLOT_COUNT).fill(0);
   state.gold-=nx.price;state.plotLv[i]=lv+1;
   const p=state.plots[i];if(nx.fert&&p&&!p.fert){p.fert=1;addSplash(i)}   // 이미 심어 둔 작물에도 바로 비료
-  save();refresh();
+  save();refresh();pushOnline(true);   // 골드를 쓴 업그레이드는 기다리지 않고 바로 서버에 저장
   toast(`이 밭이 Lv${lv+2}이 됐어요! 자라는 시간 ${Math.round(fieldCut(i)*100)}% 단축 + 자동 물주기${nx.fert?' + 비료 자동 뿌리기':''}`);
   if(pickerOpen) openPicker(i);
 }
@@ -6279,7 +6279,7 @@ function buyPlot(sure){
     let done=false;
     openDlg('밭 늘리기',ICONS.plant,`${won(price)}골드를 내고 밭을 ${state.plotsOwned+1}칸으로 늘릴까요?\n(지금 ${won(Math.floor(state.gold))}골드 → ${won(Math.floor(state.gold-price))}골드)`,[
       [`늘리기 (${won(price)}골드)`,()=>{if(done)return;done=true;closeDlg();buyPlot(true)}],['그만두기',()=>closeDlg()]]);return}
-  state.gold-=price;state.plotsOwned++;save();refresh();toast(`밭이 ${state.plotsOwned}칸이 됐어요!`);
+  state.gold-=price;state.plotsOwned++;save();refresh();pushOnline(true);toast(`밭이 ${state.plotsOwned}칸이 됐어요!`);
 }
 function onPlot(i){
   const p=state.plots[i];
@@ -6653,7 +6653,7 @@ function claimActive(){
   if(activeOff){try{activeOff()}catch(_){}}activeUid=uid;
   activeOff=D.onValue(R('active/'+uid),snap=>{
     const v=snap.val();if(!online.user||online.user.uid!==uid) return;
-    if(v&&v!==online.sess){if(!online.inactive){online.inactive=true;clearTimeout(online.pushT);$('otherDev').hidden=false;try{closeDlg();closeShop&&closeShop()}catch(_){}}}
+    if(v&&v!==online.sess){if(!online.inactive){try{if(online.cloudChecked&&state.created&&JSON.stringify({...state,lastSync:0})!==online.lastJson)pushNow()}catch(e){console.error(e)}   /* 다른 기기로 넘어가기 직전, 아직 서버에 못 보낸 기록(최대 20초 대기 중이던 것)을 먼저 보냄 */online.inactive=true;clearTimeout(online.pushT);$('otherDev').hidden=false;try{closeDlg();closeShop&&closeShop()}catch(_){}}}
   });
 }
 async function takeOverHere(){
