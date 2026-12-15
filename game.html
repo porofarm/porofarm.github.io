@@ -50,6 +50,7 @@ h2{margin:0 0 8px;font-size:18px}
 #prompt[hidden]{display:none}
 #actBtn{position:absolute;right:24px;bottom:calc(40px + env(safe-area-inset-bottom));width:78px;height:78px;background:rgba(255,226,168,.72);transition:opacity .15s}
 #actBtn.idle{opacity:.7}
+body.ovOpen #actBtn,body.ovOpen #prompt{visibility:hidden;pointer-events:none}   /* 대화창·미니게임·상점 등 창이 열리면 행동 버튼·안내 문구 숨김 (창의 나가기 버튼과 겹쳐 보이지 않게) */
 #joyBase,#joyKnob{position:fixed;border-radius:50%;pointer-events:none;display:none;z-index:6}
 #joyBase{width:96px;height:96px;border:3px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12)}
 #joyKnob{width:44px;height:44px;background:rgba(255,255,255,.55);border:3px solid rgba(255,255,255,.8)}
@@ -9473,6 +9474,9 @@ function setActIcon(kind){
   const b=$('actBtn');b.replaceChildren(iconEl(ICONS[kind],kind==='sign'?2:4));b.classList.toggle('idle',kind==='none');
 }
 setActIcon('none');
+{const OV=['dlg','arc','duel','knit','shopWin','menu','picker','intro'].map(id=>$(id)).filter(Boolean);   // 이 창들 중 하나라도 열려 있으면 오른쪽 아래 행동 버튼을 숨김
+ const syncOv=()=>document.body.classList.toggle('ovOpen',OV.some(e=>!e.hidden));
+ const mo=new MutationObserver(syncOv);OV.forEach(e=>mo.observe(e,{attributes:true,attributeFilter:['hidden']}));syncOv()}
 
 /* ===== 시작 ===== */
 const tabs=$('tabs');

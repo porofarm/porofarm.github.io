@@ -17,7 +17,7 @@ function measure(w){const d=w.document,a=d.getElementById('actBtn').getBoundingC
   if(r.right>a.left&&r.left<a.right&&r.bottom>a.top&&r.top<a.bottom)hits.push(`${e.id||''}"${e.textContent.trim().slice(0,12)}"[${r.left|0},${r.top|0},${r.right|0},${r.bottom|0}]`)}
  const pts=[[a.left+a.width/2,a.top+a.height/2],[a.left+6,a.top+6],[a.right-6,a.bottom-6]];
  const tops=pts.map(([x,y])=>{const e=d.elementFromPoint(x,y);return e?(e.closest('#actBtn')?'ACT':(e.id||e.className||e.tagName).toString().slice(0,20)):'-'});
- return `act[${a.left|0},${a.top|0},${a.right|0},${a.bottom|0}] top:${tops.join('/')} hits:${hits.join(' ')||'-'}`}
+ return `vis:${w.getComputedStyle(d.getElementById("actBtn")).visibility} act[${a.left|0},${a.top|0},${a.right|0},${a.bottom|0}] top:${tops.join('/')} hits:${hits.join(' ')||'-'}`}
 async function boot(w,h){const host=document.getElementById('host');host.replaceChildren();const f=document.createElement('iframe');f.width=w;f.height=h;f.style.width=w+'px';f.style.height=h+'px';f.src='game.html';host.append(f);
  await new Promise(r=>f.onload=r);await sleep(1200);const cw=f.contentWindow,d=cw.document;
  for(const id of ['introNew','startBtn']){const b=d.getElementById(id);if(b&&b.getClientRects().length){b.click();await sleep(700)}}
