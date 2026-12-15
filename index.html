@@ -20,7 +20,7 @@ function measure(w){const d=w.document,a=d.getElementById('actBtn').getBoundingC
  return `act[${a.left|0},${a.top|0},${a.right|0},${a.bottom|0}] top:${tops.join('/')} hits:${hits.join(' ')||'-'}`}
 async function boot(w,h){const host=document.getElementById('host');host.replaceChildren();const f=document.createElement('iframe');f.width=w;f.height=h;f.style.width=w+'px';f.style.height=h+'px';f.src='game.html';host.append(f);
  await new Promise(r=>f.onload=r);await sleep(1200);const cw=f.contentWindow,d=cw.document;
- for(const id of ['introNew','startBtn']){const b=d.getElementById(id);if(b&&b.offsetParent){b.click();await sleep(700)}}
+ for(const id of ['introNew','startBtn']){const b=d.getElementById(id);if(b&&b.getClientRects().length){b.click();await sleep(700)}}
  await sleep(500);return cw}
 (async()=>{const rep=document.getElementById('rep');const out=[];
  const only=Q.get('s');const list=only?[only]:Object.keys(SC);
