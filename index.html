@@ -7,7 +7,7 @@ const SIZES=(Q.get('sizes')||'360x640,390x844,412x915,768x1024,844x390,1280x720'
 const SC={
  dlg:t=>t.talkTirul(), dlgMom:t=>t.talkMom(), dlgSun:t=>t.talkSunday(), dlgRam:t=>t.talkRam(),
  fish:t=>t.openArcade('fish'), slot:t=>t.openArcade('slot'), mine:t=>t.openArcade('mine'), boss:t=>t.openArcade('boss'), race:t=>t.openArcade('race'), shell:t=>t.openArcade('shell'), catch:t=>t.openArcade('catch'), memory:t=>t.openArcade('memory'),
- knit:t=>t.openKnit(), smith:t=>t.openBuilding('smith'), bossSign:t=>t.bossOpenSign(), duel:t=>t.openDuelUI(), picker:t=>t.openPicker(0), closeAll:t=>{t.talkSunday();t.closeDlg();t.openArcade('catch');t.closeArcade();t.openKnit();t.closeKnit();t.openBuilding('smith');t.closeShop();t.openPicker(0);try{document.getElementById('pkClose').click()}catch(e){}}
+ knit:t=>t.openKnit(), smith:t=>t.openBuilding('smith'), bossSign:t=>t.bossOpenSign(), duel:t=>t.openDuelUI(), picker:t=>t.openPicker(0), closeAll:t=>{t.talkSunday();t.closeDlg();t.openArcade('catch');t.closeArcade();t.openKnit();t.closeKnit();t.openBuilding('smith');t.closeShop();}
 };
 const CLOSE=t=>{for(const f of ['closeDlg','closeArcade','closeKnit','closeShop','closeDuelUI'])try{t[f]()}catch(e){}};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
