@@ -4214,29 +4214,67 @@ function shellDraw(){
   if(msg)arcText(x,msg,AW/2,AH-8,g.phase==='pick'?'#ffd84d':'#ffffff',11);
 }
 
-/* ===== 채팅·감정표현: 머리 위 말풍선 (presence/{장소}/{uid}/say) — 같은 장소에 있는 사람끼리만 ===== */
+/* ===== 채팅·감정표현
+   채팅창 기록: 어느 장소에 있든 모두 같이 봄 (presence/allchat/{uid} 에 각자 최근 말 3개)
+   머리 위 말풍선: 같은 장소에 있는 사람에게만 (presence/{장소}/{uid}/say) ===== */
 const EMOTES=[['👋','안녕!'],['😂','ㅋㅋㅋ'],['❤️','좋아!'],['👍','굿!'],['😮','헉!'],['😢','흑흑'],['🎉','축하해!'],['🙏','고마워!']];
 const CHAT_MAX=40,CHAT_GAP=1500,BUBBLE_MS=5000;
 const BAD_WORDS=['씨발','시발','씨바','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','개새끼','새끼','좆','존나','지랄','닥쳐','꺼져','느금','니애미','엠창'];
 function cleanChat(t){t=String(t||'').replace(/\s+/g,' ').trim().slice(0,CHAT_MAX);for(const w of BAD_WORDS){if(t.includes(w))t=t.split(w).join('♡'.repeat(w.length))}return t}
-const chat={last:0,n:0,me:null,log:[]};
-function chatLog(name,text){chat.log.push({name,text,t:Date.now()});if(chat.log.length>5)chat.log.shift();renderChatLog()}
+const CHAT_ROOM='allchat',CHAT_KEEP=3,CHAT_HIST_MS=30*60000,CHAT_SHOW=5,CHAT_OPEN_SHOW=12;
+const chat={last:0,n:0,me:null,log:[],seen:{},mine:[],on:false,off:[]};
+function chatLog(name,text,o){   // o: {ts:서버 시각, hist:접속 전 기록(위에 잠깐 띄우지 않고 채팅창 열 때만), me:내 말}
+  o=o||{};const nowT=Date.now();
+  if(!o.hist&&chat.log.some(m=>m.t&&nowT-m.t<4000&&m.name===name&&m.text===text)) return;   // 같은 말이 말풍선·전체 채팅 두 길로 오면 한 번만
+  chat.log.push({name,text,t:o.hist?0:nowT,ts:o.ts||srvNow(),me:!!o.me});
+  chat.log.sort((x,y)=>x.ts-y.ts);if(chat.log.length>40)chat.log.splice(0,chat.log.length-40);renderChatLog();
+}
 function renderChatLog(){
-  const box=$('chatLog'),nowT=Date.now(),items=chat.log.filter(m=>nowT-m.t<12000);
+  const box=$('chatLog'),nowT=Date.now(),open=!$('chatBar').hidden;
+  const items=open?chat.log.slice(-CHAT_OPEN_SHOW):chat.log.filter(m=>nowT-m.t<12000).slice(-CHAT_SHOW);   // 채팅창을 열면 최근 기록, 닫혀 있으면 방금 온 말만 잠깐
   box.replaceChildren(...items.map(m=>el('div',{},el('b',{text:m.name+' '}),el('span',{text:m.text}))));
-  box.hidden=!items.length||!mpRoom();
+  box.hidden=!items.length||!state.created;
 }
 function chatSay(text,emote){
-  if(!mp.joined||!rtReady()){toast('구글 로그인하고 마을·바닷가·경마장·가게 안에 있을 때 쓸 수 있어요');return false}
+  if(!rtReady()){toast('채팅은 구글 로그인하면 어디서든 할 수 있어요');return false}
   const t=Date.now();if(t-chat.last<CHAT_GAP){toast('조금 천천히 말해요~');return false}
   text=emote?text:cleanChat(text);if(!text) return false;
-  chat.last=t;chat.n++;
-  chat.me={text,until:t+BUBBLE_MS};
-  online.rt.D.update(myPres(),{say:{t:text,n:chat.n,ts:online.rt.D.serverTimestamp()}});
-  chatLog(state.name.trim()||'농부',text);
+  chat.last=t;chatBroadcast(text);
   return true;
 }
-function onPeerSay(o,p){   // presence 수신 때 호출: 새 말이면 말풍선
+function chatBroadcast(text){   // 같은 장소 사람에겐 말풍선, 모든 장소 사람에겐 채팅창 기록
+  if(!rtReady()) return;
+  const {D}=online.rt,uid=online.user.uid,t=Date.now();chat.n++;
+  if(mp.joined){chat.me={text,until:t+BUBBLE_MS};try{D.update(myPres(),{say:{t:text,n:chat.n,ts:D.serverTimestamp()}})}catch(e){console.error(e)}}
+  const i=t.toString(36)+Math.random().toString(36).slice(2,6),ts=srvNow();
+  chat.seen[uid+':'+i]=1;chat.mine.push({t:text,i,ts});if(chat.mine.length>CHAT_KEEP)chat.mine.splice(0,chat.mine.length-CHAT_KEEP);
+  D.set(R('presence/'+CHAT_ROOM+'/'+uid),{name:myName(),m:chat.mine,ts:D.serverTimestamp()}).catch(e=>{console.error(e);toast(mp.joined?'다른 장소로는 채팅이 안 갔어요 (같은 장소 사람만 봐요)':'채팅을 서버에 보내지 못했어요')});
+  chatLog(myName(),text,{ts,me:true});
+}
+function chatMsgs(v){const m=v&&v.m;return (Array.isArray(m)?m:m&&typeof m==='object'?Object.values(m):[]).filter(x=>x&&typeof x.t==='string'&&typeof x.i==='string')}
+function watchChat(){   // 로그인하면 어느 장소에 있든 모두의 채팅을 받음 (바뀐 사람 칸만 내려받음)
+  if(!rtReady()||chat.on) return;chat.on=true;
+  const {D}=online.rt,uid=online.user.uid,ref=R('presence/'+CHAT_ROOM);
+  const take=(snap,hist)=>{
+    const v=snap.val(),id=snap.key,list=chatMsgs(v);
+    if(id===uid&&!chat.mine.length) chat.mine=list.slice(-CHAT_KEEP).map(x=>({t:String(x.t).slice(0,60),i:x.i,ts:+x.ts||0}));   // 새로고침해도 내 예전 말을 이어서 남김
+    for(const x of list){
+      const k=id+':'+x.i;if(chat.seen[k]) continue;chat.seen[k]=1;
+      const ts=+x.ts||0;if(hist&&srvNow()-ts>CHAT_HIST_MS) continue;   // 접속 전 기록은 30분 안의 것만
+      if(id!==uid&&state.hideChat) continue;
+      const text=cleanChat(x.t);if(!text) continue;
+      chatLog(id===uid?myName():String(v.name||'농부').slice(0,12),text,{ts,hist,me:id===uid});
+    }
+  };
+  D.get(ref).then(snap=>{
+    if(!chat.on) return;
+    snap.forEach(c=>{take(c,true)});
+    const live=c=>{try{take(c,false)}catch(e){console.error(e)}};
+    chat.off.push(D.onChildAdded(ref,live),D.onChildChanged(ref,live));
+  }).catch(e=>{console.error(e);chat.on=false});
+}
+function unwatchChat(){for(const f of chat.off)try{f()}catch(_){}chat.off=[];chat.on=false;chat.mine=[]}
+function onPeerSay(o,p){   // presence 수신 때 호출: 새 말이면 머리 위 말풍선 (채팅창 기록은 watchChat이 모든 장소 것을 받고, 겹치면 한 번만 적힘)
   const s=p.say;if(!s||typeof s.t!=='string') return;
   if(o.sayN===undefined){o.sayN=s.n;return}   // 처음 본 사람의 예전 말은 무시
   if(s.n===o.sayN) return;o.sayN=s.n;
@@ -4266,11 +4304,12 @@ function drawBubbles(cx,cy){
   ctx.textBaseline='alphabetic';
 }
 function openChat(){
-  if(!mpRoom()){toast('채팅은 마을·바닷가·경마장·가게 안에서 할 수 있어요 (같은 곳에 있는 사람끼리)');return}
-  const bar=$('chatBar');bar.hidden=false;$('chatHide').textContent=state.hideChat?'남의 채팅 보기':'남의 채팅 숨기기';
+  if(!state.created) return;
+  const bar=$('chatBar');bar.hidden=false;$('chatHide').textContent=state.hideChat?'남의 채팅 보기':'남의 채팅 숨기기';renderChatLog();
+  if(!rtReady()) toast('채팅은 구글 로그인하면 어디서든 할 수 있어요');
 }
-function closeChat(){$('chatBar').hidden=true;const i=$('chatIn');i.blur()}
-function syncChatUI(){const on=!!mpRoom()&&state.created;$('chatBtn').hidden=!on;if(!on){$('chatBar').hidden=true;$('chatLog').hidden=true}}
+function closeChat(){$('chatBar').hidden=true;const i=$('chatIn');i.blur();renderChatLog()}
+function syncChatUI(){const on=!!RTDB_URL&&state.created;$('chatBtn').hidden=!on;if(!on){$('chatBar').hidden=true;$('chatLog').hidden=true}}
 
 /* ===== 시스템 축하 소식: 드문 일이 생기면 모두에게 (news/last 하나만 덮어씀) ===== */
 const NEWS_TPL={
@@ -6128,7 +6167,7 @@ window.addEventListener('keydown',e=>{
   if(['arrowleft','arrowright','arrowup','arrowdown',' ','enter'].includes(k)) e.preventDefault();
   if(k===' '||k==='e'||k==='enter'){if(!e.repeat)doAction();return}
   if(k==='m'){openMenu();return}
-  if(k==='t'&&mpRoom()){e.preventDefault();openChat();setTimeout(()=>$('chatIn').focus(),0);return}
+  if(k==='t'){e.preventDefault();openChat();setTimeout(()=>$('chatIn').focus(),0);return}
   keys.add(k);
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -6711,7 +6750,7 @@ async function initOnline(){
     online.api={auth,db,U,F};online.status='ready';
     U.onAuthStateChanged(auth,async u=>{
       online.user=u;
-      if(u){await pullCloudSave();afterLogin();pushOnline(true);watchNews();if(mpRoom())mpJoin()}else{online.cloudChecked=false;clearTimeout(online.pullT);mpLeave();if(online.unsubSave){online.unsubSave();online.unsubSave=null}online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
+      if(u){await pullCloudSave();afterLogin();pushOnline(true);watchNews();watchChat();if(mpRoom())mpJoin()}else{online.cloudChecked=false;clearTimeout(online.pullT);mpLeave();unwatchChat();if(online.unsubSave){online.unsubSave();online.unsubSave=null}online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
       renderAccount();
     });
   }catch(e){online.status='error';console.error(e)}
@@ -8740,7 +8779,7 @@ async function bossCheer1(uid){
   catch(e){console.error(e);toast('서버가 응원을 받아 주지 않았어요. 잠시 뒤 다시 해 주세요');return}
   g.push(uid);if(got!=null)CHEER_GOT[uid]={d:BOSS.d,n:got+1,at:Date.now()};try{ttlAdd('cheer')}catch(e){console.error(e)}save();
   toast(`📣 ${o.name}님을 응원했어요! (오늘 남은 응원 ${BOSS_GIVE-g.length}번) 응원을 서로 다른 3명에게 받으면 일일보스에 1번 더 도전해요`);
-  if(mp.joined)try{chat.n++;D.update(myPres(),{say:{t:`📣 ${o.name} 화이팅!`,n:chat.n,ts:D.serverTimestamp()}})}catch(_){}
+  try{chatBroadcast(`📣 ${o.name} 화이팅!`)}catch(_){}
 }
 function bossOnCheerIn(d){   // 누가 나를 응원했을 때 (대결 신청 감시에서 부름)
   if(!d||d.type!=='cheer'||typeof d.from!=='string')return;
@@ -9644,7 +9683,7 @@ for(const [em,word] of EMOTES){const b=el('button',{class:'btn',type:'button',te
 {const send=()=>{const i=$('chatIn');if(chatSay(i.value,false)){i.value='';closeChat()}};
  $('chatSend').addEventListener('click',send);$('chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send()}if(e.key==='Escape')closeChat()});}
 $('chatClose').addEventListener('click',closeChat);
-$('chatHide').addEventListener('click',()=>{state.hideChat=!state.hideChat;save();if(state.hideChat){for(const o of Object.values(mp.others))o.say=null;chat.log=chat.log.filter(m=>m.name===(state.name.trim()||'농부'));renderChatLog()}toast(state.hideChat?'다른 사람 채팅을 숨겼어요 (감정표현 포함)':'다른 사람 채팅이 다시 보여요');openChat()});
+$('chatHide').addEventListener('click',()=>{state.hideChat=!state.hideChat;save();if(state.hideChat){for(const o of Object.values(mp.others))o.say=null;chat.log=chat.log.filter(m=>m.me);renderChatLog()}toast(state.hideChat?'다른 사람 채팅을 숨겼어요 (감정표현 포함)':'다른 사람 채팅이 다시 보여요');openChat()});
 setInterval(renderChatLog,2000);
 $('menu').addEventListener('pointerdown',e=>{if(!e.target.closest('.slot'))hideTip()});
 $('menu').addEventListener('scroll',hideTip);
