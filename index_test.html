@@ -8555,7 +8555,7 @@ var PXFX3=(()=>{var Vt=Object.defineProperty;var _o=Object.getOwnPropertyDescrip
    보상: 대미지 1당 2골드 + 그날 첫 도전 상자, 격파 시 도전한 모두 2,000골드 + 상자, 순위 5,000·3,000·2,000골드와 1등 칭호(다음 날 00시 이후 정산). 장비는 대미지에 영향 없음. */
 const BOSS_HP=19000;       // 공용 체력: 시험 판(피하는 봇 120판) 평균 대미지 약 640 × 30번. 실제 기록이 쌓이면 다시 맞추기
 const BOSS_DUR=60,BOSS_LIVES=3,BOSS_GEM_X=3,BOSS_GIVE=5,BOSS_NEED=3;
-const BOSS_HARD_X=2,BOSS_HARD_LIVES=1,BOSS_HARD_PH=8,BOSS_HARD_SP=1.15,BOSS_HARD_RATE=1.3,BOSS_HARD_HAND=2.4;   // 하드: 넣은 대미지 2배(순위·보스 체력·골드 모두), 목숨 1번, 탄이 더 많고 빠름. 도전 횟수는 노말과 같이 씀
+const BOSS_HARD_X=2,BOSS_HARD_LIVES=1,BOSS_HARD_PH=6,BOSS_HARD_SP=1.35,BOSS_HARD_RATE=1.7,BOSS_HARD_HAND=1.4,BOSS_HARD_RAIN=.45;   // 하드: 넣은 대미지 2배(순위·보스 체력·골드 모두), 목숨 1번, 탄이 더 많고 빠름. 도전 횟수는 노말과 같이 씀
 const BOSS_PER_DMG=2,BOSS_KILL_GOLD=2000,BOSS_PRIZE=[5000,3000,2000],BOSS_TITLE='눈덩이요정 슬레이어';
 // 보상 상자: [등급, 종류, id, 개수, 무게] — 무게 합 300 → 흔함 60% · 보통 25% · 좋음 11% · 귀함 3.5% · 대박 0.5%. 한 개 값 100골드 아래(무·당근·상추·잡어·돌~금)는 안 넣음
 const BOSS_BOX=[
@@ -8920,7 +8920,8 @@ function bossStep(g,dt,rnd=Math.random){
     if(s.y<BS_TOPHUD)g.shots.splice(i,1)}
   // 탄막: 10초마다 한 단계씩 어려워짐
   const HD=g.hard,ph=Math.min(5,Math.floor(T/(HD?BOSS_HARD_PH:10))),sp=(1+T/60*.55)*(HD?BOSS_HARD_SP:1),tm=g.tm;for(const k in tm)tm[k]-=dt*(HD?BOSS_HARD_RATE:1);
-  if(HD&&tm.h<=0){tm.h=BOSS_HARD_HAND;g.hs=g.hs?0:1;bsAim(g,1,0,100*sp,'O',g.hs?-36:36)}   // 하드: 양손에서 번갈아 빠른 큰 탄
+  if(HD&&tm.h<=0){tm.h=BOSS_HARD_HAND;g.hs=g.hs?0:1;bsAim(g,3,.32,100*sp,'O',g.hs?-36:36)}   // 하드: 양손에서 번갈아 빠른 큰 탄 3발
+  if(HD&&(tm.hr=(tm.hr||0)-dt)<=0){tm.hr=BOSS_HARD_RAIN;bsRain(g,90*sp,rnd)}   // 하드: 처음부터 고드름이 계속 떨어짐
   const spin=T*(ph>=4?2.6:1.9);
   if(ph===0){if(tm.a<=0){tm.a=1.05;bsAim(g,3,.5,62*sp)}if(tm.r<=0){tm.r=2.3;bsRing(g,10,46*sp,T)}}
   else if(ph===1){if(tm.a<=0){tm.a=.85;bsAim(g,3,.45,70*sp,'o',(rnd()<.5?-30:30))}if(tm.r<=0){tm.r=1.7;bsRing(g,14,50*sp,T*.7,'O')}}
@@ -9028,7 +9029,7 @@ const BOSS_HOW=[['⏱','1분 동안 싸워요','시간이 지날수록 탄이 �
   ['👆','누른 채 좌우로 움직여요','눈 화살은 저절로 나가요. PC는 ← → 키로도 돼요.'],
   ['💎','가운데 보석을 노려요',`작은 보석을 맞히면 대미지 ${BOSS_GEM_X}배!`],
   ['❤',`${BOSS_LIVES}번 맞으면 끝`,'그때까지 넣은 대미지는 모두 기록돼요.'],
-  ['🔥','노말과 하드 중 골라요',`도전할 때 골라요. 하드는 탄이 더 많고 빠르고 ${BOSS_HARD_LIVES}번만 맞아도 끝나요. 대신 넣은 대미지가 ${BOSS_HARD_X}배로 들어가요 (순위·보스 체력·골드 모두).`],
+  ['🔥','노말과 하드 중 골라요',`도전할 때 골라요. 하드는 탄이 훨씬 많고 빠르고, 고드름이 처음부터 떨어지고, ${BOSS_HARD_LIVES}번만 맞아도 끝나요. 대신 넣은 대미지가 ${BOSS_HARD_X}배로 들어가요 (순위·보스 체력·골드 모두).`],
   ['🗓','하루 1번 도전','노말이든 하드든 하루 1번이에요. 00시에 도전 횟수와 응원이 다시 생겨요.'],
   ['🌙','23:58~00:00은 정산 시간','이 2분은 도전할 수 없어요. 싸우던 판도 23:58에 끝나고 그때까지 대미지가 기록돼요.'],
   ['🤝','보스 체력은 모두 함께','다 같이 깎아요. 쓰러지면 그날은 더 싸울 수 없어요.']];
