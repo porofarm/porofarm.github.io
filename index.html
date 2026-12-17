@@ -566,6 +566,18 @@ const zeroSn=()=>Object.fromEntries(MAYO.map(m=>[m.id,0]));
 const TRADE_DAY=1000;   // 교환: 하루(한국시간) 보내기·받기 각각 최대 골드
 function xToday(){const d=dayIdx(clockNow());if(!state.xday||state.xday.d!==d)state.xday={d,sent:0,recv:0};return state.xday}
 function cleanTradeCrops(o){const r={};if(o&&typeof o==='object')for(const k in o){const n=o[k]|0;if(n>0)r[k]=n}return r}
+/* ===== 검: 대장간에서 철 검(+0)을 사서 +10까지 강화. 실패해도 단계 그대로. 보스 대미지에 배율로 들어감 ===== */
+const SW_PRICE=1000;   // 철 검 +0
+const SW_UP=[   // +n → +n+1 : 골드, 강화석, 성공 확률, 올라간 뒤 보스 대미지 보너스(%)
+  {g:300,st:0,r:1,b:5},{g:600,st:0,r:.95,b:10},{g:1000,st:0,r:.9,b:15},{g:1800,st:0,r:.8,b:20},{g:3000,st:1,r:.7,b:25},
+  {g:4500,st:1,r:.6,b:32},{g:6500,st:2,r:.5,b:40},{g:9000,st:2,r:.45,b:48},{g:13000,st:3,r:.4,b:56},{g:18000,st:4,r:.35,b:65}];
+const SW_MAX=SW_UP.length;
+const swClean=v=>Number.isInteger(v)&&v>=0&&v<=SW_MAX?v:-1;   // -1 = 검 없음
+const swBonus=lv=>lv>0?SW_UP[lv-1].b:0;                      // 대미지 +%
+const swMult=lv=>1+swBonus(lv)/100;
+const swTier=lv=>lv>=9?3:lv>=6?2:lv>=3?1:0;
+const SW_NAMES=['철 검','강철 검','황금 검','눈꽃 마검'];
+const swName=lv=>`${SW_NAMES[swTier(lv)]} +${lv}`;
 function freshState(){
   return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now()-9*60000)+3)/7),savedAt:0,modAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0,fish:{},ores:{}},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,hideChat:false,owner:'',acctRule:1,lastSync:0,duelHold:null,tradeHold:null,mailGot:[],
     colors:{...DEFAULT_COLORS},
@@ -573,7 +585,7 @@ function freshState(){
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
     crops:Object.fromEntries(CROPS.map(c=>[c.id,0])),
     can:{level:1,water:0},
-    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,fbig:{},fk:{d:0,s:0,id:''},boss:{d:0,used:0,dmg:0,best:0,given:[],got:0,pb:0},bossPend:[],bossKill:[],bossWon:[],bossBox:0,bossTi:{n:0,d:-1,on:1},bossNewsD:-1,ttl:{c:{},st:{},own:{},fans:[],wear:''},fkPend:[],fkWon:[],race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false,fridge:false},cos:{own:{},wear:{head:'',face:'',back:'',fx:''},col:{}},cfr:{},sfr:{},fridge:{},ffr:{},gfr:{},gfridge:{},gffr:{},newsSeen:-1,deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0,flog:null,quest:null};
+    plotsOwned:START_PLOTS,plots:Array(PLOT_COUNT).fill(null),plotLv:Array(PLOT_COUNT).fill(0),rod:false,rodLv:1,bait:0,fish:{},fishDex:{},dexPaid:false,fbig:{},fk:{d:0,s:0,id:''},boss:{d:0,used:0,dmg:0,best:0,given:[],got:0,pb:0},bossPend:[],bossKill:[],bossWon:[],bossBox:0,bossTi:{n:0,d:-1,on:1},bossNewsD:-1,ttl:{c:{},st:{},own:{},fans:[],wear:''},fkPend:[],fkWon:[],race:null,snack:null,furn:{stand:false,desk:false,pc:false,ward:false,cellar:false,fridge:false},cos:{own:{},wear:{head:'',face:'',back:'',fx:''},col:{}},cfr:{},sfr:{},fridge:{},ffr:{},gfr:{},gfridge:{},gffr:{},newsSeen:-1,deskPend:0,fert:0,gcrops:{},xday:{d:-1,sent:0,recv:0},ores:{},mine:{h:-1},pickLv:1,bagLv:0,sw:-1,flog:null,quest:null};
 }
 function load(){
   const base=freshState();
@@ -619,6 +631,7 @@ function load(){
     T(()=>{if(s.flog&&typeof s.flog==='object'&&s.flog.v===1)base.flog=s.flog;});   // 낚시 기록 (매크로 확인용)
     T(()=>{base.bagLv=Math.max(0,Math.min(3,s.bagLv|0));});
     T(()=>{base.pickLv=Math.max(1,Math.min(4,s.pickLv|0||1));});
+    T(()=>{base.sw=swClean(s.sw);});
     T(()=>{if(s.mine&&Number.isFinite(s.mine.h))base.mine={h:s.mine.h|0};});
     T(()=>{const f=s.s1fin;if(f&&Number.isFinite(f.gold))base.s1fin={sid:Number.isFinite(f.sid)?f.sid|0:2971,gold:Math.max(0,Math.floor(f.gold)),items:Math.max(0,Math.floor(f.items||0)),sent:!!f.sent};});   // 시즌 1 최종 정산   // 광산: 마지막으로 들어간 시간(정각 단위)
     T(()=>{base.fert=Math.max(0,s.fert|0);if(s.gcrops&&typeof s.gcrops==='object')for(const k in s.gcrops)if(CBY[k]&&(s.gcrops[k]|0)>0)base.gcrops[k]=s.gcrops[k]|0;});
@@ -813,7 +826,7 @@ const isWorn=id=>state.owned[id]&&state.worn[id];
 const gearVal=id=>isWorn(id)?GBY[id].vals[state.glv[id]-1]||0:0;   // 지금 입은 장비 효과 값
 const gearFx=g=>`Lv${state.glv[g.id]} · ${g.fx(g.vals[state.glv[g.id]-1])}`;
 const seedPrice=c=>Math.max(1,Math.round(c.seed*(1-gearVal('scarf'))));
-const wornFlags=()=>({feet:isWorn('boots'),hands:isWorn('gloves'),scarf:isWorn('scarf'),ears:isWorn('earmuffs'),cos:cosGear()});
+const wornFlags=()=>({feet:isWorn('boots'),hands:isWorn('gloves'),scarf:isWorn('scarf'),ears:isWorn('earmuffs'),cos:cosGear(),sw:state.sw});
 const NO_GEAR={feet:false,hands:false,scarf:false,ears:false};
 const kstMonth=()=>new Date(clockNow()+9*3600000).getUTCMonth()+1;
 const cosOnSale=c=>!c.month||TEST_MODE||kstMonth()===c.month;
@@ -977,6 +990,30 @@ function critterCells(dir,frame,gear){
   }
   return g;
 }
+/* 검 도트: 오른손(화면 오른쪽 손)에 쥐고 위·오른쪽으로 비스듬히. 단계마다 모양·색이 바뀜 (회전 없이 대각선을 직접 찍음) */
+const SW_PAL=[
+  {hi:'#eef0f6',b:'#a4a9b8',gd:'#5c3a22',gh:'#8a5a32',gr:'#6e4128',pm:'#5c3a22',ol:'#241c2c'},        // 철 검
+  {hi:'#ffffff',b:'#9fd4f4',gd:'#36425e',gh:'#6f86b0',gr:'#2c3248',pm:'#8ab0d8',ol:'#16182a'},        // 강철 검
+  {hi:'#fff8c4',b:'#ffcf3a',gd:'#e0960e',gh:'#ffe27a',gr:'#7a3e16',pm:'#ffcf3a',ol:'#3a1e08',gl:'rgba(255,214,80,.32)'},   // 황금 검
+  {hi:'#ffffff',b:'#8fe4ff',gd:'#c8f4ff',gh:'#ffffff',gr:'#2a4a86',pm:'#8fe4ff',ol:'#0e2240',gl:'rgba(150,230,255,.36)'}]; // 눈꽃 마검
+function swCells(lv,hs){   // [x,y,색,손잡이?] (24칸 그림 기준, 오른쪽/앞 모습)
+  const t=swTier(lv),P=SW_PAL[t],c=[],hx=19,hy=17-hs,put=(x,y,k,grip)=>c.push([x,y,P[k],!!grip]);
+  const L=t===3?6:5,gx=hx+2,gy=hy-2;   // 날 길이, 가드 가운데
+  put(hx-1,hy+1,'pm',1);put(hx,hy,'gr',1);put(hx+1,hy-1,'gr',1);                  // 손잡이 끝·손잡이
+  const gw=t>=2?2:1;for(let k=-gw;k<=gw;k++)put(gx+k,gy+k,k===0?'gh':Math.abs(k)===gw&&t>=2?'gh':'gd');   // 가드
+  for(let i=1;i<=L;i++){put(gx+i,gy-i,i>1?'hi':'b');if(i<L)put(gx+i,gy-i+1,'b')}   // 날 (밝은 쪽·그림자 쪽)
+  if(t===3){put(gx-gw-1,gy-gw,'gd');put(gx+gw+1,gy+gw-1,'gd');put(hx-2,hy+2,'gd')}   // 눈꽃 마검: 가드 끝 얼음 조각, 손잡이 끝 결정
+  if(t===1)put(gx,gy+1,'gd');                                                      // 강철 검: 두꺼운 가드
+  return c;
+}
+function swordIcon(lv){   // 대장간 목록용 검 그림 (검만)
+  const k='swi'+swTier(lv);if(swordIcon[k])return swordIcon[k];
+  const cs=swCells(lv,0),xs=cs.map(c=>c[0]),ys=cs.map(c=>c[1]),x0=Math.min(...xs),y0=Math.min(...ys);
+  const c=mkCanvas(Math.max(...xs)-x0+3,Math.max(...ys)-y0+3),x=c.getContext('2d'),P=SW_PAL[swTier(lv)],on=new Set(cs.map(([a,b])=>(a-x0+1)+','+(b-y0+1)));
+  for(const [a,b] of cs)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=a-x0+1+dx,Y=b-y0+1+dy;if(!on.has(X+','+Y)){x.fillStyle=P.ol;x.fillRect(X,Y,1,1)}}
+  for(const [a,b,col] of cs){x.fillStyle=col;x.fillRect(a-x0+1,b-y0+1,1,1)}
+  return swordIcon[k]=c;
+}
 const critterCache={};
 function critterGrid(dir='down',frame=0,gear=NO_GEAR){
   const k=dir+frame+['feet','hands','scarf','ears'].map(p=>gear[p]?1:0).join('');if(critterCache[k]) return critterCache[k];
@@ -987,10 +1024,17 @@ function drawCritter(canvas,scale,colors,dir='down',frame=0,gear=wornFlags()){
   const pad=1,g0=critterGrid(dir,frame,gear),cos=gear&&gear.cos;
   let L=null;if(cos&&(cos.head||cos.face||cos.back)){const raw=cosCells(dir==='left'?'right':dir,frame,cos);
     L=dir==='left'?{B:raw.B.map(([x,y,p,l])=>[CW-1-x,y,p,l]),F:raw.F.map(([x,y,p,l])=>[CW-1-x,y,p,l])}:raw}
-  const ex=L?COS_EX:0,ey=L?COS_EY:0,GW=CW+2*ex,GH=CH+ey;
+  const swl=gear&&Number.isInteger(gear.sw)&&gear.sw>=0?Math.min(SW_MAX,gear.sw):-1,SWX=5;   // 검을 들면 양옆 5칸 넓어짐
+  const ex=Math.max(L?COS_EX:0,swl>=0?SWX:0),ey=L?COS_EY:0,GW=CW+2*ex,GH=CH+ey;
   let g=g0;
   if(L){g=Array.from({length:GH},()=>Array(GW).fill(null));const put=([x,y,p,l])=>{const X=x+ex,Y=y+ey;if(X>=0&&Y>=0&&X<GW&&Y<GH)g[Y][X]={p,l}};
     L.B.forEach(put);for(let y=0;y<CH;y++)for(let x=0;x<CW;x++)if(g0[y][x])g[y+ey][x+ex]=g0[y][x];L.F.forEach(put)}
+  else if(ex){g=Array.from({length:GH},()=>Array(GW).fill(null));for(let y=0;y<CH;y++)for(let x=0;x<CW;x++)if(g0[y][x])g[y+ey][x+ex]=g0[y][x]}
+  let swc=null;
+  if(swl>=0){const hs=frame===1?1:frame===2?-1:0,mir=dir==='left',back=dir==='up';swc=[];
+    for(const [x0,y,col,grip] of swCells(swl,hs)){const x=mir?CW-1-x0:x0,X=x+ex,Y=y+ey;if(X<0||Y<0||X>=GW||Y>=GH)continue;
+      const cell=g[Y][X];if(cell&&(grip||back))continue;   // 손잡이는 손 뒤로, 뒷모습이면 검 전체가 몸 뒤로
+      g[Y][X]={c:col};swc.push([X,Y])}}
   canvas.width=(GW+2*pad)*scale;canvas.height=(GH+2*pad)*scale;
   const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
   const cc={};if(cos)for(const [s,k] of [['head','cH'],['face','cF'],['back','cB']])if(cos[s]){cc[k+'1']=cos[s].c[0];cc[k+'2']=cos[s].c[1]||cos[s].c[0]}
@@ -1000,9 +1044,15 @@ function drawCritter(canvas,scale,colors,dir='down',frame=0,gear=wornFlags()){
   for(let y=-1;y<=GH;y++)for(let x=-1;x<=GW;x++){
     if(get(x,y)) continue;
     const n=get(x,y+1)||get(x,y-1)||get(x-1,y)||get(x+1,y);
-    if(n) cell(x,y,mix(pal(n.p).base,OL_INK,.72));
+    if(n) cell(x,y,n.c?SW_PAL[swTier(swl)].ol:mix(pal(n.p).base,OL_INK,.72));
   }
-  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const c=g[y][x];if(c) cell(x,y,pal(c.p)[c.l])}
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const c=g[y][x];if(c) cell(x,y,c.c||pal(c.p)[c.l])}
+  if(swc&&swc.length){const P=SW_PAL[swTier(swl)];
+    if(P.gl){const seen=new Set,near=(x,y)=>get(x,y)||get(x+1,y)||get(x-1,y)||get(x,y+1)||get(x,y-1);   // 황금·눈꽃: 테두리 바깥 한 칸에 은은한 빛
+      ctx.fillStyle=P.gl;for(const [X,Y] of swc)for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=X+dx,y=Y+dy,k=x+','+y;
+        if(seen.has(k)||get(x,y)||near(x,y)||x<-1||y<-1||x>GW||y>GH)continue;seen.add(k);cell(x,y,P.gl)}}
+    if(swTier(swl)===3){const tip=swc.reduce((a,b)=>b[1]<a[1]?b:a),o=[[2,-2],[-2,-1],[3,1]][frame%3];   // 눈꽃 마검: 끝에서 반짝
+      const x=tip[0]+(dir==='left'?-o[0]:o[0]),y=tip[1]+o[1];if(!get(x,y)){ctx.fillStyle='#ffffff';cell(x,y,'#ffffff')}}}
 }
 /* 꾸미기 효과: 발자국·금화 (화면에만 그림, 저장 안 함) */
 const TRAILS=[],trailLast={};
@@ -2881,6 +2931,25 @@ function tryEnhance(id){
   if(maxed) announce('enhMax',g.name);
   const line=ok?`크하! 성공이다! ${g.name} Lv${state.glv[id]}. ${g.fx(g.vals[state.glv[id]-1])}. 서우한테 자랑해야겠군.`
                :`...쯧, 실패다. ${g.name}은(는) 그대로 Lv${lv}. 쇠는 거짓말 안 한다, 다시 두드려 보자고.`.replace('은(는)',(g.name.charCodeAt(g.name.length-1)-0xAC00)%28?'은':'는');
+  closeShop();talkMaise(line);
+}
+function buySword(){
+  if(state.sw>=0||state.gold<SW_PRICE) return;
+  state.gold-=SW_PRICE;state.sw=0;save();redrawCritters();refresh();toast('철 검 +0을 샀어요! 이제 검을 들고 다녀요');
+}
+function tryEnhanceSword(){
+  const lv=state.sw,up=SW_UP[lv];if(lv<0||!up) return;
+  if(state.gold<up.g){toast(`골드가 부족해요 (${won(up.g)}골드 필요)`);return}
+  if((state.stones|0)<up.st){toast(`강화석이 부족해요 (${up.st}개 필요)`);return}
+  state.gold-=up.g;state.stones-=up.st;
+  const ok=Math.random()<up.r;if(ok) state.sw=lv+1;
+  save();redrawCritters();refresh();
+  const maxed=ok&&state.sw>=SW_MAX,used=`${up.st?`강화석 ${up.st}개 · `:''}${won(up.g)}골드 사용`;
+  showEnhFx(ok,ok?`${swName(state.sw)}${maxed?' (최고 강화!)':''}`:`${swName(lv)} 그대로`,ok?`보스 대미지 +${swBonus(state.sw)}% · ${used}`:`${used} · 남은 강화석 ${state.stones|0}개`,maxed);
+  if(maxed) announce('enhMax',SW_NAMES[3]);
+  const nm=SW_NAMES[swTier(state.sw)];
+  const line=ok?(swTier(state.sw)>swTier(lv)?`크하! 봐라, 쇠가 ${nm}으로 다시 태어났다! +${state.sw}. 서우한테 보여 줘야겠군.`:`크하! 성공이다! ${nm} +${state.sw}. 눈덩이요정이 떨겠군.`)
+               :`...쯧, 실패다. 그래도 검은 +${lv} 그대로다. 쇠는 거짓말 안 한다, 다시 두드려 보자고.`;
   closeShop();talkMaise(line);
 }
 let dlgOpenSmith=false;
@@ -6379,6 +6448,9 @@ function renderSmith(){
     }else b=el('span',{class:'small',text:'보유 중'});
     gear.append(el('div',{class:'row'},el('div',{class:'grow'},el('div',{text:g.name}),el('div',{class:'small',text:`Lv1 효과: ${g.fx(g.vals[0])}`})),b));
   }
+  {let b;if(state.sw<0){b=el('button',{class:'btn',type:'button',text:`구매 (${won(SW_PRICE)})`});b.disabled=state.gold<SW_PRICE;b.addEventListener('click',buySword)}
+   else b=el('span',{class:'small',text:`보유 중 · ${swName(state.sw)}`});
+   gear.append(el('div',{class:'row'},iconEl(swordIcon(Math.max(0,state.sw)),2),el('div',{class:'grow'},el('div',{text:'철 검 +0'}),el('div',{class:'small',text:'사면 캐릭터가 들고 다녀요. 강화 탭에서 +10까지 올리면 일일보스 대미지가 늘어나요.'})),b))}
   $('tab-gear').replaceChildren(gear);
   // 강화
   const enh=el('div',{class:'box'},el('h2',{text:'장비 강화'}),
@@ -6400,6 +6472,12 @@ function renderSmith(){
     }
     enh.append(el('div',{class:'row'},el('div',{class:'grow'},el('div',{text:`${g.name} Lv${lv}`}),el('div',{class:'small',text:sub})),b));
   }
+  if(state.sw>=0){const lv=state.sw,up=SW_UP[lv];let b,sub;
+    if(!up){b=el('span',{class:'small',text:'최대 강화'});sub=`보스 대미지 +${swBonus(lv)}%`}
+    else{sub=`보스 대미지 +${swBonus(lv)}% → +${up.b}% · 성공 ${Math.round(up.r*100)}% · ${up.st?`강화석 ${up.st}개 + `:''}${won(up.g)}골드 · 실패해도 +${lv} 그대로`;
+      b=el('button',{class:'btn',type:'button',text:'강화 시도'});b.disabled=state.gold<up.g||(state.stones|0)<up.st;b.addEventListener('click',tryEnhanceSword)}
+    enh.append(el('div',{class:'row'},iconEl(swordIcon(lv),2),el('div',{class:'grow'},el('div',{text:swName(lv)}),el('div',{class:'small',text:sub})),b))}
+  else enh.append(el('div',{class:'small',text:'검은 장비 사기 탭에서 철 검을 사면 여기서 강화할 수 있어요.'}));
   $('tab-enh').replaceChildren(enh);
   const canBox=el('div',{class:'box'},el('h2',{text:'물뿌리개 강화'}));
   {const lv=state.can.level,nx=CAN_LEVELS[lv],row=el('div',{class:'row'});
@@ -7261,7 +7339,7 @@ const peerSprites={};
 function drawPeer(ctx,o){
   const dir=o.fy<0?'up':o.fx>0?'right':o.fx<0?'left':'down',frame=o.mv?[1,0,2,0][Math.floor(performance.now()/125)%4]:0;
   const col={...DEFAULT_COLORS};if(o.colors&&typeof o.colors==='object')for(const k in col)if(typeof o.colors[k]==='string'&&/^#[0-9a-fA-F]{6}$/.test(o.colors[k]))col[k]=o.colors[k];
-  const g={feet:!!o.gear.feet,hands:!!o.gear.hands,scarf:!!o.gear.scarf,ears:!!o.gear.ears,cos:cosClean(o.gear.cos)};
+  const g={feet:!!o.gear.feet,hands:!!o.gear.hands,scarf:!!o.gear.scarf,ears:!!o.gear.ears,cos:cosClean(o.gear.cos),sw:swClean(o.gear.sw)};
   const key=JSON.stringify([col,g,dir,frame]);
   let s=peerSprites[key];if(!s){s=mkCanvas(1,1);drawCritter(s,1,col,dir,frame,g);peerSprites[key]=s}
   const px=Math.round(o.x),py=Math.round(o.y);
@@ -7297,7 +7375,7 @@ const eulrul=w=>(w.charCodeAt(w.length-1)-0xAC00)%28?'을':'를';
 function openPeerMenu(uid){
   const o=mp.others[uid];if(!o) return;
   const col={...DEFAULT_COLORS};if(o.colors&&typeof o.colors==='object')for(const k in col)if(typeof o.colors[k]==='string'&&/^#[0-9a-fA-F]{6}$/.test(o.colors[k]))col[k]=o.colors[k];
-  const pic=mkCanvas(1,1);drawCritter(pic,1,col,'down',0,{feet:!!o.gear.feet,hands:!!o.gear.hands,scarf:!!o.gear.scarf,ears:!!o.gear.ears,cos:cosClean(o.gear.cos)});
+  const pic=mkCanvas(1,1);drawCritter(pic,1,col,'down',0,{feet:!!o.gear.feet,hands:!!o.gear.hands,scarf:!!o.gear.scarf,ears:!!o.gear.ears,cos:cosClean(o.gear.cos),sw:swClean(o.gear.sw)});
   const ops=[
     ['골드 교환하기',()=>{closeDlg();sendInvite(uid,'trade',0)}],
     ['팔씨름 (10초 동안 많이 누르기)',()=>chooseBet(uid,'arm',pic)],
@@ -8920,7 +8998,8 @@ function bossInitFx(g){g.fr=typeof PXFX2!=='undefined'?PXFX2.createFrame(AW,AH):
 function bossFx(g,mod,o,lib){if(g.sim||!g.fr)return;const L=lib||PXFX2;if(!L||!mod)return;if(g.fx.length>14){const i=g.fx.findIndex(f=>!f.loop);if(i>=0)g.fx.splice(i,1)}g.fx.push({f:PXFX2.createFx(mod,o)})}
 function bossNew(sim,hard){
   const lv=hard?BOSS_HARD_LIVES:BOSS_LIVES;
-  return {sim:!!sim,hard:!!hard,mult:hard?BOSS_HARD_X:1,t:0,rt:0,cd:sim?0:1.8,x:AW/2,tx:AW/2,lives:lv,lv0:lv,inv:0,dmg:0,raw:0,gem:0,hits:0,shots:[],bul:[],fireT:0,
+  const swl=sim?-1:state.sw;   // 검 강화 배율 (시뮬레이션은 검 없이)
+  return {sim:!!sim,hard:!!hard,mult:hard?BOSS_HARD_X:1,swl,swx:swMult(swl),ef:0,t:0,rt:0,cd:sim?0:1.8,x:AW/2,tx:AW/2,lives:lv,lv0:lv,inv:0,dmg:0,raw:0,gem:0,hits:0,shots:[],bul:[],fireT:0,
     bx:AW/2,by:46,tm:{a:1.2,r:2,s:0,w:0,b:0,h:2.5},sa:0,warn:0,eyeT:0,hitT:0,gemT:0,over:'',hpStart:bossHpLeft(),shake:0,pops:[],lastPop:0,d:bossDay()};
 }
 // 탄 쏘기 도구
@@ -8969,7 +9048,7 @@ function bossStep(g,dt,rnd=Math.random){
   else if(g.hpStart-g.dmg<=0)bossFinish(g,'kill');
 }
 function bossDamage(g,n,x,y,gem){
-  g.raw+=n;g.dmg+=n*g.mult;g.hits++;g.hitT=.06;if(gem){g.gem++;g.gemT=.12}
+  g.raw+=n;g.ef+=n*g.mult*g.swx;g.dmg=Math.floor(g.ef+1e-6);g.hits++;g.hitT=.06;if(gem){g.gem++;g.gemT=.12}   // 검 배율은 소수라 따로 모아 두고 버림
   if(g.sim)return;
   if(gem){afxBurst(x,y,4,[BK.gem[3],BK.gem[4],'#ffffff'],{sp:50,g:40,life:.35,kind:'star'});if(g.gem%12===0)bossFx(g,PXFX2.FX.snowBurst,{x,y,count:5,seed:g.gem});afxText(x+((g.gem*7)%9-4),y-6,'×'+(BOSS_GEM_X*g.mult),g.hard?'#ffb070':'#ffd0e0',{life:.5,vy:-26,size:9})}
   else if(g.hits%3===0)afxBurst(x,y+2,2,['#c8f4ff','#ffffff','#62c8f4'],{sp:40,g:60,life:.25})
@@ -9033,6 +9112,7 @@ function bossDraw(){
   // 아래: 목숨·대미지
   for(let i=0;i<g.lv0;i++)x.drawImage(CATCH_ART[i<g.lives?'heart':'heartOff'],4+i*11,AH-11);
   if(g.hard)bossHardTag(x,4+g.lv0*11+3,AH-11);
+  if(g.swl>0)arcText(x,`검 +${g.swl} · 대미지 +${swBonus(g.swl)}%`,4,AH-14,['#c8ccd8','#bfe6ff','#ffd84d','#a8ecff'][swTier(g.swl)],7,'left');
   arcText(x,`대미지 ${won(g.dmg)}`,AW-4,AH-3,'#ffe08a',9,'right');
   if(g.cd>0)arcCountdown(x,g.cd);
   else if(g.t<2.2&&!g.over)arcText(x,g.hard?'하드! 한 번 맞으면 끝 · 대미지 2배':'화면을 누른 채 좌우로! 가운데 보석은 3배',AW/2,AH/2+40,g.hard?'#ffb070':'#ffffff',8);
@@ -9072,7 +9152,7 @@ const BOSS_RWD=[['💰','참가 보상',`넣은 대미지 1당 ${BOSS_PER_DMG}�
 function bossInfoText(){   // 도전 화면 아래 안내 (짧게 줄 나눠서)
   const b=bossToday(),left=bossLeft(),got=bossGot();
   const hp=bossOnline()?`보스 남은 체력 ${won(bossHpLeft())} / ${won(BOSS_HP)}`:'로그인하면 모두와 같이 체력을 깎아요';
-  return `👆 누른 채 좌우로 · 화살은 자동 (PC ← →)\n💎 가운데 보석 ${BOSS_GEM_X}배 · 노말 ❤${BOSS_LIVES} · 🔥하드 ❤${BOSS_HARD_LIVES} 대미지 ${BOSS_HARD_X}배\n💰 대미지 1당 ${BOSS_PER_DMG}골드 · 첫 도전엔 🎁 상자\n${hp}\n남은 도전 ${left}/${bossTries()} · 받은 응원 ${Math.min(got,BOSS_NEED)}/${BOSS_NEED}명${got>=BOSS_NEED?' (1번 더!)':''} · 내 대미지 ${won(b.dmg)}${BOSS.err?`\n⚠ ${BOSS.err}`:''}`;
+  return `👆 누른 채 좌우로 · 화살은 자동 (PC ← →)\n💎 가운데 보석 ${BOSS_GEM_X}배 · 노말 ❤${BOSS_LIVES} · 🔥하드 ❤${BOSS_HARD_LIVES} 대미지 ${BOSS_HARD_X}배\n💰 대미지 1당 ${BOSS_PER_DMG}골드 · 첫 도전엔 🎁 상자${state.sw>0?`\n⚔ 검 +${state.sw} · 대미지 +${swBonus(state.sw)}%`:''}\n${hp}\n남은 도전 ${left}/${bossTries()} · 받은 응원 ${Math.min(got,BOSS_NEED)}/${BOSS_NEED}명${got>=BOSS_NEED?' (1번 더!)':''} · 내 대미지 ${won(b.dmg)}${BOSS.err?`\n⚠ ${BOSS.err}`:''}`;
 }
 function bossOpenSign(tab){openWin('일일보스 눈덩이요정',[['boss','게임 방법'],['bossCheer','응원'],['bossRwd','보상'],['bossRank','오늘 순위']],tab||'boss','boss')}
 function bossIntro(){
@@ -9082,7 +9162,7 @@ function bossIntro(){
   for(const [r,c] of [[44,'rgba(90,40,160,.10)'],[34,'rgba(120,50,200,.12)']])pxDisc(x,AW/2,62,r,c);
   for(const s of [-1,1])x.drawImage(bkArt('hand'+s+'0',()=>bossHand(s,false)),AW/2+s*36-7,66);
   x.drawImage(bkArt('b01',()=>bossArt(0,{eye:1})),AW/2-BK_W/2,24);
-  const s=playerSprite('up',0);x.drawImage(s,AW/2-13,BS_PY-25);
+  const s=playerSprite('up',0);x.drawImage(s,AW/2-(s.width>>1),BS_PY-25);
   x.fillStyle='#06030c';x.fillRect(12,AH-74,AW-24,30);x.fillStyle='#8a6a2a';x.fillRect(14,AH-72,AW-28,26);x.fillStyle='#2a0a22';x.fillRect(17,AH-69,AW-34,20);x.fillStyle='#d9b04e';x.fillRect(14,AH-72,AW-28,1);
   arcText(x,'일일보스 눈덩이요정',AW/2,AH-55,'#ff9ab4',12);
   const refreshInfo=()=>{if(arc.id!=='boss'||arc.phase!=='intro')return;bossIntroUI()};
@@ -9130,7 +9210,8 @@ async function bossStart(practice,hard){
 async function bossEnd(g){
   if(arc.g!==g||arc.phase==='end')return;arc.phase='end';
   bossRecord(g);const b=bossToday();let line;
-  const sub=g.hard?`🔥 하드 · 이번 판 대미지 ${won(g.dmg)} (실제 ${won(g.raw)} × ${BOSS_HARD_X}, 보석 명중 ${g.gem}번)`:`이번 판 대미지 ${won(g.dmg)} (보석 명중 ${g.gem}번)`;
+  const swt=g.swl>0?`검 +${g.swl} 대미지 +${swBonus(g.swl)}%`:'';
+  const sub=g.hard?`🔥 하드 · 이번 판 대미지 ${won(g.dmg)} (실제 ${won(g.raw)} × ${BOSS_HARD_X}${swt?` · ${swt}`:''}, 보석 명중 ${g.gem}번)`:`이번 판 대미지 ${won(g.dmg)} (${swt?`${swt} · `:''}보석 명중 ${g.gem}번)`;
   line=g.practice?`${sub}\n연습 판이라 기록은 안 남아요.`:g.late?`${sub}\n날이 바뀌어서 순위에는 안 들어가요 (참가 골드만 받아요)`:`${g.closed?'⏰ 23:58 정산 시간이라 판이 끝났어요\n':''}${sub}\n오늘 내 합계 ${won(b.dmg)} · 남은 도전 ${bossLeft()}번`;
   const show=()=>{if(arc.id!=='boss'||arc.g!==g)return;const r=online.user?BOSS.list.findIndex(x=>x.uid===online.user.uid):-1;
     arcSet(`${line}${r>=0?`\n오늘 순위 ${r+1}등 / ${BOSS.list.length}명`:''}${bossOnline()&&!g.practice?`\n보스 남은 체력 ${won(bossHpLeft())}`:''}${g.pay?`\n💰 참가 보상 +${won(g.pay)}골드`:''}${g.gotBox?'\n🎁 오늘 첫 도전 보상 상자 +1':''}${BOSS.err?`\n⚠ ${BOSS.err}`:''}`,[
