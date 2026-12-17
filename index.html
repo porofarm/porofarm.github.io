@@ -6944,12 +6944,16 @@ function restoreBackup(i){
   if(online.user&&online.cloudChecked){online.lastJson='';pushOnline(true)}
   toast('예전 기록으로 되돌렸어요');
 }
+function swKeep(json){   // 검을 모르는 옛 버전 창이 올린 기록이면(sw 칸 자체가 없음) 같은 캐릭터·같은 시즌일 때 이 기기의 검을 지킴
+  try{const cs=JSON.parse(json);if(!cs||typeof cs!=='object'||('sw' in cs)||!(state.sw>=0)||cs.uid!==state.uid||cs.season!==state.season)return -1;return state.sw}catch(_){return -1}
+}
 function adoptCloud(json,msg,at,mod){
-  clearTimeout(online.pushT);
+  clearTimeout(online.pushT);const keepSw=swKeep(json);
   if(localStorage.getItem(SAVE_KEY)!==json) backupLocal(msg||'서버 기록');
   localStorage.setItem(SAVE_KEY,json);state=load();state.owner=online.user.uid;state.acctRule=1;state.lastSync=at||Date.now();lastContent=contentKey(state);pendingMod=false;if(Number.isFinite(mod))state.modAt=Math.max(state.modAt||0,mod);
+  const swFix=keepSw>=0&&state.sw<0;if(swFix){state.sw=keepSw;state.modAt=Math.max(state.modAt||0,clockNow()+1);lastContent=contentKey(state)}
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(_){}
-  online.lastJson=JSON.stringify({...state,lastSync:0});
+  online.lastJson=swFix?'':JSON.stringify({...state,lastSync:0});if(swFix)setTimeout(()=>pushSoon(),0);
   applyTestGear();seasonCheck(true);redrawCritters();refresh();if(typeof renderAccount==='function')renderAccount();
   if(msg) toast(msg);
 }
@@ -6982,7 +6986,8 @@ function pushOnline(force){
 async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저장 문서를, 골드·이름·색이 그대로면 순위 문서를 건너뜀
   clearTimeout(online.pushT);
   if(online.status!=='ready'||!online.user) return;
-  if(!online.api||online.inactive) return;   // 다른 기기에서 접속 중이면 이 기기는 서버에 안 올림
+  if(!online.api||online.inactive) return;
+  if(verOld) return;   // 게임이 새 버전으로 바뀐 뒤의 옛 창은 서버에 안 올림 (새 버전 기록을 옛 모양으로 덮어쓰지 않게)   // 다른 기기에서 접속 중이면 이 기기는 서버에 안 올림
   if(maintActive()) return;   // 시즌 1 종료 점검 중에는 서버에 아무것도 안 올림
   if(!online.cloudChecked||!state.created) return;   // 서버 기록을 확인하기 전이거나 캐릭터를 만들기 전에는 절대 올리지 않음 (다른 기기 기록 덮어쓰기 방지)
   online.lastPush=Date.now();
@@ -7003,6 +7008,40 @@ async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저�
     fkClaim();
   }catch(e){console.error(e);clearTimeout(online.retryT);online.retryT=setTimeout(()=>pushOnline(true),15000)}   // 실패하면 15초 뒤 다시
 }
+/* ===== 새 버전 알아채기: 게임이 업데이트되면 열려 있던 옛 창은 서버에 저장하지 않고, 하던 일이 끝나면 새 버전으로 다시 열림 ===== */
+let verOld=false,verTag=null,verAt=0,verBusy=false,verFullAt=0;
+const verHash=t=>{let h=7;for(let i=0;i<t.length;i+=3)h=(h*31+t.charCodeAt(i))|0;return (h>>>0).toString(36)+'.'+t.length};   // APP_VER와 같은 계산
+const VER_ON=/(^|\.)github\.io$/.test(location.hostname)&&APP_VER!=='0';
+async function verCheck(){
+  if(!VER_ON||verOld||verBusy||document.hidden||Date.now()-verAt<60000) return;
+  verAt=Date.now();verBusy=true;
+  try{
+    const url=location.pathname;
+    let tag='';try{const h=await fetch(url,{method:'HEAD',cache:'no-store'});if(h.ok)tag=h.headers.get('etag')||h.headers.get('last-modified')||''}catch(_){}
+    if(tag){if(verTag===null){verTag=tag;if(performance.now()<10*60000)return}else if(tag===verTag)return}   // 파일 표시가 그대로면 내려받지 않음
+    if(verFullAt&&Date.now()-verFullAt<20*60000) return;   // 게임 파일 전체는 20분에 한 번까지만 내려받음
+    verFullAt=Date.now();
+    const r=await fetch(url+'?v='+Date.now(),{cache:'no-store'});if(!r.ok) return;
+    const doc=new DOMParser().parseFromString(await r.text(),'text/html');
+    const ss=[...doc.querySelectorAll('script:not([src])')].map(x=>x.textContent||'');
+    if(!ss.some(x=>x.includes('const APP_VER'))) return;   // 게임 파일을 못 받았으면 넘어감
+    if(tag)verTag=tag;
+    if(ss.some(x=>verHash(x)===APP_VER)) return;          // 지금 버전 그대로
+    verOld=true;verGo();
+  }catch(e){console.error(e)}finally{verBusy=false}
+}
+function verGo(){
+  clearTimeout(online.pushT);try{save()}catch(_){}   // 이 기기에는 저장 (서버에는 새 버전이 열린 뒤에 올림)
+  const busy=()=>arc.id||menuOpen||dlgOpenRef()||(typeof shopOpen!=='undefined'&&shopOpen);
+  const go=()=>{
+    try{const last=Number(sessionStorage.getItem('poro_verReload'))||0;if(Date.now()-last<5*60000){toast('게임이 업데이트됐어요. 창을 닫고 다시 열어 주세요');return}sessionStorage.setItem('poro_verReload',String(Date.now()))}catch(_){}
+    toast('게임이 업데이트됐어요! 새 버전으로 다시 열게요');setTimeout(()=>location.replace(location.pathname+'?r='+Date.now()),1200)};
+  const wait=()=>{if(!busy())go();else setTimeout(wait,2000)};
+  if(busy())toast('게임이 업데이트됐어요. 지금 하던 걸 마치면 새 버전으로 다시 열게요');
+  wait();
+}
+try{if(/^\?r=\d+$/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)}catch(_){}
+setTimeout(verCheck,60000);setInterval(verCheck,5*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
 /* ----- 낚시왕: 매일 그날 가장 큰 물고기 순위 (seasons/fk{날짜}/players, gold = 크기×10) ----- */
 async function loadFk(d,force){
   if(online.status!=='ready'||!online.api) return null;online.fkCache=online.fkCache||{};const c=online.fkCache[d];
@@ -8022,10 +8061,10 @@ function buildSys(){
    받았는지는 저장(state.mailGot)에 기록. */
 const MAIL_ADMIN_NO='3LUREKFC',MAIL_GOLD_MAX=10000000,MAIL_N_MAX=9999;
 let mailBoxEl=null,mailAdmEl=null,mailList=[],mailUnsub=null,mailFor='',mailAdmList=[],mailAdmUnsub=null;
-const mailItems=()=>[['gold','골드',null],['plots','밭 칸 (늘려 주기)',null],['bait','미끼',null],['stones','강화석',null],...CROPS.map(c=>['seed:'+c.id,`${c.name} 씨앗`,null]),...CROPS.map(c=>['crop:'+c.id,c.name,null]),...FISH.map(f=>['fish:'+f.id,f.name,null])];
+const mailItems=()=>[['gold','골드',null],['plots','밭 칸 (늘려 주기)',null],['bait','미끼',null],['stones','강화석',null],['sw','검 (수량 = 강화 단계로 맞춰 주기, 1~10)',null],...CROPS.map(c=>['seed:'+c.id,`${c.name} 씨앗`,null]),...CROPS.map(c=>['crop:'+c.id,c.name,null]),...FISH.map(f=>['fish:'+f.id,f.name,null])];
 function mailClean(m){   // 서버에서 받은 우편을 안전한 값으로
   const n=v=>Math.max(0,Math.min(MAIL_N_MAX,Math.floor(Number(v)||0)));
-  const it=m.items&&typeof m.items==='object'?m.items:{},o={seeds:{},crops:{},fish:{},stones:n(it.stones),bait:n(it.bait),plots:Math.min(PLOT_COUNT,n(it.plots))};
+  const it=m.items&&typeof m.items==='object'?m.items:{},o={seeds:{},crops:{},fish:{},stones:n(it.stones),bait:n(it.bait),plots:Math.min(PLOT_COUNT,n(it.plots)),sw:Math.min(SW_MAX,n(it.sw))};
   for(const k in it.seeds||{}) if(CBY[k]&&n(it.seeds[k]))o.seeds[k]=n(it.seeds[k]);
   for(const k in it.crops||{}) if(CBY[k]&&n(it.crops[k]))o.crops[k]=n(it.crops[k]);
   for(const k in it.fish||{}) if(FISH_BY[k]&&n(it.fish[k]))o.fish[k]=n(it.fish[k]);
@@ -8036,7 +8075,7 @@ function mailGiftText(c){
   for(const k in c.items.seeds)a.push(`${CBY[k].name} 씨앗 ${c.items.seeds[k]}개`);
   for(const k in c.items.crops)a.push(`${CBY[k].name} ${c.items.crops[k]}개`);
   for(const k in c.items.fish)a.push(`${FISH_BY[k].name} ${c.items.fish[k]}마리`);
-  if(c.items.plots)a.push(`밭 ${c.items.plots}칸`);if(c.items.stones)a.push(`강화석 ${c.items.stones}개`);if(c.items.bait)a.push(`미끼 ${c.items.bait}개`);
+  if(c.items.sw)a.push(`검 +${c.items.sw}`);if(c.items.plots)a.push(`밭 ${c.items.plots}칸`);if(c.items.stones)a.push(`강화석 ${c.items.stones}개`);if(c.items.bait)a.push(`미끼 ${c.items.bait}개`);
   return a.join(', ');
 }
 function mailCanGet(m){return m.ts>=seasonEndAt(seasonId()-1)&&(m.to!=='*'||(Number(state.since)||0)<m.ts)}   // 지난 시즌에 보낸 우편은 새 시즌에 안 보임 (우편도 시즌마다 초기화)
@@ -8076,6 +8115,7 @@ function mailTake(m){
   for(const k in it.crops)state.crops[k]=(state.crops[k]|0)+it.crops[k];
   for(const k in it.fish)state.fish[k]=(state.fish[k]|0)+it.fish[k];
   state.stones=(state.stones|0)+it.stones;state.bait=(state.bait|0)+it.bait;if(it.plots)state.plotsOwned=Math.min(PLOT_COUNT,(state.plotsOwned|0)+it.plots);
+  if(it.sw&&it.sw>state.sw){state.sw=it.sw;try{redrawCritters()}catch(_){}}   // 검: 그 단계로 맞춰 줌 (더 높으면 그대로)
   state.mailGot.push(m.id);if(state.mailGot.length>300)state.mailGot=state.mailGot.slice(-300);
   return true;
 }
@@ -8108,8 +8148,8 @@ function renderMailAdm(){
   const qty=el('input',{type:'number',min:'1',max:String(MAIL_N_MAX),value:'1',style:'width:70px'});
   const add=el('button',{class:'btn',type:'button',text:'물건 추가'});
   const list=el('div',{class:'small'});
-  const showList=()=>{list.replaceChildren(...D.items.map((x,i)=>{const r=el('button',{class:'btn',type:'button',text:'빼기'});r.addEventListener('click',()=>{D.items.splice(i,1);showList()});return el('div',{class:'row'},el('div',{class:'grow',text:`${mailItems().find(e=>e[0]===x.k)[1]} × ${x.n}`}),r)}))};
-  add.addEventListener('click',()=>{const n=Math.max(1,Math.min(MAIL_N_MAX,Math.floor(Number(qty.value)||0)));const f=D.items.find(x=>x.k===sel.value);if(f)f.n=Math.min(MAIL_N_MAX,f.n+n);else D.items.push({k:sel.value,n});showList()});
+  const showList=()=>{list.replaceChildren(...D.items.map((x,i)=>{const r=el('button',{class:'btn',type:'button',text:'빼기'});r.addEventListener('click',()=>{D.items.splice(i,1);showList()});return el('div',{class:'row'},el('div',{class:'grow',text:x.k==='sw'?`검 +${x.n}으로 맞춰 주기`:`${mailItems().find(e=>e[0]===x.k)[1]} × ${x.n}`}),r)}))};
+  add.addEventListener('click',()=>{const n=Math.max(1,Math.min(MAIL_N_MAX,Math.floor(Number(qty.value)||0)));const f=D.items.find(x=>x.k===sel.value);if(sel.value==='sw'){const v=Math.min(SW_MAX,n);if(f)f.n=v;else D.items.push({k:'sw',n:v})}else if(f)f.n=Math.min(MAIL_N_MAX,f.n+n);else D.items.push({k:sel.value,n});showList()});
   const msg=el('textarea',{rows:'3',maxlength:'200',placeholder:'편지 내용 (200자까지)'});msg.value=D.msg;msg.addEventListener('input',()=>{D.msg=msg.value});
   const days=el('input',{type:'number',min:'1',max:'30',style:'width:60px'});days.value=D.days;days.addEventListener('input',()=>{D.days=Math.max(1,Math.min(30,Math.floor(Number(days.value)||7)))});
   const send=el('button',{class:'btn on',type:'button',text:'보내기'});
@@ -8135,7 +8175,7 @@ async function loadUsers(){
   userListBusy=false;if(mailAdmEl){delete mailAdmEl.dataset.built;renderMailAdm()}
 }
 /* 운영자: 유저의 지금 서버 기록과 백업(업데이트 전·하루 백업)을 비교해 보고, 줄어든 만큼 우편 초안을 채움 */
-function recSum(json){try{const x=JSON.parse(json);const fish=Object.values(x.fish||{}).reduce((a,b)=>a+(b|0),0);const used=(x.plots||[]).reduce((m,p,i)=>p?i+1:m,0);const owned=Math.max(x.plotsOwned|0,used,START_PLOTS);const up=(x.plotLv||[]).slice(0,owned).reduce((a,b)=>a+(b|0),0);return {x,gold:Math.floor(x.gold||0),plots:owned,up,fish,bait:x.bait|0,stones:x.stones|0}}catch(_){return null}}
+function recSum(json){try{const x=JSON.parse(json);const fish=Object.values(x.fish||{}).reduce((a,b)=>a+(b|0),0);const used=(x.plots||[]).reduce((m,p,i)=>p?i+1:m,0);const owned=Math.max(x.plotsOwned|0,used,START_PLOTS);const up=(x.plotLv||[]).slice(0,owned).reduce((a,b)=>a+(b|0),0);return {x,gold:Math.floor(x.gold||0),plots:owned,up,fish,bait:x.bait|0,stones:x.stones|0,sw:Number.isInteger(x.sw)?x.sw:-1}}catch(_){return null}}
 async function openUserRecords(u){
   if(!online.user) return;
   const {db,F}=online.api;let cur=null,baks=[];
@@ -8144,7 +8184,7 @@ async function openUserRecords(u){
   if(!cur&&!baks.length){toast('기록을 읽지 못했어요 (아직 백업이 없거나 권한 문제)');return}
   closeMenu();
   const fmt=t=>{if(!t)return '-';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
-  const line=(r,s)=>`${r.why||''} ${fmt(r.at)} — 골드 ${won(s.gold)} · 밭 ${s.plots}칸(업글 ${s.up}) · 물고기 ${s.fish} · 미끼 ${s.bait} · 강화석 ${s.stones}`;
+  const line=(r,s)=>`${r.why||''} ${fmt(r.at)} — 골드 ${won(s.gold)} · 밭 ${s.plots}칸(업글 ${s.up}) · 물고기 ${s.fish} · 미끼 ${s.bait} · 강화석 ${s.stones} · 검 ${s.sw>=0?'+'+s.sw:'없음'}`;
   const cs=cur&&recSum(cur.json);
   let text=`${u.name} (${u.no})\n`+(cs?line(cur,cs):'지금 서버 기록 없음');
   try{const L=cur&&JSON.parse(cur.json).flog;if(L&&L.v===1){   // 낚시 기록 요약 (매크로 확인용)
@@ -8163,6 +8203,7 @@ async function openUserRecords(u){
       if(bs.plots>cs.plots)D.items.push({k:'plots',n:bs.plots-cs.plots});
       if(bs.bait>cs.bait)D.items.push({k:'bait',n:bs.bait-cs.bait});
       if(bs.stones>cs.stones)D.items.push({k:'stones',n:bs.stones-cs.stones});
+      if(bs.sw>cs.sw&&bs.x.season===cs.x.season){if(bs.sw>=1)D.items.push({k:'sw',n:bs.sw});else D.gold+=SW_PRICE}   // 같은 시즌에 사라진 검: 그 단계로 맞춰 줌 (+0이면 검 값 골드)
       for(const f of FISH){const a=(bs.x.fish||{})[f.id]|0,b=(cs.x.fish||{})[f.id]|0;if(a>b)D.items.push({k:'fish:'+f.id,n:a-b})}
       closeDlg();openMenu();showTab('sys');if(mailAdmEl){delete mailAdmEl.dataset.built;renderMailAdm();mailAdmEl.scrollIntoView({block:'start'})}
       toast('차이만큼 우편 초안을 채웠어요. 확인하고 보내 주세요 (밭 업그레이드 차이는 골드로 직접 더해 주세요)');
@@ -8197,8 +8238,9 @@ async function mailSend(btn){
   if(!online.user){toast('구글 로그인을 해야 보낼 수 있어요');return}
   const to=D.all?'*':D.to;
   if(!D.all&&!/^[A-Z0-9]{8}$/.test(to)){toast('받는 사람 플레이어 번호(8자리)를 넣거나 "모든 플레이어"를 체크하세요');return}
-  const items={seeds:{},crops:{},fish:{},stones:0,bait:0,plots:0};
-  for(const x of D.items){const [t,id]=x.k.split(':');if(t==='seed')items.seeds[id]=(items.seeds[id]|0)+x.n;else if(t==='crop')items.crops[id]=(items.crops[id]|0)+x.n;else if(t==='fish')items.fish[id]=(items.fish[id]|0)+x.n;else if(t==='stones')items.stones+=x.n;else if(t==='bait')items.bait+=x.n;else if(t==='plots')items.plots+=x.n}
+  const items={seeds:{},crops:{},fish:{},stones:0,bait:0,plots:0,sw:0};
+  for(const x of D.items){const [t,id]=x.k.split(':');if(t==='seed')items.seeds[id]=(items.seeds[id]|0)+x.n;else if(t==='crop')items.crops[id]=(items.crops[id]|0)+x.n;else if(t==='fish')items.fish[id]=(items.fish[id]|0)+x.n;else if(t==='stones')items.stones+=x.n;else if(t==='bait')items.bait+=x.n;else if(t==='plots')items.plots+=x.n;else if(t==='sw')items.sw=Math.max(items.sw,Math.min(SW_MAX,x.n))}
+  if(!items.sw)delete items.sw;   // 검이 없는 우편은 예전 모양 그대로
   if(!D.gold&&!D.items.length&&!D.msg.trim()){toast('보낼 골드·물건·내용이 없어요');return}
   if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent=`${to==='*'?'모든 플레이어':to}에게 정말 보내기`;setTimeout(()=>{btn.dataset.arm='';btn.textContent='보내기'},4000);return}
   btn.disabled=true;
