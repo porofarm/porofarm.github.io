@@ -133,6 +133,7 @@ h2{color:var(--text)}
 .btn{background:var(--accent);color:var(--accent-ink)}
 .btn.on{background:var(--ok)}
 .btn.hard{background:#c8402a;color:#fff4e0}
+.btn.prac{background:#4a5a8a;color:#eef2ff}
 .btn:disabled{background:rgba(255,255,255,.12);color:var(--sub);opacity:1}
 .tab{background:rgba(24,32,46,.55);color:var(--sub);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .tab.on{background:var(--accent);color:var(--accent-ink)}
@@ -3295,7 +3296,7 @@ const ARC_RULES={
 };
 function arcIntro(){
   cancelAnimationFrame(arc.raf);arc.phase='intro';const id=arc.id,g=ARC_BY[id];
-  if(id==='boss'){bossIntro();return}
+  if(id==='boss'){bossPrac=0;bossIntro();return}
   arcDrawTitle();
   if(id==='slot'){slotIntro();return}
   if(id==='shell'){arcStart('shell');return}
@@ -9030,7 +9031,7 @@ const BOSS_HOW=[['⏱','1분 동안 싸워요','시간이 지날수록 탄이 �
   ['💎','가운데 보석을 노려요',`작은 보석을 맞히면 대미지 ${BOSS_GEM_X}배!`],
   ['❤',`${BOSS_LIVES}번 맞으면 끝`,'그때까지 넣은 대미지는 모두 기록돼요.'],
   ['🔥','노말과 하드 중 골라요',`도전할 때 골라요. 하드는 탄이 훨씬 많고 빠르고, 고드름이 처음부터 떨어지고, ${BOSS_HARD_LIVES}번만 맞아도 끝나요. 대신 넣은 대미지가 ${BOSS_HARD_X}배로 들어가요 (순위·보스 체력·골드 모두).`],
-  ['🗓','하루 1번 도전','노말이든 하드든 하루 1번이에요. 00시에 도전 횟수와 응원이 다시 생겨요.'],
+  ['🗓','하루 1번 도전','노말이든 하드든 하루 1번이에요. 00시에 도전 횟수와 응원이 다시 생겨요. 아래 「일일보스 연습하기」는 노말·하드 모두 몇 번이든 할 수 있어요 (기록·보상 없음).'],
   ['🌙','23:58~00:00은 정산 시간','이 2분은 도전할 수 없어요. 싸우던 판도 23:58에 끝나고 그때까지 대미지가 기록돼요.'],
   ['🤝','보스 체력은 모두 함께','다 같이 깎아요. 쓰러지면 그날은 더 싸울 수 없어요.']];
 const BOSS_CHEER=[['📣','다른 사람을 응원해요',`마을에서 다른 사람에게 말을 걸면 [응원하기]가 있어요. 하루 ${BOSS_GIVE}번, 같은 사람에겐 1번.`],
@@ -9060,13 +9061,23 @@ function bossIntro(){
   bossIntroUI();
   if(bossOnline()){Promise.all([bossLoad(true),bossCheersLoad(true)]).then(refreshInfo)}
 }
+let bossPrac=0;   // 1이면 시작 화면에 연습 고르기 버튼만
+function bossPracUI(){   // 일일보스 연습하기: 노말·하드 몇 번이든 (순위·보스 체력·골드·상자·칭호에 안 들어감)
+  bossPrac=1;
+  arcSet(`🎯 일일보스 연습하기\n노말·하드 모두 몇 번이든 할 수 있어요.\n연습 판은 순위·보스 체력·골드·상자에 안 들어가요.${bossOnline()?'':'\n(로그인하면 진짜 도전도 할 수 있어요)'}`,[
+    arcBtn(`연습: 노말 (❤${BOSS_LIVES})`,()=>bossStart(true,false),'btn on'),
+    arcBtn(`연습: 🔥하드 (❤${BOSS_HARD_LIVES} · 대미지 ${BOSS_HARD_X}배)`,()=>bossStart(true,true),'btn hard'),
+    ...(bossOnline()?[arcBtn('← 진짜 도전으로',()=>{bossPrac=0;bossIntroUI()})]:[]),
+    arcBtn('나가기',closeArcade)]);
+}
 function bossIntroUI(){
+  if(bossPrac||!bossOnline())return bossPracUI();
   const left=bossLeft(),btns=[];
-  if(!bossOnline()){btns.push(arcBtn('연습: 노말 (❤3, 로그인 안 하면 기록이 안 남아요)',()=>bossStart(true,false),'btn on'),arcBtn(`연습: 🔥하드 (❤${BOSS_HARD_LIVES}, 대미지 ${BOSS_HARD_X}배)`,()=>bossStart(true,true),'btn hard'))}
-  else if(bossClosed())btns.push(arcBtn('정산 중이에요 (00시에 다시 열려요)',()=>{},'btn'));
+  if(bossClosed())btns.push(arcBtn('정산 중이에요 (00시에 다시 열려요)',()=>{},'btn'));
   else if(bossDead())btns.push(arcBtn('오늘은 이미 쓰러졌어요 (00시에 다시 나타나요)',()=>{},'btn'));
   else if(left>0)btns.push(arcBtn(`노말 도전 (❤${BOSS_LIVES} · 오늘 ${left}번 남음)`,()=>bossStart(false,false),'btn on'),arcBtn(`🔥하드 도전 (❤${BOSS_HARD_LIVES} · 대미지 ${BOSS_HARD_X}배)`,()=>bossStart(false,true),'btn hard'));
   else btns.push(arcBtn(`오늘 도전 끝 (응원 ${BOSS_NEED}명이면 1번 더)`,()=>{},'btn'));
+  btns.push(arcBtn('🎯 일일보스 연습하기 (노말·하드 무제한)',bossPracUI,'btn prac'));
   if(TEST_MODE)btns.push(arcBtn('[시험] 오늘 횟수 초기화',()=>{const b=bossToday();b.used=0;save();bossIntroUI()},'btn'));
   btns.push(arcBtn('나가기',closeArcade));
   arcSet(bossInfoText(),btns);
@@ -9095,7 +9106,7 @@ async function bossEnd(g){
   line=g.practice?`${sub}\n연습 판이라 기록은 안 남아요.`:g.late?`${sub}\n날이 바뀌어서 순위에는 안 들어가요 (참가 골드만 받아요)`:`${g.closed?'⏰ 23:58 정산 시간이라 판이 끝났어요\n':''}${sub}\n오늘 내 합계 ${won(b.dmg)} · 남은 도전 ${bossLeft()}번`;
   const show=()=>{if(arc.id!=='boss'||arc.g!==g)return;const r=online.user?BOSS.list.findIndex(x=>x.uid===online.user.uid):-1;
     arcSet(`${line}${r>=0?`\n오늘 순위 ${r+1}등 / ${BOSS.list.length}명`:''}${bossOnline()&&!g.practice?`\n보스 남은 체력 ${won(bossHpLeft())}`:''}${g.pay?`\n💰 참가 보상 +${won(g.pay)}골드`:''}${g.gotBox?'\n🎁 오늘 첫 도전 보상 상자 +1':''}${BOSS.err?`\n⚠ ${BOSS.err}`:''}`,[
-      bossLeft()>0&&!bossDead()&&!bossClosed()&&!g.practice?arcBtn(`한 번 더 (${bossLeft()}번 남음 · 노말/하드 골라요)`,()=>bossIntro(),'btn on'):g.practice?arcBtn('다시 연습 (노말/하드 골라요)',()=>bossIntro(),'btn on'):arcBtn(bossDead()?'눈덩이요정이 쓰러졌어요!':'오늘 도전 끝',()=>{},'btn'),
+      bossLeft()>0&&!bossDead()&&!bossClosed()&&!g.practice?arcBtn(`한 번 더 (${bossLeft()}번 남음 · 노말/하드 골라요)`,()=>{bossPrac=0;bossIntro()},'btn on'):g.practice?arcBtn('다시 연습 (노말/하드 골라요)',()=>{bossPrac=1;bossIntro()},'btn on'):arcBtn(bossDead()?'눈덩이요정이 쓰러졌어요!':'오늘 도전 끝',()=>{},'btn'),
       ...((state.bossBox|0)>0?[arcBtn(`🎁 상자 열기 (${state.bossBox|0})`,()=>{bossOpenBox();show()})]:[]),arcBtn('순위 보기',()=>{closeArcade();bossOpenSign('bossRank')}),arcBtn('나가기',closeArcade)])};
   show();
   if(g.pushing){await g.pushing;show()}
