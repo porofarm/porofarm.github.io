@@ -132,6 +132,7 @@ h2{color:var(--text)}
 .row{border-bottom-color:rgba(255,255,255,.12)}
 .btn{background:var(--accent);color:var(--accent-ink)}
 .btn.on{background:var(--ok)}
+.btn.hard{background:#c8402a;color:#fff4e0}
 .btn:disabled{background:rgba(255,255,255,.12);color:var(--sub);opacity:1}
 .tab{background:rgba(24,32,46,.55);color:var(--sub);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .tab.on{background:var(--accent);color:var(--accent-ink)}
@@ -8554,6 +8555,7 @@ var PXFX3=(()=>{var Vt=Object.defineProperty;var _o=Object.getOwnPropertyDescrip
    보상: 대미지 1당 2골드 + 그날 첫 도전 상자, 격파 시 도전한 모두 2,000골드 + 상자, 순위 5,000·3,000·2,000골드와 1등 칭호(다음 날 00시 이후 정산). 장비는 대미지에 영향 없음. */
 const BOSS_HP=19000;       // 공용 체력: 시험 판(피하는 봇 120판) 평균 대미지 약 640 × 30번. 실제 기록이 쌓이면 다시 맞추기
 const BOSS_DUR=60,BOSS_LIVES=3,BOSS_GEM_X=3,BOSS_GIVE=5,BOSS_NEED=3;
+const BOSS_HARD_X=2,BOSS_HARD_LIVES=1,BOSS_HARD_PH=8,BOSS_HARD_SP=1.15,BOSS_HARD_RATE=1.3,BOSS_HARD_HAND=2.4;   // 하드: 넣은 대미지 2배(순위·보스 체력·골드 모두), 목숨 1번, 탄이 더 많고 빠름. 도전 횟수는 노말과 같이 씀
 const BOSS_PER_DMG=2,BOSS_KILL_GOLD=2000,BOSS_PRIZE=[5000,3000,2000],BOSS_TITLE='눈덩이요정 슬레이어';
 // 보상 상자: [등급, 종류, id, 개수, 무게] — 무게 합 300 → 흔함 60% · 보통 25% · 좋음 11% · 귀함 3.5% · 대박 0.5%. 한 개 값 100골드 아래(무·당근·상추·잡어·돌~금)는 안 넣음
 const BOSS_BOX=[
@@ -8887,9 +8889,10 @@ function bossBg(){   // 마왕의 방: 어두운 돌 벽 + 기둥 둘 + 찢어�
 }
 function bossInitFx(g){g.fr=typeof PXFX2!=='undefined'?PXFX2.createFrame(AW,AH):null;if(g.fr){g.fimg=new ImageData(AW,AH);g.fcv=mkCanvas(AW,AH)}g.fx=[]}
 function bossFx(g,mod,o,lib){if(g.sim||!g.fr)return;const L=lib||PXFX2;if(!L||!mod)return;if(g.fx.length>14){const i=g.fx.findIndex(f=>!f.loop);if(i>=0)g.fx.splice(i,1)}g.fx.push({f:PXFX2.createFx(mod,o)})}
-function bossNew(sim){
-  return {sim:!!sim,t:0,rt:0,cd:sim?0:1.8,x:AW/2,tx:AW/2,lives:BOSS_LIVES,inv:0,dmg:0,gem:0,hits:0,shots:[],bul:[],fireT:0,
-    bx:AW/2,by:46,tm:{a:1.2,r:2,s:0,w:0,b:0},sa:0,warn:0,eyeT:0,hitT:0,gemT:0,over:'',hpStart:bossHpLeft(),shake:0,pops:[],lastPop:0,d:bossDay()};
+function bossNew(sim,hard){
+  const lv=hard?BOSS_HARD_LIVES:BOSS_LIVES;
+  return {sim:!!sim,hard:!!hard,mult:hard?BOSS_HARD_X:1,t:0,rt:0,cd:sim?0:1.8,x:AW/2,tx:AW/2,lives:lv,lv0:lv,inv:0,dmg:0,raw:0,gem:0,hits:0,shots:[],bul:[],fireT:0,
+    bx:AW/2,by:46,tm:{a:1.2,r:2,s:0,w:0,b:0,h:2.5},sa:0,warn:0,eyeT:0,hitT:0,gemT:0,over:'',hpStart:bossHpLeft(),shake:0,pops:[],lastPop:0,d:bossDay()};
 }
 // 탄 쏘기 도구
 function bsRing(g,n,sp,off,k='o',ox=0){const X=g.bx+ox,Y=g.by+8;for(let i=0;i<n;i++){const a=off+i*Math.PI*2/n;g.bul.push({x:X,y:Y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:k==='O'?3:2,k})}}
@@ -8916,7 +8919,8 @@ function bossStep(g,dt,rnd=Math.random){
     if(ex*ex+ey*ey<1){g.shots.splice(i,1);if(Math.abs(s.x-gx)<=2.6)bossDamage(g,BOSS_GEM_X,gx,gy,true);else bossDamage(g,1,s.x,s.y,false);continue}   // 보석 줄(가운데 ±2.6px)에 맞으면 3배
     if(s.y<BS_TOPHUD)g.shots.splice(i,1)}
   // 탄막: 10초마다 한 단계씩 어려워짐
-  const ph=Math.min(5,Math.floor(T/10)),sp=1+T/60*.55,tm=g.tm;for(const k in tm)tm[k]-=dt;
+  const HD=g.hard,ph=Math.min(5,Math.floor(T/(HD?BOSS_HARD_PH:10))),sp=(1+T/60*.55)*(HD?BOSS_HARD_SP:1),tm=g.tm;for(const k in tm)tm[k]-=dt*(HD?BOSS_HARD_RATE:1);
+  if(HD&&tm.h<=0){tm.h=BOSS_HARD_HAND;g.hs=g.hs?0:1;bsAim(g,1,0,100*sp,'O',g.hs?-36:36)}   // 하드: 양손에서 번갈아 빠른 큰 탄
   const spin=T*(ph>=4?2.6:1.9);
   if(ph===0){if(tm.a<=0){tm.a=1.05;bsAim(g,3,.5,62*sp)}if(tm.r<=0){tm.r=2.3;bsRing(g,10,46*sp,T)}}
   else if(ph===1){if(tm.a<=0){tm.a=.85;bsAim(g,3,.45,70*sp,'o',(rnd()<.5?-30:30))}if(tm.r<=0){tm.r=1.7;bsRing(g,14,50*sp,T*.7,'O')}}
@@ -8935,9 +8939,9 @@ function bossStep(g,dt,rnd=Math.random){
   else if(g.hpStart-g.dmg<=0)bossFinish(g,'kill');
 }
 function bossDamage(g,n,x,y,gem){
-  g.dmg+=n;g.hits++;g.hitT=.06;if(gem){g.gem++;g.gemT=.12}
+  g.raw+=n;g.dmg+=n*g.mult;g.hits++;g.hitT=.06;if(gem){g.gem++;g.gemT=.12}
   if(g.sim)return;
-  if(gem){afxBurst(x,y,4,[BK.gem[3],BK.gem[4],'#ffffff'],{sp:50,g:40,life:.35,kind:'star'});if(g.gem%12===0)bossFx(g,PXFX2.FX.snowBurst,{x,y,count:5,seed:g.gem});afxText(x+((g.gem*7)%9-4),y-6,'×3','#ffd0e0',{life:.5,vy:-26,size:9})}
+  if(gem){afxBurst(x,y,4,[BK.gem[3],BK.gem[4],'#ffffff'],{sp:50,g:40,life:.35,kind:'star'});if(g.gem%12===0)bossFx(g,PXFX2.FX.snowBurst,{x,y,count:5,seed:g.gem});afxText(x+((g.gem*7)%9-4),y-6,'×'+(BOSS_GEM_X*g.mult),g.hard?'#ffb070':'#ffd0e0',{life:.5,vy:-26,size:9})}
   else if(g.hits%3===0)afxBurst(x,y+2,2,['#c8f4ff','#ffffff','#62c8f4'],{sp:40,g:60,life:.25})
 }
 function bossHurt(g){
@@ -8969,7 +8973,7 @@ function bossDraw(){
   x.drawImage(bossBg(),0,0);
   // 보스 뒤 보랏빛 기운 (도트 단계 원)
   const T=g.t,ox=Math.round(g.bx),oy=Math.round(g.by);
-  for(const [r,c] of [[44,'rgba(90,40,160,.10)'],[34,'rgba(120,50,200,.10)'],[24,'rgba(150,60,220,.12)']])pxDisc(x,ox,oy+2,r,c);
+  for(const [r,c] of g.hard?[[46,'rgba(140,20,50,.12)'],[35,'rgba(190,30,60,.12)'],[24,'rgba(230,60,70,.14)']]:[[44,'rgba(90,40,160,.10)'],[34,'rgba(120,50,200,.10)'],[24,'rgba(150,60,220,.12)']])pxDisc(x,ox,oy+2,r,c);
   // 손 두 개 (탄 쏠 때 벌어짐)
   const open=g.eyeT>0,hb=Math.round(Math.sin(T*2.2)*2);
   for(const s of [-1,1]){const h=bkArt('hand'+s+(open?1:0),()=>bossHand(s,open));x.drawImage(h,ox+s*36-7,oy+6+hb*s)}
@@ -8997,14 +9001,21 @@ function bossDraw(){
   const tl=Math.max(0,BOSS_DUR-g.t);x.fillStyle='#211d2c';x.fillRect(48,10,AW-52,3);x.fillStyle=tl<10?'#ffd84d':'#8a80c0';x.fillRect(48,10,Math.round((AW-52)*tl/BOSS_DUR),3);
   arcText(x,`${Math.ceil(tl)}초`,4,15,tl<10?'#ffd84d':'#c8c0e8',7,'left');
   // 아래: 목숨·대미지
-  for(let i=0;i<BOSS_LIVES;i++)x.drawImage(CATCH_ART[i<g.lives?'heart':'heartOff'],4+i*11,AH-11);
+  for(let i=0;i<g.lv0;i++)x.drawImage(CATCH_ART[i<g.lives?'heart':'heartOff'],4+i*11,AH-11);
+  if(g.hard)bossHardTag(x,4+g.lv0*11+3,AH-11);
   arcText(x,`대미지 ${won(g.dmg)}`,AW-4,AH-3,'#ffe08a',9,'right');
   if(g.cd>0)arcCountdown(x,g.cd);
-  else if(g.t<2.2&&!g.over)arcText(x,'화면을 누른 채 좌우로! 가운데 보석은 3배',AW/2,AH/2+40,'#ffffff',8);
+  else if(g.t<2.2&&!g.over)arcText(x,g.hard?'하드! 한 번 맞으면 끝 · 대미지 2배':'화면을 누른 채 좌우로! 가운데 보석은 3배',AW/2,AH/2+40,g.hard?'#ffb070':'#ffffff',8);
   if(g.over==='kill')arcBanner(x,'눈덩이요정을 쓰러뜨렸다!','#ffd84d','오늘은 동굴 문이 닫혀요');
   else if(g.over==='time')arcBanner(x,'1분 버텼다!','#c8f4ff',`대미지 ${won(g.dmg)}`);
   else if(g.over==='down')arcBanner(x,'쓰러졌어요...','#ff9ab4',`대미지 ${won(g.dmg)}`);
   afxEnd(x);
+}
+function bossHardTag(x,X,Y){   // 작은 '하드 ×2' 띠: 검붉은 판 + 주황 테두리, 픽셀 불꽃 하나
+  const w=34;x.fillStyle='#1a0408';x.fillRect(X-1,Y-1,w+2,11);x.fillStyle='#ff7a2e';x.fillRect(X,Y,w,9);x.fillStyle='#5a0c18';x.fillRect(X+1,Y+1,w-2,7);
+  const F=[[2,0,'#ffd84d'],[1,1,'#ff9a3a'],[2,1,'#ffd84d'],[3,1,'#ff9a3a'],[1,2,'#ff5a2a'],[2,2,'#ffe8a0'],[3,2,'#ff5a2a'],[1,3,'#c8281e'],[2,3,'#ff9a3a'],[3,3,'#c8281e'],[2,4,'#c8281e']];
+  for(const [i,j,c] of F){x.fillStyle=c;x.fillRect(X+2+i,Y+2+j,1,1)}
+  arcText(x,`하드 ×${BOSS_HARD_X}`,X+8,Y+7,'#ffd0a0',7,'left');
 }
 function bossLoop(){
   const g=arc.g;let last=performance.now();
@@ -9017,12 +9028,13 @@ const BOSS_HOW=[['⏱','1분 동안 싸워요','시간이 지날수록 탄이 �
   ['👆','누른 채 좌우로 움직여요','눈 화살은 저절로 나가요. PC는 ← → 키로도 돼요.'],
   ['💎','가운데 보석을 노려요',`작은 보석을 맞히면 대미지 ${BOSS_GEM_X}배!`],
   ['❤',`${BOSS_LIVES}번 맞으면 끝`,'그때까지 넣은 대미지는 모두 기록돼요.'],
-  ['🗓','하루 1번 도전','00시에 도전 횟수와 응원이 다시 생겨요.'],
+  ['🔥','노말과 하드 중 골라요',`도전할 때 골라요. 하드는 탄이 더 많고 빠르고 ${BOSS_HARD_LIVES}번만 맞아도 끝나요. 대신 넣은 대미지가 ${BOSS_HARD_X}배로 들어가요 (순위·보스 체력·골드 모두).`],
+  ['🗓','하루 1번 도전','노말이든 하드든 하루 1번이에요. 00시에 도전 횟수와 응원이 다시 생겨요.'],
   ['🌙','23:58~00:00은 정산 시간','이 2분은 도전할 수 없어요. 싸우던 판도 23:58에 끝나고 그때까지 대미지가 기록돼요.'],
   ['🤝','보스 체력은 모두 함께','다 같이 깎아요. 쓰러지면 그날은 더 싸울 수 없어요.']];
 const BOSS_CHEER=[['📣','다른 사람을 응원해요',`마을에서 다른 사람에게 말을 걸면 [응원하기]가 있어요. 하루 ${BOSS_GIVE}번, 같은 사람에겐 1번.`],
   ['🎁',`응원 ${BOSS_NEED}명이면 1번 더`,`서로 다른 ${BOSS_NEED}명에게 응원을 받으면 그날 한 번 더 도전해요. 응원해 준 쪽은 받는 게 없어요.`]];
-const BOSS_RWD=[['💰','참가 보상',`넣은 대미지 1당 ${BOSS_PER_DMG}골드를 판이 끝나면 바로 받아요. 그날 첫 도전에는 보상 상자 1개도 받아요.`],
+const BOSS_RWD=[['💰','참가 보상',`넣은 대미지 1당 ${BOSS_PER_DMG}골드를 판이 끝나면 바로 받아요. 하드는 대미지가 ${BOSS_HARD_X}배라 골드도 ${BOSS_HARD_X}배예요. 그날 첫 도전에는 보상 상자 1개도 받아요.`],
   ['💥','보스 격파 보상',`눈덩이요정이 쓰러지면 그날 한 번이라도 도전한 모두에게 ${won(BOSS_KILL_GOLD)}골드와 보상 상자 1개.`],
   ['🏆','순위 보상',`그날 대미지 합계(추가 도전 포함) 1·2·3등에게 ${BOSS_PRIZE.map(x=>won(x)).join(' · ')}골드. 그날 23:58에 정산해서 바로 받아요 (게임을 안 켜 두었으면 다음에 들어올 때).`],
   ['👑',`1등 칭호 「${BOSS_TITLE}」`,'매일 1등은 칭호를 받아 착용할 수 있어요. 착용하면 머리 위에 보여요. 시즌이 끝날 때(매주 일요일 23:59)까지 써요. 23:58에 정산하면 공지로 모두에게 알려요.'],
@@ -9030,7 +9042,7 @@ const BOSS_RWD=[['💰','참가 보상',`넣은 대미지 1당 ${BOSS_PER_DMG}�
 function bossInfoText(){   // 도전 화면 아래 안내 (짧게 줄 나눠서)
   const b=bossToday(),left=bossLeft(),got=bossGot();
   const hp=bossOnline()?`보스 남은 체력 ${won(bossHpLeft())} / ${won(BOSS_HP)}`:'로그인하면 모두와 같이 체력을 깎아요';
-  return `👆 누른 채 좌우로 · 화살은 자동 (PC ← →)\n💎 가운데 보석 ${BOSS_GEM_X}배 · ❤ ${BOSS_LIVES}번 맞으면 끝\n💰 대미지 1당 ${BOSS_PER_DMG}골드 · 첫 도전엔 🎁 상자\n${hp}\n남은 도전 ${left}/${bossTries()} · 받은 응원 ${Math.min(got,BOSS_NEED)}/${BOSS_NEED}명${got>=BOSS_NEED?' (1번 더!)':''} · 내 대미지 ${won(b.dmg)}${BOSS.err?`\n⚠ ${BOSS.err}`:''}`;
+  return `👆 누른 채 좌우로 · 화살은 자동 (PC ← →)\n💎 가운데 보석 ${BOSS_GEM_X}배 · 노말 ❤${BOSS_LIVES} · 🔥하드 ❤${BOSS_HARD_LIVES} 대미지 ${BOSS_HARD_X}배\n💰 대미지 1당 ${BOSS_PER_DMG}골드 · 첫 도전엔 🎁 상자\n${hp}\n남은 도전 ${left}/${bossTries()} · 받은 응원 ${Math.min(got,BOSS_NEED)}/${BOSS_NEED}명${got>=BOSS_NEED?' (1번 더!)':''} · 내 대미지 ${won(b.dmg)}${BOSS.err?`\n⚠ ${BOSS.err}`:''}`;
 }
 function bossOpenSign(tab){openWin('일일보스 눈덩이요정',[['boss','게임 방법'],['bossCheer','응원'],['bossRwd','보상'],['bossRank','오늘 순위']],tab||'boss','boss')}
 function bossIntro(){
@@ -9049,17 +9061,17 @@ function bossIntro(){
 }
 function bossIntroUI(){
   const left=bossLeft(),btns=[];
-  if(!bossOnline()){btns.push(arcBtn('연습하기 (로그인 안 하면 기록이 안 남아요)',()=>bossStart(true),'btn on'))}
+  if(!bossOnline()){btns.push(arcBtn('연습: 노말 (❤3, 로그인 안 하면 기록이 안 남아요)',()=>bossStart(true,false),'btn on'),arcBtn(`연습: 🔥하드 (❤${BOSS_HARD_LIVES}, 대미지 ${BOSS_HARD_X}배)`,()=>bossStart(true,true),'btn hard'))}
   else if(bossClosed())btns.push(arcBtn('정산 중이에요 (00시에 다시 열려요)',()=>{},'btn'));
   else if(bossDead())btns.push(arcBtn('오늘은 이미 쓰러졌어요 (00시에 다시 나타나요)',()=>{},'btn'));
-  else if(left>0)btns.push(arcBtn(`도전하기 (오늘 ${left}번 남음)`,()=>bossStart(false),'btn on'));
+  else if(left>0)btns.push(arcBtn(`노말 도전 (❤${BOSS_LIVES} · 오늘 ${left}번 남음)`,()=>bossStart(false,false),'btn on'),arcBtn(`🔥하드 도전 (❤${BOSS_HARD_LIVES} · 대미지 ${BOSS_HARD_X}배)`,()=>bossStart(false,true),'btn hard'));
   else btns.push(arcBtn(`오늘 도전 끝 (응원 ${BOSS_NEED}명이면 1번 더)`,()=>{},'btn'));
   if(TEST_MODE)btns.push(arcBtn('[시험] 오늘 횟수 초기화',()=>{const b=bossToday();b.used=0;save();bossIntroUI()},'btn'));
   btns.push(arcBtn('나가기',closeArcade));
   arcSet(bossInfoText(),btns);
 }
 let bossChecking=false;
-async function bossStart(practice){
+async function bossStart(practice,hard){
   bossToday();
   if(!practice){
     if(bossChecking)return;
@@ -9071,18 +9083,18 @@ async function bossStart(practice){
       if(arc.id!=='boss'||arc.phase==='play')return;
       bossToday();if(stop()){if(arc.phase!=='end')bossIntroUI();return}}
     state.boss.used++;if(!state.bossPend.includes(state.boss.d)){state.bossPend.push(state.boss.d);state.bossPend=state.bossPend.slice(-7)}save()}
-  afxReset();arc.phase='play';const g=bossNew(false);g.practice=!!practice;if(practice)g.hpStart=BOSS_HP;arc.g=g;bossInitFx(g);
-  arcSet('화면을 누른 채 좌우로 움직여요. 가운데 하얀 점에만 안 맞으면 돼요!',[arcBtn('그만하기 (지금까지 대미지는 기록돼요)',()=>{if(!g.over)bossFinish(g,'down')})]);
+  afxReset();arc.phase='play';const g=bossNew(false,hard);g.practice=!!practice;if(practice)g.hpStart=BOSS_HP;arc.g=g;bossInitFx(g);
+  arcSet(g.hard?'🔥 하드: 한 번만 맞아도 끝나요. 대신 대미지 2배!':'화면을 누른 채 좌우로 움직여요. 가운데 하얀 점에만 안 맞으면 돼요!',[arcBtn('그만하기 (지금까지 대미지는 기록돼요)',()=>{if(!g.over)bossFinish(g,'down')})]);
   bossLoop();
 }
 async function bossEnd(g){
   if(arc.g!==g||arc.phase==='end')return;arc.phase='end';
   bossRecord(g);const b=bossToday();let line;
-  const sub=`이번 판 대미지 ${won(g.dmg)} (보석 명중 ${g.gem}번)`;
+  const sub=g.hard?`🔥 하드 · 이번 판 대미지 ${won(g.dmg)} (실제 ${won(g.raw)} × ${BOSS_HARD_X}, 보석 명중 ${g.gem}번)`:`이번 판 대미지 ${won(g.dmg)} (보석 명중 ${g.gem}번)`;
   line=g.practice?`${sub}\n연습 판이라 기록은 안 남아요.`:g.late?`${sub}\n날이 바뀌어서 순위에는 안 들어가요 (참가 골드만 받아요)`:`${g.closed?'⏰ 23:58 정산 시간이라 판이 끝났어요\n':''}${sub}\n오늘 내 합계 ${won(b.dmg)} · 남은 도전 ${bossLeft()}번`;
   const show=()=>{if(arc.id!=='boss'||arc.g!==g)return;const r=online.user?BOSS.list.findIndex(x=>x.uid===online.user.uid):-1;
     arcSet(`${line}${r>=0?`\n오늘 순위 ${r+1}등 / ${BOSS.list.length}명`:''}${bossOnline()&&!g.practice?`\n보스 남은 체력 ${won(bossHpLeft())}`:''}${g.pay?`\n💰 참가 보상 +${won(g.pay)}골드`:''}${g.gotBox?'\n🎁 오늘 첫 도전 보상 상자 +1':''}${BOSS.err?`\n⚠ ${BOSS.err}`:''}`,[
-      bossLeft()>0&&!bossDead()&&!bossClosed()&&!g.practice?arcBtn(`한 번 더 (${bossLeft()}번 남음)`,()=>bossStart(false),'btn on'):g.practice?arcBtn('다시 연습',()=>bossStart(true),'btn on'):arcBtn(bossDead()?'눈덩이요정이 쓰러졌어요!':'오늘 도전 끝',()=>{},'btn'),
+      bossLeft()>0&&!bossDead()&&!bossClosed()&&!g.practice?arcBtn(`한 번 더 (${bossLeft()}번 남음 · 노말/하드 골라요)`,()=>bossIntro(),'btn on'):g.practice?arcBtn('다시 연습 (노말/하드 골라요)',()=>bossIntro(),'btn on'):arcBtn(bossDead()?'눈덩이요정이 쓰러졌어요!':'오늘 도전 끝',()=>{},'btn'),
       ...((state.bossBox|0)>0?[arcBtn(`🎁 상자 열기 (${state.bossBox|0})`,()=>{bossOpenBox();show()})]:[]),arcBtn('순위 보기',()=>{closeArcade();bossOpenSign('bossRank')}),arcBtn('나가기',closeArcade)])};
   show();
   if(g.pushing){await g.pushing;show()}
@@ -9286,7 +9298,7 @@ function ttlBest(k,v){const s=ttlS();if(v>(s.st[k+'B']|0))s.st[k+'B']=v;ttlCheck
 function ttlStreak(k,res){const s=ttlS();s.st[k]=res>0?(s.st[k]|0)+1:res<0?0:(s.st[k]|0);ttlCheck()}   // res: 1 이어감, -1 끊김, 0 그대로
 function ttlFan(uid){const s=ttlS();if(typeof uid!=='string'||!uid||s.fans.length>=20||s.fans.includes(uid))return;s.fans.push(uid);save();ttlCheck()}
 function ttlBossRun(g){   // 일일보스 한 판이 끝났을 때 (보석 명중 · 안 맞고 버티기)
-  const clean=(g.over==='time'||g.over==='kill')&&g.lives>=BOSS_LIVES;   // 끝까지 목숨 3개 그대로
+  const clean=(g.over==='time'||g.over==='kill')&&g.lives>=(g.lv0||BOSS_LIVES);   // 끝까지 목숨 3개 그대로
   if(clean)ttlBest('gem',g.gem|0);   // 컨트롤의 신: 한 대도 안 맞은 판의 보석 수만 셈
   ttlStreak('nohit',clean?1:-1);
 }
