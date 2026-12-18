@@ -8743,7 +8743,7 @@ var PXFX3=(()=>{var Vt=Object.defineProperty;var _o=Object.getOwnPropertyDescrip
    보상: 대미지 1당 2골드 + 그날 첫 도전 상자, 격파 시 도전한 모두 2,000골드 + 상자, 순위 5,000·3,000·2,000골드와 1등 칭호(다음 날 00시 이후 정산). 장비는 대미지에 영향 없음. */
 const BOSS_HP=19000;       // 공용 체력: 시험 판(피하는 봇 120판) 평균 대미지 약 640 × 30번. 실제 기록이 쌓이면 다시 맞추기
 const BOSS_DUR=60,BOSS_LIVES=3,BOSS_GEM_X=3,BOSS_GIVE=5,BOSS_NEED=3;
-const BOSS_HARD_X=2,BOSS_HARD_LIVES=1,BOSS_HARD_PH=6,BOSS_HARD_SP=1.35,BOSS_HARD_RATE=1.7,BOSS_HARD_HAND=1.4,BOSS_HARD_RAIN=.45;   // 하드: 넣은 대미지 2배(순위·보스 체력·골드 모두), 목숨 1번, 탄이 더 많고 빠름. 도전 횟수는 노말과 같이 씀
+const BOSS_HARD_X=2,BOSS_HARD_LIVES=2,BOSS_HARD_PH=6,BOSS_HARD_SP=1.35,BOSS_HARD_RATE=1.7,BOSS_HARD_HAND=1.4,BOSS_HARD_RAIN=.45;   // 하드: 넣은 대미지 2배(순위·보스 체력·골드 모두), 목숨 2번, 탄이 더 많고 빠름. 도전 횟수는 노말과 같이 씀
 const BOSS_PER_DMG=2,BOSS_KILL_GOLD=2000,BOSS_PRIZE=[5000,3000,2000],BOSS_TITLE='눈덩이요정 슬레이어';
 // 보상 상자: [등급, 종류, id, 개수, 무게] — 무게 합 300 → 흔함 60% · 보통 25% · 좋음 11% · 귀함 3.5% · 대박 0.5%. 한 개 값 100골드 아래(무·당근·상추·잡어·돌~금)는 안 넣음
 const BOSS_BOX=[
@@ -9196,7 +9196,7 @@ function bossDraw(){
   if(g.swl>0)arcText(x,`검 +${g.swl} · 대미지 +${swBonus(g.swl)}%`,4,AH-14,['#c8ccd8','#bfe6ff','#ffd84d','#a8ecff'][swTier(g.swl)],7,'left');
   arcText(x,`대미지 ${won(g.dmg)}`,AW-4,AH-3,'#ffe08a',9,'right');
   if(g.cd>0)arcCountdown(x,g.cd);
-  else if(g.t<2.2&&!g.over)arcText(x,g.hard?'하드! 한 번 맞으면 끝 · 대미지 2배':'화면을 누른 채 좌우로! 가운데 보석은 3배',AW/2,AH/2+40,g.hard?'#ffb070':'#ffffff',8);
+  else if(g.t<2.2&&!g.over)arcText(x,g.hard?'하드! 두 번 맞으면 끝 · 대미지 2배':'화면을 누른 채 좌우로! 가운데 보석은 3배',AW/2,AH/2+40,g.hard?'#ffb070':'#ffffff',8);
   if(g.over==='kill')arcBanner(x,'눈덩이요정을 쓰러뜨렸다!','#ffd84d','오늘은 동굴 문이 닫혀요');
   else if(g.over==='time')arcBanner(x,'1분 버텼다!','#c8f4ff',`대미지 ${won(g.dmg)}`);
   else if(g.over==='down')arcBanner(x,'쓰러졌어요...','#ff9ab4',`대미지 ${won(g.dmg)}`);
@@ -9219,7 +9219,7 @@ const BOSS_HOW=[['⏱','1분 동안 싸워요','시간이 지날수록 탄이 �
   ['👆','누른 채 좌우로 움직여요','눈 화살은 저절로 나가요. PC는 ← → 키로도 돼요.'],
   ['💎','가운데 보석을 노려요',`작은 보석을 맞히면 대미지 ${BOSS_GEM_X}배!`],
   ['❤',`${BOSS_LIVES}번 맞으면 끝`,'그때까지 넣은 대미지는 모두 기록돼요.'],
-  ['🔥','노말과 하드 중 골라요',`도전할 때 골라요. 하드는 탄이 훨씬 많고 빠르고, 고드름이 처음부터 떨어지고, ${BOSS_HARD_LIVES}번만 맞아도 끝나요. 대신 넣은 대미지가 ${BOSS_HARD_X}배로 들어가요 (순위·보스 체력·골드 모두).`],
+  ['🔥','노말과 하드 중 골라요',`도전할 때 골라요. 하드는 탄이 훨씬 많고 빠르고, 고드름이 처음부터 떨어지고, ${BOSS_HARD_LIVES}번 맞으면 끝나요. 대신 넣은 대미지가 ${BOSS_HARD_X}배로 들어가요 (순위·보스 체력·골드 모두).`],
   ['🗓','하루 1번 도전','노말이든 하드든 하루 1번이에요. 00시에 도전 횟수와 응원이 다시 생겨요. 아래 「일일보스 연습하기」는 노말·하드 모두 몇 번이든 할 수 있어요 (기록·보상 없음).'],
   ['🌙','23:58~00:00은 정산 시간','이 2분은 도전할 수 없어요. 싸우던 판도 23:58에 끝나고 그때까지 대미지가 기록돼요.'],
   ['🤝','보스 체력은 모두 함께','다 같이 깎아요. 쓰러지면 그날은 더 싸울 수 없어요.']];
@@ -9285,7 +9285,7 @@ async function bossStart(practice,hard){
       bossToday();if(stop()){if(arc.phase!=='end')bossIntroUI();return}}
     state.boss.used++;if(!state.bossPend.includes(state.boss.d)){state.bossPend.push(state.boss.d);state.bossPend=state.bossPend.slice(-7)}save()}
   afxReset();arc.phase='play';const g=bossNew(false,hard);g.practice=!!practice;if(practice)g.hpStart=BOSS_HP;arc.g=g;bossInitFx(g);
-  arcSet(g.hard?'🔥 하드: 한 번만 맞아도 끝나요. 대신 대미지 2배!':'화면을 누른 채 좌우로 움직여요. 가운데 하얀 점에만 안 맞으면 돼요!',[arcBtn('그만하기 (지금까지 대미지는 기록돼요)',()=>{if(!g.over)bossFinish(g,'down')})]);
+  arcSet(g.hard?'🔥 하드: 두 번 맞으면 끝나요. 대신 대미지 2배!':'화면을 누른 채 좌우로 움직여요. 가운데 하얀 점에만 안 맞으면 돼요!',[arcBtn('그만하기 (지금까지 대미지는 기록돼요)',()=>{if(!g.over)bossFinish(g,'down')})]);
   bossLoop();
 }
 async function bossEnd(g){
